@@ -1862,7 +1862,7 @@ const shortCode = d => typeof d.no === 'number' ? String(d.no).padStart(4, '0') 
 /* a Firestore order as the screens use it */
 function fromDb(d){
   return {id:d.id, code:shortCode(d), status:STATUS[d.status] || 'wait', pay:d.payMethod || 'cash', paid:!!d.paid,
-    claimed:d.paymentStatus === 'awaiting', paidAt:d.paidAt ? new Date(d.paidAt) : null, at:new Date(d.createdAt || Date.now()),
+    claimed:d.paymentStatus === 'awaiting', paidAt:d.paidAt ? new Date(d.paidAt) : null, viaClaim:!!d.claimConfirmed, at:new Date(d.createdAt || Date.now()),
     items:(d.items || []).map(x => { const id = x.drink || drinkIdOf(x.name) || 'den';
       return {id, qty:x.quantity || 1, unit:x.price || 0, o:{...O0, ...(x.opts || {})}, name:x.drink || drinkIdOf(x.name) ? drink(id).name : x.name}; })};
 }
@@ -1988,7 +1988,7 @@ function dueCard(list, title, sub, pay){
 }
 /* tab "Đã xác nhận": đơn quán đã xác nhận thanh toán trong 30 ngày gần đây */
 let dTab = 'due';
-const doneOrders = () => { const from = Date.now() - 30*86400000; return orders.filter(o => o.paid && o.paidAt && o.pay !== 'wallet' && o.status !== 'cancel' && o.paidAt.getTime() >= from).sort((a, b) => b.paidAt - a.paidAt); };
+const doneOrders = () => { const from = Date.now() - 30*86400000; return orders.filter(o => o.paid && o.paidAt && o.viaClaim && o.status !== 'cancel' && o.paidAt.getTime() >= from).sort((a, b) => b.paidAt - a.paidAt); };
 function renderDues(keep){
   const due = dueOrders(), wait = waitOrders(), done = doneOrders(), body = $('#dBody');
   if (!due.length && !wait.length && !done.length && isOpen(duesEl)) { duesEl.goBack(); return; }
