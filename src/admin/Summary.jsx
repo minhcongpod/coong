@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Page, Icon, fmt, timeOf, isLive } from './ui.jsx';
+import { toPng } from 'html-to-image';
+import { Page, Icon, fmt, timeOf, isLive, useUI } from './ui.jsx';
 import './summary.css';
 
 // Trang Tổng kết: lãi ròng có biểu đồ xu hướng, thu chi, món bán chạy, khách thân thiết, chi phí theo nhóm.
@@ -142,9 +143,45 @@ const CROWN = (
   <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z" fill="#fc0" /></svg>
 );
 
+// Bấm giữ card để lưu thành ảnh: có chia sẻ file (điện thoại) thì mở bảng chia sẻ để "Lưu hình ảnh", không thì tải về
+function useSaveImage(name) {
+  const ref = useRef(null);
+  const { toast } = useUI();
+  const st = useRef({ t: 0, x: 0, y: 0 });
+  const clear = () => { clearTimeout(st.current.t); st.current.t = 0; };
+  const save = async () => {
+    const el = ref.current;
+    if (!el) return;
+    try {
+      const url = await toPng(el, { pixelRatio: 2, backgroundColor: '#000', cacheBust: true });
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], `${name}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file] });
+      } else {
+        const a = document.createElement('a');
+        a.href = url; a.download = file.name; a.click();
+        toast && toast('Đã lưu ảnh');
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // người dùng đóng bảng chia sẻ
+      toast && toast('Không lưu được ảnh');
+    }
+  };
+  const props = {
+    ref,
+    onPointerDown: (e) => { clear(); st.current.x = e.clientX; st.current.y = e.clientY; st.current.t = setTimeout(() => { st.current.t = 0; if (navigator.vibrate) navigator.vibrate(15); save(); }, 600); },
+    onPointerMove: (e) => { if (st.current.t && Math.hypot(e.clientX - st.current.x, e.clientY - st.current.y) > 10) clear(); },
+    onPointerUp: clear, onPointerCancel: clear, onPointerLeave: clear,
+    onContextMenu: (e) => e.preventDefault(),
+  };
+  return props;
+}
+
 export default function Summary({ orders, txs, users, onBack }) {
   const [base, setBase] = useState(() => { const n = new Date(); return day(n.getFullYear(), n.getMonth(), 1); });
   const [ready, setReady] = useState(false);
+  const custSave = useSaveImage('khach-hang-than-thiet');
   useEffect(() => { const r = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true))); return () => cancelAnimationFrame(r); }, []);
 
   const s = useMemo(() => {
@@ -224,7 +261,7 @@ export default function Summary({ orders, txs, users, onBack }) {
         ))}
       </div>
 
-      <div className="a-card tk-cust">
+      <div className="a-card tk-cust" {...custSave}>
         <h2 className="tk-h">Khách hàng thân thiết</h2>
         {custs.length === 0 && <span className="tk-mute">Chưa có khách trong {mText.toLowerCase()}</span>}
         {custs.length > 0 && (

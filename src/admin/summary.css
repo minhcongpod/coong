@@ -105,3 +105,4 @@
 .tk-sel select{height:40px;font-size:15px;padding:0 36px 0 16px}
 .tk-sel svg{right:12px}
 .tk-stack .tk-rest{background:transparent}
+.tk-cust{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
