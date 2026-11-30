@@ -92,14 +92,12 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     // doanh thu tính theo ngày đặt, gồm cả đơn khách chưa thanh toán
     const paid = live.reduce((n, o) => n + (o.totalAmount || 0), 0);
     const inc = txs.filter((t) => extraIncome(t) && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
-    // Chi và Lãi tính theo tháng hiện tại, không theo bộ lọc ngày/tháng/năm (chỉ số đơn và doanh thu theo bộ lọc); Ví tính tất cả thời gian
-    const mr = range('month', new Date());
-    const allRev = orders.filter((o) => isLive(o) && within(o, mr)).reduce((n, o) => n + (o.totalAmount || 0), 0) + txs.filter((t) => extraIncome(t) && within(t, mr)).reduce((n, t) => n + (t.amount || 0), 0);
-    const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue && within(t, mr)).reduce((n, t) => n + (t.amount || 0), 0);
+    // Chi phí, lợi nhuận và số cốc theo bộ lọc Ngày/Tháng/Năm; Ví tính tất cả thời gian
+    const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
     // Ví = tổng khoản thu trừ tổng khoản chi; đơn khách trả bằng ví tiền của họ KHÔNG cộng vào Ví quán (tiền đã vào Ví lúc nạp); đơn ghi nợ (chưa thanh toán) không trừ Ví
     const unpaidIds = new Set(orders.filter((o) => !o.paid).map((o) => o.id));
     const wallet = txs.reduce((n, t) => (t.orderId && unpaidIds.has(t.orderId) ? n : n + (t.type === 'income' ? 1 : -1) * (t.amount || 0)), 0);
-    return { orders: live.reduce((n, o) => n + (o.items || []).reduce((m, x) => m + (x.quantity || 1), 0), 0), revenue: paid + inc, expense: exp, profit: allRev - exp, wallet };
+    return { orders: live.reduce((n, o) => n + (o.items || []).reduce((m, x) => m + (x.quantity || 1), 0), 0), revenue: paid + inc, expense: exp, profit: paid + inc - exp, wallet };
   }, [orders, txs, kind]);
 
   const unpaid = orders.filter((o) => isLive(o) && !o.paid);
@@ -126,7 +124,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   if (page && (page.add || page.edit)) return <AddTx users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
   const now = new Date();
-  const mLabel = `T${now.getMonth() + 1}/${String(now.getFullYear()).slice(-2)}`;
+  const periodText = { day: 'Hôm nay', month: `Tháng ${now.getMonth() + 1}`, year: `Năm ${now.getFullYear()}` };
   const waitN = unpaid.filter((o) => o.paymentStatus === 'awaiting').length;
   const debt = unpaid.reduce((n, o) => n + (o.totalAmount || 0), 0);
   return (
@@ -143,17 +141,20 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
         <div className="a-card w-stats">
           <div className="a-between" style={{ alignItems: 'flex-start' }}>
             <span>
-              <span className="a-s" style={{ display: 'block' }}>{stats.orders} Cốc</span>
-              <b className="w-rev">{fmt(stats.revenue)}</b>
+              <span className="a-s" style={{ display: 'block' }}>Ví tiền</span>
+              <b className={`w-rev ${stats.wallet < 0 ? 'r' : ''}`}>{stats.wallet < 0 ? '−' : ''}{fmt(Math.abs(stats.wallet))}</b>
             </span>
-            <div className="w-per" role="tablist" aria-label="Khoảng thời gian">
-              {PERIODS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}
-            </div>
+            <label className="w-sel">
+              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Khoảng thời gian">
+                {PERIODS.map(([k]) => <option key={k} value={k}>{periodText[k]}</option>)}
+              </select>
+              <Icon n="down" size={16} />
+            </label>
           </div>
           <div className="w-two">
-            <span><span className="a-s" style={{ display: 'block' }}>Chi {mLabel}</span><b className="w-val r">{fmt(stats.expense)}</b></span>
-            <span><span className="a-s" style={{ display: 'block' }}>Lãi {mLabel}</span><b className={`w-val ${stats.profit < 0 ? 'r' : 'g'}`}>{stats.profit < 0 ? '−' : ''}{fmt(Math.abs(stats.profit))}</b></span>
-            <span><span className="a-s" style={{ display: 'block' }}>Ví</span><b className={`w-val ${stats.wallet < 0 ? 'r' : 'g'}`}>{stats.wallet < 0 ? '−' : ''}{fmt(Math.abs(stats.wallet))}</b></span>
+            <span><span className="a-s" style={{ display: 'block' }}>Chi phí</span><b className="w-val r">{fmt(stats.expense)}</b></span>
+            <span><span className="a-s" style={{ display: 'block' }}>Lợi nhuận</span><b className={`w-val ${stats.profit < 0 ? 'r' : 'g'}`}>{stats.profit < 0 ? '−' : ''}{fmt(Math.abs(stats.profit))}</b></span>
+            <span><span className="a-s" style={{ display: 'block' }}>Số cốc</span><b className="w-val g">{stats.orders}</b></span>
           </div>
         </div>
         {unpaid.length > 0 && <button className="a-card w-unpaid" onClick={() => setPage('unpaid')} aria-label="Xem trạng thái thanh toán">
