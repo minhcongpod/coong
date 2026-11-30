@@ -101,10 +101,10 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   }, [orders, txs, kind]);
 
   const unpaid = orders.filter((o) => isLive(o) && !o.paid);
-  // Đơn đã được xác nhận thanh toán trong 30 ngày gần đây (tab Đã xác nhận)
+  // Tab Đã xác nhận: chỉ đơn khách báo đã thanh toán (từng ở Chờ xác nhận) rồi được quán xác nhận, trong 30 ngày gần đây
   const confirmed = useMemo(() => {
     const from = Date.now() - 30 * 86400000;
-    return orders.filter((o) => isLive(o) && o.paid && o.paidAt && o.payMethod !== 'wallet' && new Date(o.paidAt).getTime() >= from);
+    return orders.filter((o) => isLive(o) && o.paid && o.paidAt && o.claimConfirmed && new Date(o.paidAt).getTime() >= from);
   }, [orders]);
   // Khoản thu bị ẩn nếu đơn của nó đang chưa thanh toán (đã hoàn tác); đơn chưa thanh toán hiện thành thẻ vàng theo khách
   const unpaidIds = new Set(orders.filter((o) => !o.paid).map((o) => o.id));
@@ -278,7 +278,7 @@ function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
           </div>}
         </div>
       ))}
-      {groups.length === 0 && <Empty icon="check" title={done ? 'Chưa có đơn nào được xác nhận' : tab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn nợ'} text={done ? 'Các đơn đã xác nhận thanh toán trong 30 ngày gần đây sẽ hiện ở đây.' : 'Mọi đơn đều đã thanh toán.'} />}
+      {groups.length === 0 && <Empty icon="check" title={done ? 'Chưa có đơn nào được xác nhận' : tab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn nợ'} text={done ? 'Các đơn từ tab Chờ xác nhận được xác nhận trong 30 ngày gần đây sẽ hiện ở đây.' : 'Mọi đơn đều đã thanh toán.'} />}
     </Page>
   );
 }
