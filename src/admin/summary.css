@@ -106,3 +106,9 @@
 .tk-sel svg{right:12px}
 .tk-stack .tk-rest{background:transparent}
 .tk-cust{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* hiệu ứng nhún khi giữ card để lưu ảnh: ép nhỏ dần trong lúc giữ, nhả ra thì bật lại, giữ đủ lâu thì nảy một nhịp */
+.tk-cust{transition:transform .5s cubic-bezier(.34,1.56,.64,1)}
+.tk-cust.tk-press{transform:scale(.95);transition:transform .6s cubic-bezier(.3,0,.2,1)}
+.tk-cust.tk-pop{animation:tk-pop .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tk-pop{0%{transform:scale(.95)}55%{transform:scale(1.035)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tk-cust,.tk-cust.tk-press,.tk-cust.tk-pop{transition:none;animation:none;transform:none}}
