@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao } from '../db';
+import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -228,6 +228,13 @@ export function Shell({ adminPhone, onLogout }) {
     if (menu.some((m) => /ca ?cao/i.test(m.name || ''))) return;
     seedCacao().catch(() => { g.seeded = false; });
   }, [menu, shop]);
+  // một lần: đưa khoản thu của đơn đã xác nhận về ngày tạo đơn (khoản cũ ghi theo ngày xác nhận)
+  const migrating = useRef(false);
+  useEffect(() => {
+    if (migrating.current || !got.current.shop || shop.payDateMigrated || !orders || !orders.length || !txs.length) return;
+    migrating.current = true;
+    migratePayDates(orders, txs).then((n) => { if (n) toast(`Đã chuyển ${n} khoản thu về ngày tạo đơn`, true); }).catch(() => { migrating.current = false; });
+  }, [orders, txs, shop]);
   const [track, setTrack] = useState(null); // { id, n }: mở chi tiết đơn vừa đặt
   const [payFocus, setPayFocus] = useState(null); // { phone, n }: mở trang Chưa thanh toán của một khách
   const [notif, setNotif] = useState(false); // trang Thông báo mở từ chuông ở các tab

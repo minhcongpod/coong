@@ -247,3 +247,17 @@ export const resetPinByName = async (uid, phone, name, pin) => {
   batch.set(doc(db, 'devices', uid), { phone, pin, resetName: name, createdAt: nowIso() });
   await batch.commit();
 };
+
+// Chuyển một lần: khoản thu tự tạo của đơn (pay_<orderId>) ghi theo ngày xác nhận thì đổi sang ngày tạo đơn.
+// Chỉ sửa trường createdAt của các khoản pay_ lệch ngày; không đụng tiền, ví hay đơn. Đặt cờ meta/shop.payDateMigrated để không chạy lại.
+export const migratePayDates = async (orders, txs) => {
+  const byId = new Map(orders.map((o) => [o.id, o]));
+  const fix = txs.filter((t) => t.id.startsWith('pay_') && t.orderId && byId.has(t.orderId) && byId.get(t.orderId).createdAt && t.createdAt !== byId.get(t.orderId).createdAt);
+  for (let i = 0; i < fix.length; i += 400) {
+    const b = writeBatch(db);
+    fix.slice(i, i + 400).forEach((t) => b.update(doc(db, 'transactions', t.id), { createdAt: byId.get(t.orderId).createdAt }));
+    await b.commit();
+  }
+  await setDoc(doc(db, 'meta', 'shop'), { payDateMigrated: true }, { merge: true });
+  return fix.length;
+};
