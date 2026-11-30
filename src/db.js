@@ -183,7 +183,7 @@ export const saveTx = async (id, data) => {
     b.update(ref, { ...data, walletPhone: data.walletPhone || null, walletName: data.walletName || null });
   } else {
     walletDelta(b, null, data);
-    b.set(ref, { ...data, createdAt: nowIso() });
+    b.set(ref, { createdAt: nowIso(), ...data });
   }
   await b.commit();
 };

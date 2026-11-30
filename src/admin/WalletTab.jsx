@@ -263,6 +263,9 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
   );
 }
 
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dmy = (v) => v.split('-').reverse().join('/');
+
 function AddTx({ users, onBack, initial = 'expense', edit }) {
   const { toast, confirm } = useUI();
   const c0 = edit ? txCat(edit).replace(/^Sữa (tươi|đặc)$/, 'Sữa') : '';
@@ -272,6 +275,8 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
   const [note, setNote] = useState(edit ? txNote(edit) || (edit.type === 'expense' && !edit.walletPhone && !EXPENSE_CATS.includes(c0) ? c0 : '') : '');
   const [skip, setSkip] = useState(edit ? !!edit.excludeRevenue : false); // không tính vào doanh thu
   const [busy, setBusy] = useState(false);
+  const day0 = ymd(edit && edit.createdAt ? new Date(edit.createdAt) : new Date());
+  const [day, setDay] = useState(day0); // ngày của khoản thu/chi
   const [cust, setCust] = useState(edit && edit.walletPhone ? edit.walletPhone : ''); // khách được nạp ví (không bắt buộc)
   const [picking, setPicking] = useState(false);
   const custName = cust ? ((users && users[cust] && users[cust].name) || (edit && edit.walletName) || cust) : '';
@@ -286,6 +291,12 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
     const text = type === 'income' || cat === 'Khác' || wallet ? note.trim() : '';
     const data = { type, amount: n, description: `[${label}] ${text}`.trim(), excludeRevenue: skip || wallet };
     if (wallet) { data.walletPhone = cust; data.walletName = custName; }
+    // Ngày đã đổi (hoặc khoản mới chọn ngày khác hôm nay): ghi createdAt = ngày chọn, giữ giờ hiện tại/giờ cũ
+    if (day !== day0 || (!edit && day !== ymd(new Date()))) {
+      const base = edit && edit.createdAt ? new Date(edit.createdAt) : new Date();
+      const [y, m, d] = day.split('-').map(Number);
+      data.createdAt = new Date(y, m - 1, d, base.getHours(), base.getMinutes(), base.getSeconds()).toISOString();
+    }
     try {
       if (edit) {
         await saveTx(edit.id, data);
@@ -295,7 +306,7 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
         if (wallet) tgToCustomer(cust, `💰 Coong vừa ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví tiền của bạn. Bạn có thể dùng để thanh toán đơn hàng nhé!`, APP_URL, 'Đặt hàng');
         toast(wallet ? `Đã ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví ${custName}` : type === 'income' ? 'Đã ghi khoản thu' : 'Đã ghi khoản chi', true);
         // thêm mới: ở lại trang để nhập tiếp khoản khác
-        setAmount(''); setNote(''); setSkip(false); setCust(''); setBusy(false);
+        setAmount(''); setNote(''); setSkip(false); setCust(''); setDay(ymd(new Date())); setBusy(false);
         return;
       }
       onBack();
@@ -340,6 +351,12 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
           <span className="m"><Icon n="right" size={24} /></span>
         </button>
       )}
+      <label className="a-card h o-cust w-date">
+        <span className="grow o-clabel">Ngày</span>
+        <b className="a-t">{dmy(day)}</b>
+        <span className="m"><Icon n="right" size={24} /></span>
+        <input type="date" className="w-dateinp" aria-label="Ngày" value={day} max="2100-12-31" onChange={(e) => e.target.value && setDay(e.target.value)} />
+      </label>
       {(type === 'income' || cat === 'Khác' || wallet) && (
         <label className="a-card w-notecard">
           <textarea
