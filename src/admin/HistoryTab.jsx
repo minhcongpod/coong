@@ -230,7 +230,7 @@ function OrderDetail({ o, onBack, users }) {
       <div style={{ display: 'flex', gap: 10 }}>
         {viaWallet
           ? <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" >Hủy đơn</Btn>
-          : <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" style={{ flex: 'none', width: 60, padding: 0 }}><Icon n="x" size={36} /></Btn>}
+          : <Btn kind="danger" className="xcancel" onClick={cancel} aria-label="Huỷ đơn" style={{ flex: 'none', width: 60, padding: 0 }}><Icon n="x" size={28} /></Btn>}
         {!viaWallet && payBtn(true)}
         <Btn onClick={() => run({ status: 'brewing' })}>Xác nhận</Btn>
       </div>
