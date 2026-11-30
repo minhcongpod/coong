@@ -107,7 +107,14 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
   // mỗi đơn chưa thanh toán là một thẻ vàng riêng
   const pending = useMemo(() => orders.filter((o) => isLive(o) && !o.paid).map((o) => ({ id: 'unpaid_' + o.id, pending: true, name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [orders]);
+  // Đơn khách trả bằng ví tiền không tạo khoản thu (tiền đã vào Ví lúc nạp): chỉ hiện thêm dòng trong lịch sử, không tính vào số liệu
+  const walletRows = useMemo(() => {
+    const withTx = new Set(txs.filter((t) => t.orderId).map((t) => t.orderId));
+    return orders.filter((o) => isLive(o) && o.paid && o.payMethod === 'wallet' && !withTx.has(o.id))
+      .map((o) => ({ id: 'wallet_' + o.id, walletOrder: true, type: 'income', name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, amount: o.totalAmount || 0, createdAt: o.paidAt || o.createdAt }));
+  }, [orders, txs]);
   const list = [
+    ...(filter === 'expense' ? [] : walletRows),
     ...txs.filter((t) => (filter === 'all' || t.type === filter) && !(t.orderId && unpaidIds.has(t.orderId))),
     ...(filter === 'expense' ? [] : pending),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
