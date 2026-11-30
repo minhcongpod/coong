@@ -574,3 +574,6 @@ button.a-card:active{transform:scale(.97)}
 .s-throw span{flex:1}
 .s-throw i{flex:none;width:20px;height:20px;border-radius:50%;box-sizing:border-box;border:2px solid rgba(255,255,255,.5);transition:border-color .2s,background .2s}
 .s-throw[aria-checked=true] i{border-color:#fff;background:radial-gradient(circle,#fff 0 5.4px,transparent 5.9px)}
+
+.w-date{position:relative}
+.w-dateinp{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0}
