@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { saveMenuItem, saveShop } from '../db';
+import { saveMenuItem, saveShop, todayVN } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
@@ -36,7 +36,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
   ];
-  const flipSold = async (v) => { try { await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
+  const flipSold = async (v) => { try { await saveShop(v ? { soldOut: true, soldDay: todayVN() } : { soldOut: false }); } catch (e) { toast(errText(e)); } };
   return (
     <>
       <div className="w-head"><h1 className="a-title s-title">Cài đặt</h1><BellBtn n={unread} onClick={onBell} /></div>
