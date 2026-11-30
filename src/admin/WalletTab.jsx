@@ -92,9 +92,10 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     // doanh thu tính theo ngày đặt, gồm cả đơn khách chưa thanh toán
     const paid = live.reduce((n, o) => n + (o.totalAmount || 0), 0);
     const inc = txs.filter((t) => extraIncome(t) && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
-    // Chi phí, lợi nhuận và Ví tính tất cả thời gian, không theo bộ lọc ngày/tháng/năm (chỉ số đơn và doanh thu theo bộ lọc)
-    const allRev = orders.filter(isLive).reduce((n, o) => n + (o.totalAmount || 0), 0) + txs.filter(extraIncome).reduce((n, t) => n + (t.amount || 0), 0);
-    const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue).reduce((n, t) => n + (t.amount || 0), 0);
+    // Chi và Lãi tính theo tháng hiện tại, không theo bộ lọc ngày/tháng/năm (chỉ số đơn và doanh thu theo bộ lọc); Ví tính tất cả thời gian
+    const mr = range('month', new Date());
+    const allRev = orders.filter((o) => isLive(o) && within(o, mr)).reduce((n, o) => n + (o.totalAmount || 0), 0) + txs.filter((t) => extraIncome(t) && within(t, mr)).reduce((n, t) => n + (t.amount || 0), 0);
+    const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue && within(t, mr)).reduce((n, t) => n + (t.amount || 0), 0);
     // Ví = tổng khoản thu trừ tổng khoản chi; đơn khách trả bằng ví tiền của họ KHÔNG cộng vào Ví quán (tiền đã vào Ví lúc nạp); đơn ghi nợ (chưa thanh toán) không trừ Ví
     const unpaidIds = new Set(orders.filter((o) => !o.paid).map((o) => o.id));
     const wallet = txs.reduce((n, t) => (t.orderId && unpaidIds.has(t.orderId) ? n : n + (t.type === 'income' ? 1 : -1) * (t.amount || 0)), 0);
@@ -124,6 +125,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   if (page && page.unpaid) return <Unpaid orders={unpaid.filter((o) => o.customerPhone === page.unpaid)} only focus onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
+  const now = new Date();
+  const mLabel = `T${now.getMonth() + 1}/${String(now.getFullYear()).slice(-2)}`;
   const waitN = unpaid.filter((o) => o.paymentStatus === 'awaiting').length;
   const debt = unpaid.reduce((n, o) => n + (o.totalAmount || 0), 0);
   return (
@@ -148,8 +151,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
             </div>
           </div>
           <div className="w-two">
-            <span><span className="a-s" style={{ display: 'block' }}>Chi phí</span><b className="w-val r">{fmt(stats.expense)}</b></span>
-            <span><span className="a-s" style={{ display: 'block' }}>Lợi nhuận</span><b className={`w-val ${stats.profit < 0 ? 'r' : 'g'}`}>{stats.profit < 0 ? '−' : ''}{fmt(Math.abs(stats.profit))}</b></span>
+            <span><span className="a-s" style={{ display: 'block' }}>Chi {mLabel}</span><b className="w-val r">{fmt(stats.expense)}</b></span>
+            <span><span className="a-s" style={{ display: 'block' }}>Lãi {mLabel}</span><b className={`w-val ${stats.profit < 0 ? 'r' : 'g'}`}>{stats.profit < 0 ? '−' : ''}{fmt(Math.abs(stats.profit))}</b></span>
             <span><span className="a-s" style={{ display: 'block' }}>Ví</span><b className={`w-val ${stats.wallet < 0 ? 'r' : 'g'}`}>{stats.wallet < 0 ? '−' : ''}{fmt(Math.abs(stats.wallet))}</b></span>
           </div>
         </div>
