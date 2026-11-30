@@ -194,13 +194,14 @@ export const removeTx = async (id) => {
   await b.commit();
 };
 
-// Đơn đã thanh toán: ghi ngày thu (paidAt) và một khoản thu "Thu đơn" (id cố định để bỏ đánh dấu thì xoá lại được)
+// Đơn đã thanh toán: ghi ngày thu (paidAt) và một khoản thu "Thu đơn" (id cố định để bỏ đánh dấu thì xoá lại được).
+// Khoản thu được ghi vào NGÀY TẠO ĐƠN (createdAt của đơn), không phải ngày bấm xác nhận; paidAt của đơn vẫn là lúc xác nhận.
 const payTxRef = (orderId) => doc(db, 'transactions', 'pay_' + orderId);
 const payTxOf = (o, code, at) => ({ type: 'income', amount: o.totalAmount || 0, description: `${o.customerName || ''} TT ${code || ''}`.replace(/\s+/g, ' ').trim(), customerPhone: o.customerPhone, orderId: o.id, createdAt: at });
 export const markPaid = async (o, code) => {
   const at = nowIso(), b = writeBatch(db);
   b.update(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: at });
-  b.set(payTxRef(o.id), payTxOf(o, code, at));
+  b.set(payTxRef(o.id), payTxOf(o, code, o.createdAt || at));
   await b.commit();
 };
 export const markUnpaid = async (o) => {
@@ -210,7 +211,7 @@ export const markUnpaid = async (o) => {
   await b.commit();
 };
 // Đơn tạo ra đã thanh toán luôn (chủ quán đặt hộ): ghi khoản thu tương ứng
-export const recordPaidOrder = (o, code) => setDoc(payTxRef(o.id), payTxOf(o, code, o.paidAt || nowIso()));
+export const recordPaidOrder = (o, code) => setDoc(payTxRef(o.id), payTxOf(o, code, o.createdAt || o.paidAt || nowIso()));
 
 // Thu đủ nợ: gạch nợ các đơn và ghi khoản thu trong cùng một lần ghi
 export const collectDebt = async (orderIds, tx) => {

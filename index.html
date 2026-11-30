@@ -282,7 +282,12 @@ input{user-select:text;-webkit-user-select:text}
 .pscroll{left:0;top:138px;width:390px;height:calc(470px + var(--ex,0px));overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;padding:0 24px 8px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
 .pscroll::-webkit-scrollbar{display:none}
 .psum{flex:none;width:342px;padding:16px 24px}
-#dues .pt{top:84px}#dues .pscroll{top:132px;height:calc(550px + var(--ex,0px));gap:8px}
+#dues .pt{top:84px}#dues .pscroll{top:188px;height:calc(494px + var(--ex,0px));gap:8px}
+.dtabs{left:24px;top:132px;width:342px;height:44px;box-sizing:border-box;display:flex;padding:3px;border-radius:100px;background:rgba(255,255,255,.1);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.dtabs::-webkit-scrollbar{display:none}
+.dtabs button{flex:none;height:38px;padding:0 18px;border-radius:100px;white-space:nowrap;font-size:14px;font-weight:700;color:#fff;transition:background .25s,color .25s}
+.dtabs button.on{background:#fff;color:#000}
+.dempty{flex:none;width:342px;padding:32px 0;text-align:center;color:rgba(255,255,255,.5);font-size:14px;font-weight:500}
 .dcard{flex:none;width:342px;display:flex;flex-direction:column;gap:12px}
 .dcard .dh b{display:block;font-size:18px;font-weight:700;color:#fff}.dcard .dh small{display:block;font-size:14px;font-weight:500;color:rgba(255,255,255,.5)}
 .dcard .drows{border-top:1px solid rgba(255,255,255,.1)}
@@ -754,6 +759,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
   <div class="stage">
     <button class="abs circ pback" data-back aria-label="Quay lại"><svg><use href="#i-back"/></svg></button>
     <h2 class="abs pt" data-s>Trạng thái thanh toán</h2>
+    <div class="abs dtabs" id="dTabs" role="tablist"><button data-t="due" class="on">Chưa thanh toán</button><button data-t="wait">Chờ xác nhận</button><button data-t="done">Đã xác nhận</button></div>
     <div class="abs pscroll" id="dBody"></div>
     <div class="psheet" id="dSheet"><div class="sb"></div><div class="sp"></div></div>
   </div>
@@ -1856,7 +1862,7 @@ const shortCode = d => typeof d.no === 'number' ? String(d.no).padStart(4, '0') 
 /* a Firestore order as the screens use it */
 function fromDb(d){
   return {id:d.id, code:shortCode(d), status:STATUS[d.status] || 'wait', pay:d.payMethod || 'cash', paid:!!d.paid,
-    claimed:d.paymentStatus === 'awaiting', at:new Date(d.createdAt || Date.now()),
+    claimed:d.paymentStatus === 'awaiting', paidAt:d.paidAt ? new Date(d.paidAt) : null, at:new Date(d.createdAt || Date.now()),
     items:(d.items || []).map(x => { const id = x.drink || drinkIdOf(x.name) || 'den';
       return {id, qty:x.quantity || 1, unit:x.price || 0, o:{...O0, ...(x.opts || {})}, name:x.drink || drinkIdOf(x.name) ? drink(id).name : x.name}; })};
 }
@@ -1980,13 +1986,24 @@ function dueCard(list, title, sub, pay){
   if (pay) $('.dpay', c).addEventListener('click', pay);
   return c;
 }
-function renderDues(){
-  const due = dueOrders(), wait = waitOrders(), body = $('#dBody');
+/* tab "Đã xác nhận": đơn quán đã xác nhận thanh toán trong 30 ngày gần đây */
+let dTab = 'due';
+const doneOrders = () => { const from = Date.now() - 30*86400000; return orders.filter(o => o.paid && o.paidAt && o.pay !== 'wallet' && o.status !== 'cancel' && o.paidAt.getTime() >= from).sort((a, b) => b.paidAt - a.paidAt); };
+function renderDues(keep){
+  const due = dueOrders(), wait = waitOrders(), done = doneOrders(), body = $('#dBody');
+  if (!due.length && !wait.length && !done.length && isOpen(duesEl)) { duesEl.goBack(); return; }
+  /* tab hiện tại hết đơn thì nhảy sang tab có đơn */
+  const cnt = {due:due.length, wait:wait.length, done:done.length};
+  if (!keep && !cnt[dTab]) { const k = ['due', 'wait', 'done'].find(x => cnt[x]); if (k) dTab = k; }
+  $$('#dTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === dTab));
+  const on = $('#dTabs button.on'); if (on && on.scrollIntoView) on.scrollIntoView({inline:'center', block:'nearest'});
   body.innerHTML = '';
-  if (due.length) body.appendChild(dueCard(due, 'đơn chưa thanh toán', '', payDues));
-  if (wait.length) body.appendChild(dueCard(wait, 'đơn chờ xác nhận thanh toán', 'Coong đã nhận yêu cầu, bạn đợi chút nha!'));
-  if (!due.length && !wait.length && isOpen(duesEl)) duesEl.goBack();
+  if (dTab === 'due' && due.length) body.appendChild(dueCard(due, 'đơn chưa thanh toán', '', payDues));
+  else if (dTab === 'wait' && wait.length) body.appendChild(dueCard(wait, 'đơn chờ xác nhận thanh toán', 'Coong đã nhận yêu cầu, bạn đợi chút nha!'));
+  else if (dTab === 'done' && done.length) body.appendChild(dueCard(done, 'đơn đã xác nhận thanh toán', '30 ngày gần đây'));
+  else { const e = document.createElement('div'); e.className = 'dempty'; e.textContent = dTab === 'done' ? 'Chưa có đơn nào được xác nhận' : dTab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn chưa thanh toán'; body.appendChild(e); }
 }
+$$('#dTabs button').forEach(b => b.addEventListener('click', () => { dTab = b.dataset.t; renderDues(true); $('#dBody').scrollTop = 0; }));
 /* pay one debt order by bank transfer; the shop then confirms it */
 function payOne(o){
   qrSheet(oSheet, {amt:oTotal(o), code:('NO' + o.code).slice(0, 25), alt:'Để sau', onAlt:() => {},
