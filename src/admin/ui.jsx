@@ -130,13 +130,21 @@ export const Btn = ({ kind = '', icon, children, ...p }) => (
   <button {...p} className={`a-btn ${kind} ${p.className || ''}`}>{icon && <Icon n={icon} />}{children}</button>
 );
 
-export const Seg = ({ items, value, onChange }) => (
-  <div className="a-seg" role="tablist">
-    {items.map(([k, label]) => (
-      <button key={k} className={k === value ? 'on' : ''} role="tab" aria-selected={k === value} onClick={() => onChange(k)}>{label}</button>
-    ))}
-  </div>
-);
+// scroll: các tab theo độ rộng chữ, vuốt ngang được; tab đang chọn tự cuộn vào giữa
+export const Seg = ({ items, value, onChange, scroll }) => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current && ref.current.querySelector('.on');
+    if (scroll && el && el.scrollIntoView) { try { el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch { /* bỏ qua */ } }
+  }, [value, scroll]);
+  return (
+    <div ref={ref} className={`a-seg ${scroll ? 'scroll' : ''}`} role="tablist">
+      {items.map(([k, label]) => (
+        <button key={k} className={k === value ? 'on' : ''} role="tab" aria-selected={k === value} onClick={() => onChange(k)}>{label}</button>
+      ))}
+    </div>
+  );
+};
 
 export const Chip = ({ on, icon, tail, children, ...p }) => (
   <button {...p} className={`a-chip ${on ? 'on' : ''}`}>{icon && <Icon n={icon} />}{children}{tail && <Icon n="down" />}</button>

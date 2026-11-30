@@ -75,6 +75,9 @@ button.a-card:active{transform:scale(.97)}
 .a-seg{display:flex;padding:3px;border-radius:100px;background:var(--s10);flex:none}
 .a-seg button{flex:1;height:34px;border-radius:100px;font-size:14px;font-weight:700;color:#fff;white-space:nowrap;padding:0 8px;transition:background .25s,color .25s}
 .a-seg button.on{background:#fff;color:#000}
+.a-seg.scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.a-seg.scroll::-webkit-scrollbar{display:none}
+.a-seg.scroll button{flex:none;padding:0 18px}
 .a-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:none}
 .a-chips.wrap{flex-wrap:wrap;overflow:visible}
 .a-chip{flex:none;height:40px;padding:0 16px;border-radius:100px;background:var(--s10);font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px;white-space:nowrap;transition:background .25s,color .25s}

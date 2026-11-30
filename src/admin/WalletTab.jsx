@@ -101,6 +101,11 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   }, [orders, txs, kind]);
 
   const unpaid = orders.filter((o) => isLive(o) && !o.paid);
+  // Đơn đã được xác nhận thanh toán trong 30 ngày gần đây (tab Đã xác nhận)
+  const confirmed = useMemo(() => {
+    const from = Date.now() - 30 * 86400000;
+    return orders.filter((o) => isLive(o) && o.paid && o.paidAt && o.payMethod !== 'wallet' && new Date(o.paidAt).getTime() >= from);
+  }, [orders]);
   // Khoản thu bị ẩn nếu đơn của nó đang chưa thanh toán (đã hoàn tác); đơn chưa thanh toán hiện thành thẻ vàng theo khách
   const unpaidIds = new Set(orders.filter((o) => !o.paid).map((o) => o.id));
   const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
@@ -119,8 +124,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
   if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
-  if (page === 'unpaid') return <Unpaid orders={unpaid} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
-  if (page && page.unpaid) return <Unpaid orders={unpaid.filter((o) => o.customerPhone === page.unpaid)} only focus onOpen={onOpenOrder} onBack={() => setPage(null)} />;
+  if (page === 'unpaid') return <Unpaid orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
+  if (page && page.unpaid) return <Unpaid orders={unpaid.filter((o) => o.customerPhone === page.unpaid)} confirmed={confirmed.filter((o) => o.customerPhone === page.unpaid)} only focus onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
   const now = new Date();
@@ -157,10 +162,10 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
             <span><span className="a-s" style={{ display: 'block' }}>Số cốc</span><b className="w-val g">{stats.orders}</b></span>
           </div>
         </div>
-        {unpaid.length > 0 && <button className="a-card w-unpaid" onClick={() => setPage('unpaid')} aria-label="Xem trạng thái thanh toán">
+        {(unpaid.length > 0 || confirmed.length > 0) && <button className="a-card w-unpaid" onClick={() => setPage('unpaid')} aria-label="Xem trạng thái thanh toán">
           <span style={{ textAlign: 'left' }}>
             <span className="a-ic" style={{ gap: 8 }}><Sym id="i-hourglass" size={20} /><b className="w-rev y">{fmt(debt)}</b></span>
-            <span className="a-s" style={{ display: 'block' }}>Chưa thanh toán: {unpaid.length - waitN}・Chờ xác nhận: {waitN}</span>
+            <span className="a-s" style={{ display: 'block' }}>{unpaid.length ? `Chưa thanh toán: ${unpaid.length - waitN}・Chờ xác nhận: ${waitN}` : `Đã xác nhận: ${confirmed.length} đơn`}</span>
           </span>
           <Icon n="right" size={20} />
         </button>}
@@ -209,11 +214,14 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   );
 }
 
-function Unpaid({ orders, onBack, only, focus, onOpen }) {
+function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
   const { toast, confirm } = useUI();
   const nWait = orders.filter((o) => o.paymentStatus === 'awaiting').length;
-  const [tab, setTab] = useState(nWait ? 'wait' : 'due');
-  const shown = useMemo(() => orders.filter((o) => (o.paymentStatus === 'awaiting') === (tab === 'wait')), [orders, tab]);
+  const [tab, setTab] = useState(nWait ? 'wait' : orders.length || !confirmed.length ? 'due' : 'done');
+  const done = tab === 'done';
+  const shown = useMemo(() => (done
+    ? [...confirmed].sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)))
+    : orders.filter((o) => (o.paymentStatus === 'awaiting') === (tab === 'wait'))), [orders, confirmed, tab, done]);
   const groups = useMemo(() => {
     const m = {};
     shown.forEach((o) => {
@@ -221,8 +229,9 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
       g.orders.push(o);
       g.total += o.totalAmount || 0;
     });
-    return Object.values(m).sort((a, b) => b.total - a.total);
-  }, [shown]);
+    // Đã xác nhận: khách mới xác nhận gần nhất ở trên; còn lại theo số tiền
+    return Object.values(m).sort((a, b) => (done ? 0 : b.total - a.total));
+  }, [shown, done]);
   const total = groups.reduce((n, g) => n + g.total, 0);
 
   const collect = async (g) => {
@@ -246,7 +255,7 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
 
   return (
     <Page onBack={onBack}>
-      <div className="w-sticky"><Seg items={[['wait', 'Chờ xác nhận'], ['due', 'Chưa thanh toán']]} value={tab} onChange={setTab} /></div>
+      <div className="w-sticky"><Seg scroll items={[['wait', 'Chờ xác nhận'], ['due', 'Chưa thanh toán'], ['done', 'Đã xác nhận']]} value={tab} onChange={setTab} /></div>
       {groups.map((g) => (
         <div key={g.phone} className="a-card w-debt">
           <b className="a-t" style={{ fontSize: 18, lineHeight: '23px' }}>{g.name}</b>
@@ -262,14 +271,14 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
               );
             })}
           </div>
-          <div className="a-between w-dtot"><span className="a-s">{g.orders.length} đơn tổng</span><b className="y a-num" style={{ fontSize: 18, lineHeight: '23px' }}>{fmt(g.total)}</b></div>
-          <div className="w-acts">
+          <div className="a-between w-dtot"><span className="a-s">{g.orders.length} đơn{done ? ' đã xác nhận' : ' tổng'}</span><b className="y a-num" style={{ fontSize: 18, lineHeight: '23px' }}>{fmt(g.total)}</b></div>
+          {!done && <div className="w-acts">
             {tab === 'wait' && <button className="w-nox" onClick={() => notReceived(g)} aria-label={`Chưa nhận được tiền của ${g.name}`}><Icon n="x" size={28} /></button>}
             <button className="o-pill w-collect" onClick={() => collect(g)} aria-label={`Xác nhận thanh toán của ${g.name}`}><Sym id="i-verified" size={16} />Xác nhận thanh toán</button>
-          </div>
+          </div>}
         </div>
       ))}
-      {groups.length === 0 && <Empty icon="check" title={tab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn nợ'} text="Mọi đơn đều đã thanh toán." />}
+      {groups.length === 0 && <Empty icon="check" title={done ? 'Chưa có đơn nào được xác nhận' : tab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn nợ'} text={done ? 'Các đơn đã xác nhận thanh toán trong 30 ngày gần đây sẽ hiện ở đây.' : 'Mọi đơn đều đã thanh toán.'} />}
     </Page>
   );
 }
