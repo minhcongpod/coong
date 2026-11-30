@@ -57,6 +57,7 @@
 .a-btn.sm{height:52px;font-size:16px}
 .a-btn.xs{width:auto;height:36px;font-size:14px;padding:0 18px}
 .a-btn svg{width:20px;height:20px}
+.a-btn.xcancel svg{width:28px;height:28px}
 
 .a-card{background:var(--s10);border-radius:32px;padding:16px 24px;line-height:normal;display:flex;flex-direction:column;gap:8px;text-align:left;color:#fff;transition:transform .25s var(--ease-out)}
 button.a-card:active{transform:scale(.97)}
