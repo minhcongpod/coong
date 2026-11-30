@@ -254,9 +254,10 @@ export default function Summary({ orders, txs, users, onBack }) {
         <h2 className="tk-h">Chi phí</h2>
         <Num v={cur.exp} f={(x) => fmt(x)} className="tk-mid2" />
         <span className="tk-mute">chiếm <Num v={ratio} f={(x) => Math.round(x) + '%'} /> doanh thu</span>
+        {/* thanh dài = doanh thu; mỗi nhóm chi phí chiếm phần tương ứng, phần còn lại (lợi nhuận) để trống */}
         <div className="tk-stack">
           {cats.map((c, i) => <span key={c.name} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
-          {!cur.exp && <span className="tk-none" />}
+          <span className="tk-rest" style={{ flexGrow: ready ? Math.max(0, cur.inc - cur.exp) : 0 }} />
         </div>
         {cats.map((c) => (
           <div key={c.name} className="tk-cat">
