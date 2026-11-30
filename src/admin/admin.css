@@ -577,3 +577,7 @@ button.a-card:active{transform:scale(.97)}
 
 .w-date{position:relative}
 .w-dateinp{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0}
+
+.w-sel{position:relative;flex:none;display:flex;align-items:center;height:32px;border-radius:89px;background:var(--s10)}
+.w-sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:700;height:32px;padding:0 32px 0 12px;border-radius:89px}
+.w-sel svg{position:absolute;right:8px;pointer-events:none}
