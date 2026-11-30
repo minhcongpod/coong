@@ -1,14 +1,10 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Page, Seg, fmt, timeOf, isLive } from './ui.jsx';
+import { Page, Icon, fmt, timeOf, isLive } from './ui.jsx';
 import './summary.css';
 
 // Trang Tổng kết: lãi ròng có biểu đồ xu hướng, thu chi, món bán chạy, khách thân thiết, chi phí theo nhóm.
-// Số chạy lên xuống, biểu đồ vẽ dần, cột mọc lên mỗi lần đổi Tuần/Tháng/Năm.
+// Số chạy lên xuống, biểu đồ vẽ dần, cột mọc lên mỗi lần đổi tháng.
 
-const PERIODS = [['week', 'Tuần'], ['month', 'Tháng'], ['year', 'Năm']];
-const NOW_LABEL = { week: 'tuần này', month: 'tháng này', year: 'năm nay' };
-const PREV_LABEL = { week: 'tuần trước', month: 'tháng trước', year: 'năm trước' };
-const DOW = ['T2', 'T3', 'T4', 'T5', 'T6']; // quán nghỉ thứ 7, chủ nhật nên chart tuần chỉ có T2–T6
 const DRINK_COLORS = ['var(--yellow)', 'var(--info)', 'var(--ok)', '#fff'];
 const CATS = [['Cafe', 'var(--yellow)'], ['Cacao', 'var(--ok)'], ['Sữa', 'var(--info)'], ['Cốc & ống hút', '#ff2d92'], ['Khác', '#8e8e93']];
 const catOf = (t) => {
@@ -20,21 +16,12 @@ const catOf = (t) => {
 };
 
 const day = (y, m, d) => new Date(y, m, d);
-const startOf = (kind, d) => {
-  if (kind === 'week') return day(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
-  if (kind === 'month') return day(d.getFullYear(), d.getMonth(), 1);
-  return day(d.getFullYear(), 0, 1);
+const monthBuckets = (s) => {
+  const n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
+  return Array.from({ length: n }, (_, i) => ({ l: String(i + 1), s: day(s.getFullYear(), s.getMonth(), i + 1), e: day(s.getFullYear(), s.getMonth(), i + 2) }));
 };
-const shift = (kind, s, n) => (kind === 'week' ? day(s.getFullYear(), s.getMonth(), s.getDate() + 7 * n)
-  : kind === 'month' ? day(s.getFullYear(), s.getMonth() + n, 1) : day(s.getFullYear() + n, 0, 1));
-const buckets = (kind, s) => {
-  if (kind === 'week') return DOW.map((l, i) => ({ l, s: day(s.getFullYear(), s.getMonth(), s.getDate() + i), e: day(s.getFullYear(), s.getMonth(), s.getDate() + i + 1) }));
-  if (kind === 'month') {
-    const n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
-    return Array.from({ length: n }, (_, i) => ({ l: String(i + 1), s: day(s.getFullYear(), s.getMonth(), i + 1), e: day(s.getFullYear(), s.getMonth(), i + 2) }));
-  }
-  return Array.from({ length: 12 }, (_, i) => ({ l: 'T' + (i + 1), s: day(s.getFullYear(), i, 1), e: day(s.getFullYear(), i + 1, 1) }));
-};
+const ymKey = (d) => `${d.getFullYear()}-${d.getMonth()}`;
+const monthText = (d, now) => `Tháng ${d.getMonth() + 1}${d.getFullYear() === now.getFullYear() ? '' : '/' + String(d.getFullYear()).slice(-2)}`;
 
 // Cùng quy tắc với tab Ví tiền: khoản thu từ đơn đã nằm trong đơn; khoản đánh dấu "không tính" thì bỏ qua
 const extraIncome = (t) => t.type === 'income' && !t.customerPhone && !t.excludeRevenue;
@@ -102,8 +89,8 @@ const smooth = (pts, lo = -Infinity, hi = Infinity) => {
   return d;
 };
 
-// Biểu đồ lãi ròng theo ngày/tháng: đường vàng vẽ dần, vùng dưới hiện theo, điểm cao nhất nảy ra
-function Trend({ kind, series, prevSeries = [] }) {
+// Biểu đồ lợi nhuận theo ngày: đường vàng vẽ dần, vùng dưới hiện theo, điểm cao nhất nảy ra
+function Trend({ series, prevSeries = [] }) {
   const W = 300, H = 100, TOP = 16, BOT = 96;
   const live = series.filter((b) => !b.future); // ngày/tháng chưa tới thì không vẽ
   const vals = live.map((b) => b.v);
@@ -119,7 +106,7 @@ function Trend({ kind, series, prevSeries = [] }) {
   const area = pts.length ? `${line} L ${pts[pts.length - 1][0]} ${zero} L 0 ${zero} Z` : '';
   const pk = vals.length ? vals.indexOf(Math.max(...vals)) : -1;
   const showPk = pk >= 0 && vals[pk] > 0;
-  const label = (i) => (kind === 'month' ? (i % 7 === 0 ? series[i].l : '') : series[i].l);
+  const label = (i) => (i % 7 === 0 ? series[i].l : '');
   return (
     <div className="tk-trend">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" aria-hidden="true">
@@ -156,16 +143,16 @@ const CROWN = (
 );
 
 export default function Summary({ orders, txs, users, onBack }) {
-  const [kind, setKind] = useState('week');
+  const [base, setBase] = useState(() => { const n = new Date(); return day(n.getFullYear(), n.getMonth(), 1); });
   const [ready, setReady] = useState(false);
   useEffect(() => { const r = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true))); return () => cancelAnimationFrame(r); }, []);
 
   const s = useMemo(() => {
     const now = new Date();
-    const st = startOf(kind, now), en = shift(kind, st, 1), pv = shift(kind, st, -1);
+    const st = base, en = day(st.getFullYear(), st.getMonth() + 1, 1), pv = day(st.getFullYear(), st.getMonth() - 1, 1);
     const cur = calc(orders, txs, st, en), prev = calc(orders, txs, pv, st);
-    const series = buckets(kind, st).map((b) => ({ l: b.l, future: b.s > now, v: b.s > now ? 0 : calc(orders, txs, b.s, b.e).inc }));
-    const prevSeries = buckets(kind, pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).inc }));
+    const series = monthBuckets(st).map((b) => ({ l: b.l, future: b.s > now, v: b.s > now ? 0 : calc(orders, txs, b.s, b.e).net }));
+    const prevSeries = monthBuckets(pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).net }));
     const dm = new Map();
     cur.os.forEach((o) => (o.items || []).forEach((x) => {
       const d = dm.get(x.name) || { name: x.name, cups: 0, rev: 0 };
@@ -184,8 +171,18 @@ export default function Summary({ orders, txs, users, onBack }) {
     const custs = [...cm.values()].sort((a, b) => b.cups - a.cups || b.paid - a.paid).slice(0, 10);
     const cats = CATS.map(([name, color], i) => ({ name, color, v: sum(cur.ex.filter((t) => catOf(t) === i), (t) => t.amount) }));
     return { cur, prev, series, prevSeries, drinks, custs, cats };
-  }, [orders, txs, users, kind]);
+  }, [orders, txs, users, base]);
 
+  // các tháng có thể chọn: từ tháng có dữ liệu cũ nhất đến tháng hiện tại
+  const months = useMemo(() => {
+    const now = new Date();
+    const first = [...orders, ...txs].reduce((m, r) => { const d = timeOf(r); return d && d < m ? d : m; }, now);
+    const out = [];
+    for (let d = day(now.getFullYear(), now.getMonth(), 1); out.length < 36 && (d >= day(first.getFullYear(), first.getMonth(), 1) || out.length === 0); d = day(d.getFullYear(), d.getMonth() - 1, 1)) out.push(d);
+    return out;
+  }, [orders, txs]);
+  const nowD = new Date();
+  const mText = monthText(base, nowD);
   const { cur, prev, series, prevSeries, drinks, custs, cats } = s;
   const maxCups = drinks[0] ? drinks[0].cups : 1;
   const podium = [custs[1], custs[0], custs[2]];
@@ -194,19 +191,26 @@ export default function Summary({ orders, txs, users, onBack }) {
   const ratio = cur.inc ? Math.round((cur.exp / cur.inc) * 100) : 0;
 
   return (
-    <Page onBack={onBack} className="tk-page" head={<h1 className="tk-title">Tổng kết</h1>}>
-      <div className="w-sticky"><Seg items={PERIODS} value={kind} onChange={setKind} /></div>
+    <Page onBack={onBack} className="tk-page" head={<>
+      <h1 className="tk-title">Tổng kết</h1>
+      <label className="w-sel tk-sel">
+        <select value={ymKey(base)} onChange={(e) => setBase(months.find((d) => ymKey(d) === e.target.value) || base)} aria-label="Chọn tháng">
+          {months.map((d) => <option key={ymKey(d)} value={ymKey(d)}>{monthText(d, nowD)}</option>)}
+        </select>
+        <Icon n="down" size={16} />
+      </label>
+    </>}>
 
       <div className="a-card tk-hero">
-        <span className="tk-mute">Doanh thu · {NOW_LABEL[kind]}</span>
-        <Num v={cur.inc} className="tk-big" />
-        <Delta pct={deltaOf(cur.inc, prev.inc)} label={`so với ${PREV_LABEL[kind]}`} />
-        <Trend key={kind} kind={kind} series={series} prevSeries={prevSeries} />
+        <span className="tk-mute">Lợi nhuận · {mText}</span>
+        <Num v={cur.net} className="tk-big" />
+        <Delta pct={deltaOf(cur.net, prev.net)} label="so với tháng trước" />
+        <Trend key={ymKey(base)} series={series} prevSeries={prevSeries} />
       </div>
 
       <div className="a-card tk-list">
         <h2 className="tk-h">Món bán chạy</h2>
-        {drinks.length === 0 && <span className="tk-mute">Chưa có đơn trong {NOW_LABEL[kind]}</span>}
+        {drinks.length === 0 && <span className="tk-mute">Chưa có đơn trong {mText.toLowerCase()}</span>}
         {drinks.map((d, i) => (
           <div key={d.name} className="tk-drink">
             <div className="tk-row">
@@ -222,9 +226,9 @@ export default function Summary({ orders, txs, users, onBack }) {
 
       <div className="a-card tk-cust">
         <h2 className="tk-h">Khách hàng thân thiết</h2>
-        {custs.length === 0 && <span className="tk-mute">Chưa có khách trong {NOW_LABEL[kind]}</span>}
+        {custs.length === 0 && <span className="tk-mute">Chưa có khách trong {mText.toLowerCase()}</span>}
         {custs.length > 0 && (
-          <div className="tk-podium" key={kind}>
+          <div className="tk-podium" key={ymKey(base)}>
             {podium.map((c, i) => (c ? (
               <div key={c.phone} className={`tk-ped p${PRANK[i]}`} style={{ '--c': PCOL[i], animationDelay: `${[120, 0, 240][i]}ms` }}>
                 {PRANK[i] === 1 && <span className="tk-crown">{CROWN}</span>}
@@ -250,9 +254,10 @@ export default function Summary({ orders, txs, users, onBack }) {
         <h2 className="tk-h">Chi phí</h2>
         <Num v={cur.exp} f={(x) => fmt(x)} className="tk-mid2" />
         <span className="tk-mute">chiếm <Num v={ratio} f={(x) => Math.round(x) + '%'} /> doanh thu</span>
+        {/* thanh dài = doanh thu; mỗi nhóm chi phí chiếm phần tương ứng, phần còn lại (lợi nhuận) để trống */}
         <div className="tk-stack">
           {cats.map((c, i) => <span key={c.name} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
-          {!cur.exp && <span className="tk-none" />}
+          <span className="tk-rest" style={{ flexGrow: ready ? Math.max(0, cur.inc - cur.exp) : 0 }} />
         </div>
         {cats.map((c) => (
           <div key={c.name} className="tk-cat">
