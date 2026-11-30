@@ -148,12 +148,12 @@ function useSaveImage(name) {
   const ref = useRef(null);
   const { toast } = useUI();
   const st = useRef({ t: 0, x: 0, y: 0 });
-  const clear = () => { clearTimeout(st.current.t); st.current.t = 0; };
+  const clear = () => { clearTimeout(st.current.t); st.current.t = 0; if (ref.current) ref.current.classList.remove('tk-press'); };
   const save = async () => {
     const el = ref.current;
     if (!el) return;
     try {
-      const url = await toPng(el, { pixelRatio: 2, backgroundColor: '#000', cacheBust: true });
+      const url = await toPng(el, { pixelRatio: 2, backgroundColor: '#000', cacheBust: true, style: { transform: 'none', transition: 'none', animation: 'none' } });
       const blob = await (await fetch(url)).blob();
       const file = new File([blob], `${name}.png`, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -170,7 +170,7 @@ function useSaveImage(name) {
   };
   const props = {
     ref,
-    onPointerDown: (e) => { clear(); st.current.x = e.clientX; st.current.y = e.clientY; st.current.t = setTimeout(() => { st.current.t = 0; if (navigator.vibrate) navigator.vibrate(15); save(); }, 600); },
+    onPointerDown: (e) => { clear(); if (ref.current) { ref.current.classList.remove('tk-pop'); ref.current.classList.add('tk-press'); } st.current.x = e.clientX; st.current.y = e.clientY; st.current.t = setTimeout(() => { st.current.t = 0; const el = ref.current; if (el) { el.classList.remove('tk-press'); void el.offsetWidth; el.classList.add('tk-pop'); } if (navigator.vibrate) navigator.vibrate(15); save(); }, 600); },
     onPointerMove: (e) => { if (st.current.t && Math.hypot(e.clientX - st.current.x, e.clientY - st.current.y) > 10) clear(); },
     onPointerUp: clear, onPointerCancel: clear, onPointerLeave: clear,
     onContextMenu: (e) => e.preventDefault(),
