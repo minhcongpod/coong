@@ -143,7 +143,7 @@ export const tgMessageCustomer = async (phone, text) => {
   } catch (e) { return 'fail'; }
 };
 
-// Tin cảm ơn khách ruột cuối tháng (chọn tháng bất kỳ, mỗi tháng một dấu đã gửi thanksYYYYMM): n = số đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số đơn (đồng hạng cùng N, hạng sau nhảy cách).
+// Tin cảm ơn khách ruột cuối tháng (chọn tháng bất kỳ, mỗi tháng một dấu đã gửi thanksYYYYMM): n = tổng số cốc trong các đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số cốc (đồng hạng cùng N, hạng sau nhảy cách).
 // Chỉ khách có ít nhất 1 đơn; khách chưa bật Telegram có chat = null (xem trước thì hiện, gửi thì bỏ qua).
 const vnMonth = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : new Date(t.getTime() + 7 * 3600e3).toISOString().slice(0, 7); };
 // Mỗi tháng một cách gọi riêng (chủ quán sửa chữ ở đây). Tháng 11 giữ nguyên "se lạnh".
@@ -152,7 +152,7 @@ export const THANKS_MONTH = [
   'tháng 7 oi ả', 'tháng 8 mưa ngâu', 'tháng 9 thu dịu dàng', 'tháng 10 heo may', 'tháng 11 se lạnh', 'tháng 12 cuối năm rộn ràng',
 ];
 export const thanksText = (month, n, N) =>
-  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt ${THANKS_MONTH[month] || `tháng ${month}`} vừa qua! ${n} đơn hàng đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
+  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt ${THANKS_MONTH[month] || `tháng ${month}`} vừa qua! ${n} cốc nước đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
 export const tgThanksPlan = async (year, month) => {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const [os, ts] = await Promise.all([getDocs(collection(db, 'orders')), getDocs(collection(db, 'tg'))]);
@@ -162,7 +162,7 @@ export const tgThanksPlan = async (year, month) => {
     const o = d.data();
     if (o.status === 'cancelled' || !o.customerPhone || vnMonth(o.createdAt) !== ym) return;
     const c = by.get(o.customerPhone) || { phone: o.customerPhone, name: o.customerName || o.customerPhone, n: 0 };
-    c.n++; by.set(o.customerPhone, c);
+    c.n += (o.items || []).reduce((t, x) => t + (x.quantity || x.qty || 1), 0); by.set(o.customerPhone, c);
   });
   const rows = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'vi'));
   let rank = 0, prev = null;

@@ -323,7 +323,7 @@ function Telegram({ onBack, customers = [] }) {
                 {plan.rows.map((r) => (
                   <div key={r.phone} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: r.chat ? 1 : .5 }}>
                     <span>Top {r.N} · {r.name}</span>
-                    <span style={{ color: 'var(--mute)' }}>{r.n} đơn{r.chat ? '' : ' · chưa bật Telegram'}</span>
+                    <span style={{ color: 'var(--mute)' }}>{r.n} cốc{r.chat ? '' : ' · chưa bật Telegram'}</span>
                   </div>
                 ))}
               </div>
