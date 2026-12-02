@@ -143,7 +143,7 @@ export const tgMessageCustomer = async (phone, text) => {
   } catch (e) { return 'fail'; }
 };
 
-// Tin cảm ơn khách ruột cuối tháng (chọn tháng bất kỳ, mỗi tháng một dấu đã gửi thanksYYYYMM): n = số đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số đơn (đồng hạng cùng N, hạng sau nhảy cách).
+// Tin cảm ơn khách ruột cuối tháng (chọn tháng bất kỳ, mỗi tháng một dấu đã gửi thanksYYYYMM): n = tổng số cốc (mỗi cốc tính là 1 đơn hàng) trong các đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số cốc (đồng hạng cùng N, hạng sau nhảy cách).
 // Chỉ khách có ít nhất 1 đơn; khách chưa bật Telegram có chat = null (xem trước thì hiện, gửi thì bỏ qua).
 const vnMonth = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : new Date(t.getTime() + 7 * 3600e3).toISOString().slice(0, 7); };
 // Mỗi tháng một cách gọi riêng (chủ quán sửa chữ ở đây). Tháng 11 giữ nguyên "se lạnh".
@@ -162,7 +162,7 @@ export const tgThanksPlan = async (year, month) => {
     const o = d.data();
     if (o.status === 'cancelled' || !o.customerPhone || vnMonth(o.createdAt) !== ym) return;
     const c = by.get(o.customerPhone) || { phone: o.customerPhone, name: o.customerName || o.customerPhone, n: 0 };
-    c.n++; by.set(o.customerPhone, c);
+    c.n += (o.items || []).reduce((t, x) => t + (x.quantity || x.qty || 1), 0); by.set(o.customerPhone, c);
   });
   const rows = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'vi'));
   let rank = 0, prev = null;
@@ -182,4 +182,26 @@ export const tgSendThanks = async (plan) => {
   }
   await saveTgCfg({ [`thanks${plan.ym.replace('-', '')}`]: { at: new Date().toISOString(), sent, total: list.length } });
   return { sent, total: list.length };
+};
+
+// Quét một lượt xem khách còn nhận được Telegram không: sendChatAction "typing" không gửi tin, khách không nhận thông báo.
+// Trả về [{ phone, name, state }] với state: 'ok' (nhận được) | 'blocked' (đã chặn/xoá bot) | 'none' (chưa bật) | 'unknown' (lỗi mạng, chưa rõ)
+export const tgScan = async (customers) => {
+  const c = await getTgCfg(true);
+  const chats = {}; (await getDocs(collection(db, 'tg'))).docs.forEach((d) => { chats[d.id] = d.data().chatId || null; });
+  const out = [];
+  for (const u of customers) {
+    const chat = chats[u.phone];
+    let state = 'none';
+    if (chat) {
+      if (!c.token) state = 'unknown';
+      else {
+        const r = await call(c.token, 'sendChatAction', { chat_id: chat, action: 'typing' });
+        state = !r ? 'unknown' : r.ok ? 'ok' : (r.error_code === 403 || r.error_code === 400) ? 'blocked' : 'unknown';
+        await new Promise((ok) => setTimeout(ok, 60));
+      }
+    }
+    out.push({ phone: u.phone, name: u.name, state });
+  }
+  return out;
 };
