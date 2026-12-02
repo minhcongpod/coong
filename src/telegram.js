@@ -88,6 +88,7 @@ export const tgToCustomer = async (phone, text, link = APP_URL, label) => {
 };
 
 // Chủ quán gửi một tin cho tất cả khách đã bật Telegram. Trả về { sent, total }.
+export const tgChatMap = async () => Object.fromEntries((await getDocs(collection(db, 'tg'))).docs.map((d) => [d.id, d.data().chatId]));
 export const tgChatCount = async () => (await getDocs(collection(db, 'tg'))).size;
 export const tgBroadcast = async (text) => {
   const c = await getTgCfg(true);

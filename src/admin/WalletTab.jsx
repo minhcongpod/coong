@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid } from '../db';
 import { CustomerPicker } from './Customers.jsx';
-import { tgToCustomer, tgDebt, APP_URL } from '../telegram';
+import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import Summary from './Summary.jsx';
@@ -15,6 +15,45 @@ const SummaryIcon = () => (
     <path d="M34.85 24.0777C34.5449 23.9515 34.1937 24.0213 33.9603 24.2547L30.5682 27.6468C30.4152 27.8 30.3291 28.0076 30.3291 28.2241V36.7043C30.3291 37.1551 30.6946 37.5206 31.1454 37.5206H34.5375C34.9883 37.5206 35.3538 37.1551 35.3538 36.7043V24.832C35.3539 24.5017 35.155 24.204 34.85 24.0777ZM33.7213 35.8879H31.9618V28.5622L33.7213 26.8026V35.8879Z" />
   </svg>
 );
+
+// Icon Xuất dữ liệu (tải xuống)
+const ExportIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" />
+  </svg>
+);
+
+const EXPORT_RANGES = [['this', 'Tháng này'], ['prev', 'Tháng trước'], ['year', 'Năm nay'], ['all', 'Tất cả']];
+const iso = (d) => d.toISOString();
+// File JSON để tổng kết theo khách (số cốc, số tiền đã trả) làm tin cảm ơn; đơn huỷ được đánh dấu cancelled và không tính vào tổng
+const buildExport = (orders, users, chats, rangeKey) => {
+  const now = new Date();
+  const r = rangeKey === 'this' ? range('month', now)
+    : rangeKey === 'prev' ? range('month', new Date(now.getFullYear(), now.getMonth() - 1, 1))
+    : rangeKey === 'year' ? range('year', now) : [new Date(0), new Date(8640000000000000)];
+  const cups = (o) => (o.items || []).reduce((n, x) => n + (x.quantity || 1), 0);
+  const rows = orders.filter((o) => o.customerPhone && within(o, r)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const byPhone = new Map();
+  rows.forEach((o) => {
+    const c = byPhone.get(o.customerPhone) || { phone: o.customerPhone, name: (users && users[o.customerPhone] && users[o.customerPhone].name) || o.customerName || 'Khách', telegramChatId: chats[o.customerPhone] || null, totalCups: 0, totalPaid: 0, totalUnpaid: 0, orders: [] };
+    const cancelled = o.status === 'cancelled';
+    const paid = !!o.paid;
+    const amount = o.totalAmount || 0;
+    if (!cancelled) { c.totalCups += cups(o); if (paid) c.totalPaid += amount; else c.totalUnpaid += amount; }
+    c.orders.push({
+      code: orderCode(o), createdAt: o.createdAt || null, cups: cups(o), amount,
+      status: cancelled ? 'cancelled' : paid ? 'paid' : 'unpaid', paidAt: o.paidAt || null, payMethod: o.payMethod || null,
+      items: (o.items || []).map((x) => ({ name: x.name, quantity: x.quantity || 1 })),
+    });
+    byPhone.set(o.customerPhone, c);
+  });
+  const customers = [...byPhone.values()].sort((a, b) => b.totalCups - a.totalCups);
+  return {
+    exportedAt: iso(now), range: rangeKey, from: rangeKey === 'all' ? null : iso(r[0]), to: rangeKey === 'all' ? null : iso(r[1]),
+    note: 'totalCups/totalPaid chỉ tính đơn không huỷ; totalPaid là đơn đã thanh toán, totalUnpaid là đơn chưa thanh toán; đơn status=cancelled là đơn đã huỷ',
+    customers,
+  };
+};
 
 const PERIODS = [['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']];
 const EXPENSE_CATS = ['Cafe', 'Cacao', 'Sữa', 'Cốc', 'Ống hút', 'Rút tiền', 'Khác'];
@@ -67,6 +106,22 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(null); // unpaid | { add }
+  const [expOpen, setExpOpen] = useState(false);
+  const doExport = async (key) => {
+    setExpOpen(false);
+    try {
+      let chats = {};
+      try { chats = await tgChatMap(); } catch (e) { /* không đọc được chatId thì vẫn xuất */ }
+      const data = buildExport(orders, users, chats, key);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `coong-khach-${key}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast(`Đã xuất ${data.customers.length} khách`);
+    } catch (e) { toast('Không xuất được: ' + errText(e)); }
+  };
   const { toast } = useUI();
   // Đơn đã thanh toán mà chưa có khoản thu trong lịch sử (do lỗi ghi trước đó): ghi bù khoản thu, mỗi đơn một lần
   const healed = useRef(new Set());
@@ -138,6 +193,15 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
         <h1 className="a-title">Ví tiền</h1>
         <span className="w-acts">
           <button className="a-bell" onClick={() => setPage('summary')} aria-label="Tổng kết"><SummaryIcon /></button>
+          <span className="w-exp">
+            <button className="a-bell" onClick={() => setExpOpen((v) => !v)} aria-label="Xuất dữ liệu khách" aria-expanded={expOpen}><ExportIcon /></button>
+            {expOpen && <>
+              <span className="w-exp-bg" onClick={() => setExpOpen(false)} />
+              <span className="w-exp-menu" role="menu">
+                {EXPORT_RANGES.map(([k, l]) => <button key={k} role="menuitem" onClick={() => doExport(k)}>{l}</button>)}
+              </span>
+            </>}
+          </span>
           <button className="w-plus" onClick={() => setPage({ add: 'expense' })} aria-label="Thêm khoản thu chi"><Icon n="plus" size={26} /></button>
         </span>
       </div>
