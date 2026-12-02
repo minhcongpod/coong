@@ -3,7 +3,7 @@ import { saveMenuItem, saveShop } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
-import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount } from '../telegram';
+import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 
 // Hàng nhập: nhãn bên trái, giá trị bên phải
@@ -240,6 +240,28 @@ function Telegram({ onBack }) {
     try { const r = await tgBroadcast(`📣 ${text}`); setPromo(''); toast(`Đã gửi ${r.sent}/${r.total} khách`, true); }
     catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
+  // Tin cảm ơn khách ruột hàng tháng: chọn tháng (mặc định tháng vừa qua, giờ Việt Nam), xem trước danh sách rồi mới bấm gửi
+  const [plan, setPlan] = useState(null);
+  const months = React.useMemo(() => {
+    const t = new Date(Date.now() + 7 * 3600e3); let y = t.getUTCFullYear(), m = t.getUTCMonth() + 1;
+    return Array.from({ length: 12 }, () => { m--; if (m < 1) { m = 12; y--; } return { y, m }; }); // 12 tháng gần nhất, không gồm tháng đang chạy
+  }, []);
+  const [ym, setYm] = useState('');
+  const sel = ym || `${months[0].y}-${months[0].m}`;
+  const [selY, selM] = sel.split('-').map(Number);
+  const THANKS_KEY = `thanks${selY}${String(selM).padStart(2, '0')}`;
+  const previewThanks = async () => {
+    setBusy(true);
+    try { setPlan(await tgThanksPlan(selY, selM)); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const sendThanks = async () => {
+    const ok = plan.rows.filter((r) => r.chat).length;
+    const done = (await getTgCfg(true))[THANKS_KEY];
+    if (!(await confirm({ title: `Gửi tin cảm ơn tháng ${selM} cho ${ok} khách?`, msg: done ? `Đã gửi ${done.sent}/${done.total} tin lúc ${new Date(done.at).toLocaleString('vi-VN')}. Gửi lại sẽ nhắn khách lần nữa.` : 'Mỗi khách nhận một tin riêng, không thu hồi được.', ok: 'Gửi' }))) return;
+    setBusy(true);
+    try { const r = await tgSendThanks(plan); toast(`Đã gửi ${r.sent}/${r.total} khách`, true); setCfg(await getTgCfg(true)); }
+    catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
   const test = async () => { await tgToAdmin('📣 Coong: thông báo Telegram hoạt động'); toast('Đã gửi tin thử'); };
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={c.bot ? `Bot @${c.bot}${c.adminChat ? ' · đã kết nối' : ' · chưa kết nối'}` : 'Chưa cài bot'} onBack={onBack}>
@@ -261,6 +283,28 @@ function Telegram({ onBack }) {
             />
           </label>
           <Btn onClick={sendPromo} disabled={busy || !promo.trim()}>Gửi cho khách</Btn>
+          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Tin cảm ơn khách hàng tháng</b>
+            <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>{c[THANKS_KEY] ? `Đã gửi ${c[THANKS_KEY].sent}/${c[THANKS_KEY].total} tin` : 'Chưa gửi'}</span>
+          </div>
+          <select className="w-sel" value={sel} onChange={(e) => { setYm(e.target.value); setPlan(null); }} aria-label="Chọn tháng" style={{ padding: 10, borderRadius: 12 }}>
+            {months.map((d) => <option key={`${d.y}-${d.m}`} value={`${d.y}-${d.m}`}>Tháng {d.m}/{d.y}</option>)}
+          </select>
+          <Btn kind="ghost" onClick={previewThanks} disabled={busy}>Xem trước danh sách</Btn>
+          {plan && (
+            <>
+              <div className="a-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12, fontSize: 14, color: '#fff' }}>
+                {plan.rows.length === 0 && <span style={{ color: 'var(--mute)' }}>Chưa có khách nào đặt đơn trong tháng này</span>}
+                {plan.rows.map((r) => (
+                  <div key={r.phone} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: r.chat ? 1 : .5 }}>
+                    <span>Top {r.N} · {r.name}</span>
+                    <span style={{ color: 'var(--mute)' }}>{r.n} đơn{r.chat ? '' : ' · chưa bật Telegram'}</span>
+                  </div>
+                ))}
+              </div>
+              {plan.rows.some((r) => r.chat) && <Btn onClick={sendThanks} disabled={busy}>Gửi cho {plan.rows.filter((r) => r.chat).length} khách</Btn>}
+            </>
+          )}
         </>
       )}
     </Page>
