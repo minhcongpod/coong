@@ -8,7 +8,7 @@ import { db } from './firebase';
 // users/{phone}       { name, role }               role: 'admin' | 'customer'
 // pins/{phone}        { pin }                      không đọc được từ app, chỉ quy tắc so sánh
 // devices/{uid}       { phone, pin, createdAt }    thiết bị đã mở khóa bằng PIN
-// meta/shop           { soldOut, soldText, openAt, closeAt, days, theme } quán tạm ngưng nhận đơn / giờ mở cửa 'HH:MM'
+// meta/shop           { soldOut, soldDay (ngày bật Hết hàng, tự tắt lúc 0h), soldText, openAt, closeAt, days, theme } quán tạm ngưng nhận đơn / giờ mở cửa 'HH:MM'
 // menu/{id}           { name, price, cost, image, active }
 // orders/{id}         { no, customerPhone, customerName, items, note, totalAmount, status, paid, createdAt }
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
@@ -56,8 +56,22 @@ export const unlockDevice = async (uid, phone, pin) => {
 export const lockDevice = (uid) => deleteDoc(doc(db, 'devices', uid));
 
 // --- Lắng nghe dữ liệu realtime ---
-export const watchShop = (cb, onError) =>
-  onSnapshot(doc(db, 'meta', 'shop'), (snap) => cb(snap.exists() ? snap.data() : {}), onError);
+// Ngày hiện tại theo giờ Việt Nam (UTC+7), dạng YYYY-MM-DD
+export const todayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+// Hết hàng tự tắt lúc 0h: soldOut chỉ có hiệu lực trong đúng ngày soldDay (ngày bật công tắc, giờ VN).
+// Qua 0h thì báo soldOut = false cho app (không cần ghi lại vào dữ liệu); có hẹn giờ để app đang mở cũng tự cập nhật đúng 0h.
+export const watchShop = (cb, onError) => {
+  let last = null, timer = null;
+  const emit = () => {
+    clearTimeout(timer);
+    if (!last) return;
+    cb(last.soldOut && last.soldDay !== todayVN() ? { ...last, soldOut: false } : last);
+    const t = Date.now() + 7 * 3600000, next = (Math.floor(t / 86400000) + 1) * 86400000 - t;
+    timer = setTimeout(emit, next + 1000);
+  };
+  const unsub = onSnapshot(doc(db, 'meta', 'shop'), (snap) => { last = snap.exists() ? snap.data() : {}; emit(); }, onError);
+  return () => { clearTimeout(timer); unsub(); };
+};
 
 export const saveShop = (patch) => setDoc(doc(db, 'meta', 'shop'), patch, { merge: true });
 
