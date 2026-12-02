@@ -141,3 +141,39 @@ export const tgMessageCustomer = async (phone, text) => {
     return r && r.ok ? 'ok' : 'fail';
   } catch (e) { return 'fail'; }
 };
+
+// Tin cảm ơn khách ruột cuối tháng: n = số đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số đơn (đồng hạng cùng N, hạng sau nhảy cách).
+// Chỉ khách có ít nhất 1 đơn; khách chưa bật Telegram có chat = null (xem trước thì hiện, gửi thì bỏ qua).
+const vnMonth = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : new Date(t.getTime() + 7 * 3600e3).toISOString().slice(0, 7); };
+export const thanksText = (month, n, N) =>
+  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt tháng ${month} se lạnh vừa qua! ${n} đơn hàng đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
+export const tgThanksPlan = async (year, month) => {
+  const ym = `${year}-${String(month).padStart(2, '0')}`;
+  const [os, ts] = await Promise.all([getDocs(collection(db, 'orders')), getDocs(collection(db, 'tg'))]);
+  const chats = {}; ts.docs.forEach((d) => { chats[d.id] = d.data().chatId || null; });
+  const by = new Map();
+  os.docs.forEach((d) => {
+    const o = d.data();
+    if (o.status === 'cancelled' || !o.customerPhone || vnMonth(o.createdAt) !== ym) return;
+    const c = by.get(o.customerPhone) || { phone: o.customerPhone, name: o.customerName || o.customerPhone, n: 0 };
+    c.n++; by.set(o.customerPhone, c);
+  });
+  const rows = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'vi'));
+  let rank = 0, prev = null;
+  rows.forEach((r, i) => { if (r.n !== prev) { rank = i + 1; prev = r.n; } r.N = rank; r.chat = chats[r.phone] || null; r.text = thanksText(month, r.n, r.N); });
+  return { ym, rows };
+};
+// Gửi thật cho các khách trong plan có Telegram; ghi dấu đã gửi (chỉ thời điểm và số tin, không ghi SĐT) vào meta/telegram
+export const tgSendThanks = async (plan) => {
+  const c = await getTgCfg(true);
+  if (!c.token) return { sent: 0, total: 0 };
+  const list = plan.rows.filter((r) => r.chat);
+  let sent = 0;
+  for (const r of list) {
+    const res = await send(c.token, r.chat, r.text, APP_URL, 'Đặt hàng');
+    if (res && res.ok) sent++;
+    await new Promise((ok) => setTimeout(ok, 60));
+  }
+  await saveTgCfg({ [`thanks${plan.ym.replace('-', '')}`]: { at: new Date().toISOString(), sent, total: list.length } });
+  return { sent, total: list.length };
+};
