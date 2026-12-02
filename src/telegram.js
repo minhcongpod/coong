@@ -142,11 +142,12 @@ export const tgMessageCustomer = async (phone, text) => {
   } catch (e) { return 'fail'; }
 };
 
-// Tin cảm ơn khách ruột cuối tháng: n = số đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số đơn (đồng hạng cùng N, hạng sau nhảy cách).
+// Tin cảm ơn khách ruột cuối tháng (chọn tháng bất kỳ, mỗi tháng một dấu đã gửi thanksYYYYMM): n = số đơn không huỷ của khách trong tháng (giờ Việt Nam), N = hạng theo số đơn (đồng hạng cùng N, hạng sau nhảy cách).
 // Chỉ khách có ít nhất 1 đơn; khách chưa bật Telegram có chat = null (xem trước thì hiện, gửi thì bỏ qua).
 const vnMonth = (iso) => { const t = new Date(iso); return isNaN(t) ? '' : new Date(t.getTime() + 7 * 3600e3).toISOString().slice(0, 7); };
+// "se lạnh" chỉ hợp các tháng 11 đến 2; tháng khác bỏ cụm này
 export const thanksText = (month, n, N) =>
-  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt tháng ${month} se lạnh vừa qua! ${n} đơn hàng đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
+  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt tháng ${month}${[11, 12, 1, 2].includes(month) ? ' se lạnh' : ''} vừa qua! ${n} đơn hàng đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
 export const tgThanksPlan = async (year, month) => {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const [os, ts] = await Promise.all([getDocs(collection(db, 'orders')), getDocs(collection(db, 'tg'))]);
