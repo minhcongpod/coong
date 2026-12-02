@@ -592,3 +592,16 @@ button.a-card:active{transform:scale(.97)}
 .w-exp-menu{position:absolute;right:0;top:60px;z-index:21;min-width:160px;background:#2c2c2e;border-radius:20px;padding:6px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .w-exp-menu button{text-align:left;padding:12px 14px;border-radius:14px;color:#fff;font-weight:600}
 .w-exp-menu button:active{background:rgba(255,255,255,.1)}
+
+/* Trang Thông báo Telegram: các mục tách bằng đường kẻ, nút nhỏ lại */
+.tg-pg .a-btn{height:44px;font-size:15px;padding:0 18px}
+.tg-sec{display:flex;flex-direction:column;gap:10px;margin-top:20px;padding-top:20px;border-top:1px solid var(--s10)}
+.tg-sec.first{margin-top:0;padding-top:0;border-top:0}
+.tg-h{display:flex;flex-direction:column;gap:2px}
+.tg-h b{color:#fff;font-weight:700;font-size:16px}
+.tg-h span{color:var(--mute);font-weight:500;font-size:14px}
+.tg-sel{width:100%;height:44px;border-radius:22px}
+.tg-sel select{width:100%;height:44px;border-radius:22px;padding:0 40px 0 18px;font-size:15px;line-height:normal;color:#fff}
+.tg-sel svg{right:16px}
+.tg-list{display:flex;flex-direction:column;gap:10px;padding:12px;font-size:14px;color:#fff}
+.tg-hint{color:var(--mute);font-size:13px;line-height:1.4}

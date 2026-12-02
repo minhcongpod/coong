@@ -151,9 +151,11 @@ export const THANKS_MONTH = [
   '', 'tháng 1 đầu năm mới', 'tháng 2 se lạnh', 'tháng 3 xuân về', 'tháng 4 giao mùa', 'tháng 5 nắng đẹp', 'tháng 6 rực nắng',
   'tháng 7 oi ả', 'tháng 8 mưa ngâu', 'tháng 9 thu dịu dàng', 'tháng 10 heo may', 'tháng 11 se lạnh', 'tháng 12 cuối năm rộn ràng',
 ];
-export const thanksText = (month, n, N) =>
-  `Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt ${THANKS_MONTH[month] || `tháng ${month}`} vừa qua! ${n} đơn hàng đã đặt, chính thức trở thành Top ${N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨`;
-export const tgThanksPlan = async (year, month) => {
+// Mẫu tin chủ quán sửa được; biến: {thang} = cách gọi tháng ở trên (vd "tháng 11 se lạnh"), {n} = số đơn (mỗi cốc 1 đơn), {N} = hạng
+export const THANKS_TPL = 'Cảm ơn bạn đã đồng hành cùng Coong Cafe suốt {thang} vừa qua! {n} đơn hàng đã đặt, chính thức trở thành Top {N} khách ruột của sốp — Coong xin ghi nhận tấm lòng này ✨';
+export const thanksText = (month, n, N, tpl) =>
+  (tpl || THANKS_TPL).replace(/\{thang\}/g, THANKS_MONTH[month] || `tháng ${month}`).replace(/\{n\}/g, n).replace(/\{N\}/g, N);
+export const tgThanksPlan = async (year, month, tpl) => {
   const ym = `${year}-${String(month).padStart(2, '0')}`;
   const [os, ts] = await Promise.all([getDocs(collection(db, 'orders')), getDocs(collection(db, 'tg'))]);
   const chats = {}; ts.docs.forEach((d) => { chats[d.id] = d.data().chatId || null; });
@@ -166,7 +168,7 @@ export const tgThanksPlan = async (year, month) => {
   });
   const rows = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'vi'));
   let rank = 0, prev = null;
-  rows.forEach((r, i) => { if (r.n !== prev) { rank = i + 1; prev = r.n; } r.N = rank; r.chat = chats[r.phone] || null; r.text = thanksText(month, r.n, r.N); });
+  rows.forEach((r, i) => { if (r.n !== prev) { rank = i + 1; prev = r.n; } r.N = rank; r.chat = chats[r.phone] || null; r.text = thanksText(month, r.n, r.N, tpl); });
   return { ym, rows };
 };
 // Gửi thật cho các khách trong plan có Telegram; ghi dấu đã gửi (chỉ thời điểm và số tin, không ghi SĐT) vào meta/telegram

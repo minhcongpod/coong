@@ -3,7 +3,7 @@ import { saveMenuItem, saveShop } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
-import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan } from '../telegram';
+import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan, THANKS_TPL, thanksText } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 
 // Hàng nhập: nhãn bên trái, giá trị bên phải
@@ -197,6 +197,14 @@ function Hours({ shop, onBack }) {
   );
 }
 
+// Một mục của trang Thông báo Telegram: tiêu đề, dòng phụ, đường phân cách phía trên (trừ mục đầu)
+const TgSec = ({ title, sub, first, children }) => (
+  <section className={`tg-sec${first ? ' first' : ''}`}>
+    <div className="tg-h"><b>{title}</b>{sub && <span>{sub}</span>}</div>
+    {children}
+  </section>
+);
+
 // Thông báo Telegram: dán token bot, rồi kết nối Telegram của chủ quán để nhận tin đơn mới và khách báo đã thanh toán
 function Telegram({ onBack, customers = [] }) {
   const { toast, confirm } = useUI();
@@ -250,9 +258,12 @@ function Telegram({ onBack, customers = [] }) {
   const sel = ym || `${months[0].y}-${months[0].m}`;
   const [selY, selM] = sel.split('-').map(Number);
   const THANKS_KEY = `thanks${selY}${String(selM).padStart(2, '0')}`;
+  // Mẫu tin chỉnh được, nhớ trên máy này; đổi mẫu thì phải xem trước lại để tin gửi đi đúng nội dung đã sửa
+  const [tpl, setTplState] = useState(() => { try { return localStorage.getItem('coong-thanks-tpl') || THANKS_TPL; } catch (e) { return THANKS_TPL; } });
+  const setTpl = (v) => { setTplState(v); setPlan(null); try { if (v === THANKS_TPL) localStorage.removeItem('coong-thanks-tpl'); else localStorage.setItem('coong-thanks-tpl', v); } catch (e) {} };
   const previewThanks = async () => {
     setBusy(true);
-    try { setPlan(await tgThanksPlan(selY, selM)); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+    try { setPlan(await tgThanksPlan(selY, selM, tpl)); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const sendThanks = async () => {
     const ok = plan.rows.filter((r) => r.chat).length;
@@ -270,66 +281,75 @@ function Telegram({ onBack, customers = [] }) {
   };
   const test = async () => { await tgToAdmin('📣 Coong: thông báo Telegram hoạt động'); toast('Đã gửi tin thử'); };
   return (
-    <Page className="s-pg" title="Thông báo Telegram" sub={c.bot ? `Bot @${c.bot}${c.adminChat ? ' · đã kết nối' : ' · chưa kết nối'}` : 'Chưa cài bot'} onBack={onBack}>
-      <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={c.token ? 'Dán token mới để đổi bot' : 'Dán token của bot (từ @BotFather)'} aria-label="Token bot Telegram" autoComplete="off" />
-      <Btn onClick={saveToken} disabled={busy}>Lưu token</Btn>
-      <Btn kind="ghost" onClick={connect} disabled={busy || !c.token}>Kết nối Telegram của chủ quán</Btn>
-      {c.adminChat && <Btn kind="ghost" onClick={test}>Gửi tin thử</Btn>}
+    <Page className="s-pg tg-pg" title="Thông báo Telegram" sub={c.bot ? `Bot @${c.bot}${c.adminChat ? ' · đã kết nối' : ' · chưa kết nối'}` : 'Chưa cài bot'} onBack={onBack}>
+      <TgSec first title="Kết nối bot">
+        <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={c.token ? 'Dán token mới để đổi bot' : 'Dán token của bot (từ @BotFather)'} aria-label="Token bot Telegram" autoComplete="off" />
+        <Btn onClick={saveToken} disabled={busy}>Lưu token</Btn>
+        <Btn kind="ghost" onClick={connect} disabled={busy || !c.token}>Kết nối Telegram của chủ quán</Btn>
+        {c.adminChat && <Btn kind="ghost" onClick={test}>Gửi tin thử</Btn>}
+      </TgSec>
       {c.token && (
         <>
-          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Gửi tin khuyến mãi</b>
-            {count != null && <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>{count} khách đã bật Telegram</span>}
-          </div>
-          <label className="a-card w-notecard">
-            <textarea
-              className="w-note" rows={2} value={promo} placeholder="Nhập nội dung" aria-label="Nội dung thông báo"
-              ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
-              onChange={(e) => setPromo(e.target.value.slice(0, 500))}
-            />
-          </label>
-          <Btn onClick={sendPromo} disabled={busy || !promo.trim()}>Gửi cho khách</Btn>
-          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Kiểm tra Telegram của khách</b>
-            <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>Không gửi tin, khách không nhận thông báo</span>
-          </div>
-          <Btn kind="ghost" onClick={runScan} disabled={busy || !customers.length}>{busy && scan === null ? 'Đang quét…' : 'Quét một lượt'}</Btn>
-          {scan && (
-            <div className="a-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, fontSize: 14, color: '#fff' }}>
-              {[['ok', 'Đang nhận được tin'], ['blocked', 'Đã chặn hoặc xoá bot'], ['none', 'Chưa bật'], ['unknown', 'Chưa rõ (lỗi mạng, thử lại)']].map(([k, label]) => {
-                const rows = scan.filter((r) => r.state === k);
-                if (!rows.length) return null;
-                return (
-                  <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <b>{label} · {rows.length}</b>
-                    <span style={{ color: 'var(--mute)' }}>{rows.map((r) => r.name).join(', ')}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Tin cảm ơn khách hàng tháng</b>
-            <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>{c[THANKS_KEY] ? `Đã gửi ${c[THANKS_KEY].sent}/${c[THANKS_KEY].total} tin` : 'Chưa gửi'}</span>
-          </div>
-          <select className="w-sel" value={sel} onChange={(e) => { setYm(e.target.value); setPlan(null); }} aria-label="Chọn tháng" style={{ padding: 10, borderRadius: 12 }}>
-            {months.map((d) => <option key={`${d.y}-${d.m}`} value={`${d.y}-${d.m}`}>Tháng {d.m}/{d.y}</option>)}
-          </select>
-          <Btn kind="ghost" onClick={previewThanks} disabled={busy}>Xem trước danh sách</Btn>
-          {plan && (
-            <>
-              <div className="a-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12, fontSize: 14, color: '#fff' }}>
-                {plan.rows.length === 0 && <span style={{ color: 'var(--mute)' }}>Chưa có khách nào đặt đơn trong tháng này</span>}
-                {plan.rows.map((r) => (
-                  <div key={r.phone} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: r.chat ? 1 : .5 }}>
-                    <span>Top {r.N} · {r.name}</span>
-                    <span style={{ color: 'var(--mute)' }}>{r.n} đơn{r.chat ? '' : ' · chưa bật Telegram'}</span>
-                  </div>
-                ))}
+          <TgSec title="Gửi tin khuyến mãi" sub={count != null ? `${count} khách đã bật Telegram` : null}>
+            <label className="a-card w-notecard">
+              <textarea
+                className="w-note" rows={2} value={promo} placeholder="Nhập nội dung" aria-label="Nội dung thông báo"
+                ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
+                onChange={(e) => setPromo(e.target.value.slice(0, 500))}
+              />
+            </label>
+            <Btn onClick={sendPromo} disabled={busy || !promo.trim()}>Gửi cho khách</Btn>
+          </TgSec>
+          <TgSec title="Kiểm tra Telegram của khách" sub="Không gửi tin, khách không nhận thông báo">
+            <Btn kind="ghost" onClick={runScan} disabled={busy || !customers.length}>{busy && scan === null ? 'Đang quét…' : 'Quét một lượt'}</Btn>
+            {scan && (
+              <div className="a-card tg-list">
+                {[['ok', 'Đang nhận được tin'], ['blocked', 'Đã chặn hoặc xoá bot'], ['none', 'Chưa bật'], ['unknown', 'Chưa rõ (lỗi mạng, thử lại)']].map(([k, label]) => {
+                  const rows = scan.filter((r) => r.state === k);
+                  if (!rows.length) return null;
+                  return (
+                    <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <b>{label} · {rows.length}</b>
+                      <span style={{ color: 'var(--mute)' }}>{rows.map((r) => r.name).join(', ')}</span>
+                    </div>
+                  );
+                })}
               </div>
-              {plan.rows.some((r) => r.chat) && <Btn onClick={sendThanks} disabled={busy}>Gửi cho {plan.rows.filter((r) => r.chat).length} khách</Btn>}
-            </>
-          )}
+            )}
+          </TgSec>
+          <TgSec title="Tin cảm ơn khách hàng tháng" sub={c[THANKS_KEY] ? `Đã gửi ${c[THANKS_KEY].sent}/${c[THANKS_KEY].total} tin` : 'Chưa gửi'}>
+            <label className="w-sel tg-sel">
+              <select value={sel} onChange={(e) => { setYm(e.target.value); setPlan(null); }} aria-label="Chọn tháng">
+                {months.map((d) => <option key={`${d.y}-${d.m}`} value={`${d.y}-${d.m}`}>Tháng {d.m}/{d.y}</option>)}
+              </select>
+              <Icon n="down" size={16} />
+            </label>
+            <label className="a-card w-notecard">
+              <textarea
+                className="w-note" rows={3} value={tpl} placeholder="Nội dung tin" aria-label="Nội dung mẫu tin cảm ơn"
+                ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
+                onChange={(e) => setTpl(e.target.value.slice(0, 500))}
+              />
+            </label>
+            <span className="tg-hint">Biến tự điền: {'{thang}'} tên tháng, {'{n}'} số đơn, {'{N}'} thứ hạng. Ví dụ: {thanksText(selM, 18, 1, tpl).slice(0, 90)}…</span>
+            {tpl !== THANKS_TPL && <Btn kind="ghost" onClick={() => setTpl(THANKS_TPL)}>Khôi phục mẫu mặc định</Btn>}
+            <Btn kind="ghost" onClick={previewThanks} disabled={busy || !tpl.trim()}>Xem trước danh sách</Btn>
+            {plan && (
+              <>
+                <div className="a-card tg-list" style={{ gap: 6 }}>
+                  {plan.rows.length === 0 && <span style={{ color: 'var(--mute)' }}>Chưa có khách nào đặt đơn trong tháng này</span>}
+                  {plan.rows.map((r) => (
+                    <div key={r.phone} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, opacity: r.chat ? 1 : .5 }}>
+                      <span>Top {r.N} · {r.name}</span>
+                      <span style={{ color: 'var(--mute)' }}>{r.n} đơn{r.chat ? '' : ' · chưa bật Telegram'}</span>
+                    </div>
+                  ))}
+                </div>
+                {plan.rows.some((r) => r.chat) && <span className="tg-hint">Tin gửi cho {plan.rows.find((r) => r.chat).name}: {plan.rows.find((r) => r.chat).text}</span>}
+                {plan.rows.some((r) => r.chat) && <Btn onClick={sendThanks} disabled={busy}>Gửi cho {plan.rows.filter((r) => r.chat).length} khách</Btn>}
+              </>
+            )}
+          </TgSec>
         </>
       )}
     </Page>
