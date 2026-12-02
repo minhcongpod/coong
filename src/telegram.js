@@ -183,3 +183,25 @@ export const tgSendThanks = async (plan) => {
   await saveTgCfg({ [`thanks${plan.ym.replace('-', '')}`]: { at: new Date().toISOString(), sent, total: list.length } });
   return { sent, total: list.length };
 };
+
+// Quét một lượt xem khách còn nhận được Telegram không: sendChatAction "typing" không gửi tin, khách không nhận thông báo.
+// Trả về [{ phone, name, state }] với state: 'ok' (nhận được) | 'blocked' (đã chặn/xoá bot) | 'none' (chưa bật) | 'unknown' (lỗi mạng, chưa rõ)
+export const tgScan = async (customers) => {
+  const c = await getTgCfg(true);
+  const chats = {}; (await getDocs(collection(db, 'tg'))).docs.forEach((d) => { chats[d.id] = d.data().chatId || null; });
+  const out = [];
+  for (const u of customers) {
+    const chat = chats[u.phone];
+    let state = 'none';
+    if (chat) {
+      if (!c.token) state = 'unknown';
+      else {
+        const r = await call(c.token, 'sendChatAction', { chat_id: chat, action: 'typing' });
+        state = !r ? 'unknown' : r.ok ? 'ok' : (r.error_code === 403 || r.error_code === 400) ? 'blocked' : 'unknown';
+        await new Promise((ok) => setTimeout(ok, 60));
+      }
+    }
+    out.push({ phone: u.phone, name: u.name, state });
+  }
+  return out;
+};

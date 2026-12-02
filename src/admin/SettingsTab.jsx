@@ -3,7 +3,7 @@ import { saveMenuItem, saveShop } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
-import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks } from '../telegram';
+import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 
 // Hàng nhập: nhãn bên trái, giá trị bên phải
@@ -23,7 +23,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
   if (page === 'hours') return <Hours shop={shop} onBack={back} />;
-  if (page === 'telegram') return <Telegram onBack={back} />;
+  if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
   if (page === 'menu') return <MenuList menu={menu} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
   if (page && page.dish) return <EditDish dish={page.dish} onBack={() => setPage('menu')} />;
@@ -198,7 +198,7 @@ function Hours({ shop, onBack }) {
 }
 
 // Thông báo Telegram: dán token bot, rồi kết nối Telegram của chủ quán để nhận tin đơn mới và khách báo đã thanh toán
-function Telegram({ onBack }) {
+function Telegram({ onBack, customers = [] }) {
   const { toast, confirm } = useUI();
   const [promo, setPromo] = useState('');
   const [count, setCount] = useState(null);
@@ -262,6 +262,12 @@ function Telegram({ onBack }) {
     try { const r = await tgSendThanks(plan); toast(`Đã gửi ${r.sent}/${r.total} khách`, true); setCfg(await getTgCfg(true)); }
     catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
+  // Quét xem khách nào còn nhận được Telegram, khách nào đã chặn/xoá bot, khách nào chưa bật
+  const [scan, setScan] = useState(null);
+  const runScan = async () => {
+    setBusy(true);
+    try { setScan(await tgScan(customers)); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
   const test = async () => { await tgToAdmin('📣 Coong: thông báo Telegram hoạt động'); toast('Đã gửi tin thử'); };
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={c.bot ? `Bot @${c.bot}${c.adminChat ? ' · đã kết nối' : ' · chưa kết nối'}` : 'Chưa cài bot'} onBack={onBack}>
@@ -283,6 +289,25 @@ function Telegram({ onBack }) {
             />
           </label>
           <Btn onClick={sendPromo} disabled={busy || !promo.trim()}>Gửi cho khách</Btn>
+          <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Kiểm tra Telegram của khách</b>
+            <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>Không gửi tin, khách không nhận thông báo</span>
+          </div>
+          <Btn kind="ghost" onClick={runScan} disabled={busy || !customers.length}>{busy && scan === null ? 'Đang quét…' : 'Quét một lượt'}</Btn>
+          {scan && (
+            <div className="a-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, fontSize: 14, color: '#fff' }}>
+              {[['ok', 'Đang nhận được tin'], ['blocked', 'Đã chặn hoặc xoá bot'], ['none', 'Chưa bật'], ['unknown', 'Chưa rõ (lỗi mạng, thử lại)']].map(([k, label]) => {
+                const rows = scan.filter((r) => r.state === k);
+                if (!rows.length) return null;
+                return (
+                  <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <b>{label} · {rows.length}</b>
+                    <span style={{ color: 'var(--mute)' }}>{rows.map((r) => r.name).join(', ')}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <b style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>Tin cảm ơn khách hàng tháng</b>
             <span style={{ color: 'var(--mute)', fontWeight: 500, fontSize: 14 }}>{c[THANKS_KEY] ? `Đã gửi ${c[THANKS_KEY].sent}/${c[THANKS_KEY].total} tin` : 'Chưa gửi'}</span>
