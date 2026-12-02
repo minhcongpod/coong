@@ -585,3 +585,10 @@ button.a-card:active{transform:scale(.97)}
 .w-sel{position:relative;flex:none;display:flex;align-items:center;height:32px;border-radius:89px;background:var(--s10)}
 .w-sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:700;height:32px;padding:0 32px 0 12px;border-radius:89px}
 .w-sel svg{position:absolute;right:8px;pointer-events:none}
+
+/* Nút xuất dữ liệu: cùng kiểu nút tròn, bấm mở menu chọn khoảng thời gian */
+.w-exp{position:relative;flex:none}
+.w-exp-bg{position:fixed;inset:0;z-index:20}
+.w-exp-menu{position:absolute;right:0;top:60px;z-index:21;min-width:160px;background:#2c2c2e;border-radius:20px;padding:6px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.w-exp-menu button{text-align:left;padding:12px 14px;border-radius:14px;color:#fff;font-weight:600}
+.w-exp-menu button:active{background:rgba(255,255,255,.1)}
