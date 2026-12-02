@@ -1189,7 +1189,7 @@ function setTheme(id, save = true){
 }
 /* nhạc nền: trình duyệt chỉ cho phát sau lần chạm đầu tiên; nhớ lựa chọn tắt/bật, tạm dừng khi rời tab */
 (() => {
-  const a = new Audio('/xmas.mp3'); a.loop = true; a.volume = .175; a.preload = 'none';
+  const a = new Audio('/xmas.mp3'); a.loop = true; a.volume = .0525; a.preload = 'none';
   const btn = $('#music'); let on = true;
   try { on = localStorage.getItem('coong-music') !== '0'; } catch (e) {}
   const sync = () => btn.setAttribute('aria-pressed', on);
