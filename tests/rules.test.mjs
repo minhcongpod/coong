@@ -89,6 +89,25 @@ await t('admin đọc toàn bộ đơn', assertSucceeds(getDocs(collection(admin
 await t('admin chuyển trạng thái đơn', assertSucceeds(updateDoc(doc(adminDb, 'orders/o1'), { status: 'brewing' })));
 await t('khách A không hủy đơn đang pha', assertFails(updateDoc(doc(aDb, 'orders/o1'), { status: 'cancelled' })));
 
+// Hoàn tiền về ví khi huỷ đơn đã thanh toán (chuyển khoản/tiền mặt quán đã xác nhận, hoặc trả bằng ví)
+const paidCash = { ...order(A), paid: true, paymentStatus: 'confirmed', payMethod: 'cash' };
+await t('admin tạo đơn đã trả o8 và o9 cho A', assertSucceeds(Promise.all([setDoc(doc(adminDb, 'orders/o8'), paidCash), setDoc(doc(adminDb, 'orders/o9'), paidCash)])));
+const refundBatch = (db, id, amount, extra = {}) => {
+  const b = writeBatch(db);
+  b.update(doc(db, 'orders', id), { status: 'cancelled', refunded: true });
+  b.set(doc(db, 'wallets', A), { balance: amount, refund: id, ...extra }, { merge: true });
+  return b.commit();
+};
+await t('khách A không cộng ví quá số tiền đơn', assertFails(refundBatch(aDb, 'o8', 99000)));
+await t('khách A không huỷ đơn đã trả mà thiếu cờ refunded', assertFails(updateDoc(doc(aDb, 'orders/o8'), { status: 'cancelled' })));
+await t('khách A không đặt cờ refunded cho đơn chưa trả', assertFails(updateDoc(doc(aDb, 'orders/o5'), { status: 'cancelled', refunded: true })));
+await t('khách A không cộng ví khi không huỷ đơn', assertFails(setDoc(doc(aDb, 'wallets', A), { balance: 25000, refund: 'o8' })));
+await t('khách A huỷ đơn đã trả: hoàn đúng tiền vào ví (tạo ví mới)', assertSucceeds(refundBatch(aDb, 'o8', 25000)));
+await t('không hoàn lần hai cho cùng đơn', assertFails(refundBatch(aDb, 'o8', 50000)));
+await t('khách A huỷ đơn đã trả thứ hai: cộng dồn vào ví có sẵn', assertSucceeds(refundBatch(aDb, 'o9', 50000)));
+await t('khách A không hoàn tiền đơn của người khác', assertFails(refundBatch(aDb, 'o4', 75000)));
+await t('khách B không cộng ví của A', assertFails(setDoc(doc(bDb, 'wallets', A), { balance: 1 }, { merge: true })));
+
 await t('khách không đọc sổ thu chi', assertFails(getDocs(collection(aDb, 'transactions'))));
 await t('admin ghi sổ thu chi', assertSucceeds(addDoc(collection(adminDb, 'transactions'), { type: 'expense', amount: 1, createdAt: 'x' })));
 await t('khách không xem danh sách khách', assertFails(getDocs(collection(aDb, 'users'))));

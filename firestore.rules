@@ -184,7 +184,15 @@ service cloud.firestore {
         || (isOwner(resource.data.customerPhone)
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+          && (
+            // đơn chưa thanh toán: chỉ huỷ
+            (resource.data.paid == false
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+            // đơn đã thanh toán (ví, hoặc chuyển khoản/tiền mặt quán đã xác nhận): huỷ kèm cờ refunded, một lần duy nhất
+            || (resource.data.paid == true
+              && resource.data.get('refunded', false) == false
+              && request.resource.data.refunded == true
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'refunded']))))
         || (isOwner(resource.data.customerPhone)
           && resource.data.paid == false
           && request.resource.data.paymentStatus == 'awaiting'
@@ -193,10 +201,30 @@ service cloud.firestore {
     }
 
     // Ví tiền của khách: chủ quán nạp (khoản thu gắn tên khách); khách chỉ được trừ tiền khi đặt đơn bằng ví
-    // (đơn mới trả bằng ví tạo cùng lần ghi) hoặc nhận hoàn khi tự huỷ đơn đang chờ đã trả bằng ví
+    // (đơn mới trả bằng ví tạo cùng lần ghi) hoặc nhận hoàn đúng số tiền đã trả khi tự huỷ đơn đang chờ đã thanh toán
+    function refundOrder(id) {
+      return get(/databases/$(database)/documents/orders/$(id)).data;
+    }
+    function refundOrderAfter(id) {
+      return getAfter(/databases/$(database)/documents/orders/$(id)).data;
+    }
+    // Đơn được hoàn: của khách này, đã thanh toán, đang chờ -> huỷ cùng lần ghi, chưa hoàn, và cờ refunded bật
+    function validRefund(phone, id) {
+      return id is string
+        && refundOrder(id).customerPhone == phone
+        && refundOrder(id).paid == true
+        && refundOrder(id).status == 'pending'
+        && refundOrder(id).get('refunded', false) == false
+        && refundOrderAfter(id).status == 'cancelled'
+        && refundOrderAfter(id).refunded == true;
+    }
     match /wallets/{phone} {
       allow read: if isOwner(phone) || isAdmin();
       allow write: if isAdmin();
+      allow create: if isOwner(phone)
+        && request.resource.data.keys().hasOnly(['balance', 'refund'])
+        && validRefund(phone, request.resource.data.refund)
+        && request.resource.data.balance == refundOrder(request.resource.data.refund).totalAmount;
       allow update: if isOwner(phone)
         && request.resource.data.balance is int
         && request.resource.data.balance >= 0
@@ -212,14 +240,9 @@ service cloud.firestore {
               == getAfter(/databases/$(database)/documents/orders/$(request.resource.data.last)).data.totalAmount)
           ||
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'refund'])
-            && request.resource.data.refund is string
-            && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.customerPhone == phone
-            && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.payMethod == 'wallet'
-            && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.paid == true
-            && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.status == 'pending'
-            && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.status == 'cancelled'
+            && validRefund(phone, request.resource.data.refund)
             && request.resource.data.balance - resource.data.balance
-              == get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.totalAmount)
+              == refundOrder(request.resource.data.refund).totalAmount)
         );
     }
 

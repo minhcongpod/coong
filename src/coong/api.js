@@ -2,7 +2,7 @@
 // Giao diện gọi window.CoongAPI; mọi đọc/ghi đi qua src/db.js như app chủ quán.
 import { APP_URL, tgToAdmin, tgToCustomer, getTgCfg, peekTgCfg, itemsText, tgDebtText, getTgChat, setTgChat, clearTgChat, tgNewCode, tgDeepLink, tgWaitChat, tgFindChat, tgSetPending, tgClearPending, tgGetPending } from '../telegram';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
-import { doc, writeBatch, increment } from 'firebase/firestore';
+import { doc, writeBatch, increment, runTransaction } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { vietQR, qrMatrix } from './qr';
 import { fireworks } from './fireworks';
@@ -94,16 +94,24 @@ window.CoongAPI = {
     tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
     return { id: ref.id, no: ref.no };
   },
+  /** Khách tự huỷ đơn đang chờ. Đơn đã thanh toán (ví, hoặc chuyển khoản/tiền mặt quán đã xác nhận) được hoàn đủ vào ví,
+   * trong một transaction + cờ refunded nên không hoàn hai lần. Trả về số tiền đã hoàn. */
   cancelOrder: async (id, info) => {
-    if (info && info.wallet) {
-      // đơn đã trả bằng ví: huỷ và hoàn tiền vào ví trong cùng một lần ghi
-      const b = writeBatch(db);
-      b.update(doc(db, 'orders', id), { status: 'cancelled' });
-      b.set(doc(db, 'wallets', info.phone), { balance: increment(info.total), refund: id }, { merge: true });
-      await b.commit();
-    } else await updateOrder(id, { status: 'cancelled' });
+    const refunded = await runTransaction(db, async (tx) => {
+      const ref = doc(db, 'orders', id), snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('order/missing');
+      const o = snap.data(), amount = o.totalAmount || 0;
+      if (o.status !== 'pending') { const e = new Error('order/started'); e.code = 'permission-denied'; throw e; }
+      if (!o.paid || o.refunded || !(amount > 0)) { tx.update(ref, { status: 'cancelled' }); return 0; }
+      const wref = doc(db, 'wallets', o.customerPhone), w = await tx.get(wref);
+      tx.update(ref, { status: 'cancelled', refunded: true });
+      if (w.exists()) tx.update(wref, { balance: (w.data().balance || 0) + amount, refund: id });
+      else tx.set(wref, { balance: amount, refund: id });
+      return amount;
+    });
     // khách tự huỷ: Telegram không nhắn lại cho khách, chỉ báo quán
-    if (info) tgToAdmin(`❌ ${info.name} đã hủy đơn ${info.items || info.code}.`, `${APP_URL}/admin/order/${info.code}`);
+    if (info) tgToAdmin(`❌ ${info.name} đã hủy đơn ${info.items || info.code}.${refunded ? ` Đã hoàn ${refunded.toLocaleString('vi-VN')}đ vào ví của khách.` : ''}`, `${APP_URL}/admin/order/${info.code}`);
+    return refunded;
   },
   claimPaid: async (ids, info) => {
     await Promise.all(ids.map((id) => updateOrder(id, { paymentStatus: 'awaiting' })));
