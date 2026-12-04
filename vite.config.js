@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 // Mỗi lần build có một mã riêng gắn vào index.html để app tự biết khi có bản mới
 const buildId = () => ({
   name: 'build-id',
+  apply: 'build', // chạy thử (npm run dev) giữ __BUILD__ để app không tự tải lại liên tục
   transformIndexHtml: (html) => html.replace('__BUILD__', String(Date.now())),
 });
 
