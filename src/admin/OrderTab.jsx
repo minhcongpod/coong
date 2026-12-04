@@ -44,6 +44,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const [lines, setLines] = useState([]); // { menuId, name, kind, price, extra, qty, o }
   const [page, setPage] = useState(null); // { detail } | cart | pay | pick | newCustomer | { edit } | { done } | notif
   const [pay, setPay] = useState('debt');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(-1); // dòng đang chỉnh trong giỏ
   const homeRef = useRef(null);
@@ -89,7 +90,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
         opts: { ...l.o },
       })),
-      note: '',
+      note: note.trim(),
       totalAmount: total,
       status: 'completed',
       paid: pay !== 'debt',
@@ -102,7 +103,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
       if (pay !== 'debt' && pay !== 'wallet') await recordPaidOrder({ ...order, id: made.id }, `#${String(made.no).padStart(4, '0')}`).catch(() => {});
       // cả 3 cách thanh toán đều sang màn Đặt hàng thành công
       setPage({ done: { id: made.id, no: made.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
-      setLines([]); setPay('debt'); setCustomer(null); setSheet(-1);
+      setLines([]); setPay('debt'); setNote(''); setCustomer(null); setSheet(-1);
     } catch (e) { toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : errText(e)); }
     setBusy(false);
   };
@@ -164,6 +165,13 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
             </button>
           ))}
         </div>
+        <label className="a-card w-notecard">
+          <textarea
+            className="w-note" rows={2} value={note} maxLength={300} placeholder="Ghi chú (Vị trí, giờ nhận hàng ...)" aria-label="Ghi chú"
+            ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
+            onChange={(e) => setNote(e.target.value.slice(0, 300))}
+          />
+        </label>
         </div>
       </Page>
     );
