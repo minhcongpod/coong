@@ -214,6 +214,19 @@ export const markPaid = async (o, code) => {
   b.set(payTxRef(o.id), payTxOf(o, code, o.createdAt || at));
   await b.commit();
 };
+// Đơn đã huỷ nhưng khách đã báo chuyển khoản: chủ quán xác nhận đã nhận tiền thì ghi khoản thu và hoàn đủ vào ví khách,
+// trong một transaction + cờ refunded (bấm lại hoặc hai máy cùng bấm cũng chỉ hoàn một lần). Trả về số tiền đã hoàn.
+export const confirmCancelledPaid = (o, code) => runTransaction(db, async (tx) => {
+  const ref = doc(db, 'orders', o.id), snap = await tx.get(ref);
+  if (!snap.exists()) throw new Error('Không tìm thấy đơn');
+  const cur = snap.data(), amount = cur.totalAmount || 0;
+  if (cur.status !== 'cancelled' || cur.paid || cur.refunded || cur.paymentStatus !== 'awaiting' || !(amount > 0) || !cur.customerPhone) throw new Error('Đơn này không cần xác nhận thanh toán');
+  const at = nowIso();
+  tx.update(ref, { paid: true, paymentStatus: 'confirmed', paidAt: at, claimConfirmed: true, refunded: true, refundAmount: amount, refundedAt: at });
+  tx.set(payTxRef(o.id), payTxOf({ ...cur, id: o.id }, code, cur.createdAt || at));
+  tx.set(doc(db, 'wallets', cur.customerPhone), { balance: increment(amount), refund: o.id }, { merge: true });
+  return amount;
+});
 export const markUnpaid = async (o) => {
   const b = writeBatch(db);
   b.update(doc(db, 'orders', o.id), { paid: false, paymentStatus: null, paidAt: null, claimConfirmed: false });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder } from '../db';
+import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder, confirmCancelledPaid } from '../db';
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
 
@@ -203,6 +203,15 @@ function OrderDetail({ o, onBack, users }) {
   // bấm là đổi luôn: xác nhận thanh toán (nút vàng đậm) hoặc hoàn tác (nút vàng mờ)
   const collect = () => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
   const undoPaid = () => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  // đơn đã huỷ nhưng khách báo đã chuyển khoản và quán chưa xác nhận: xác nhận đã nhận tiền thì hoàn vào ví khách
+  const confirmRefund = async () => {
+    if (!(await confirm({ title: `Xác nhận đã nhận ${fmt(o.totalAmount)}đ và hoàn vào ví khách?`, ok: 'Xác nhận' }))) return;
+    try {
+      const r = await confirmCancelledPaid(o, orderCode(o));
+      tgToCustomer(o.customerPhone, `📣 Coong đã nhận ${fmt(r)}đ đơn hàng ${orderCode(o)} đã huỷ và hoàn vào ví tiền của bạn.`, `${APP_URL}/account`);
+      toast(`Đã hoàn ${fmt(r)}đ vào ví khách`, true);
+    } catch (e) { toast(errText(e)); }
+  };
   const viaWallet = o.payMethod === 'wallet'; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán
 
   const cancelled = o.status === 'cancelled';
@@ -246,6 +255,8 @@ function OrderDetail({ o, onBack, users }) {
       );
   } else if (o.status === 'completed' && !viaWallet) {
     footer = payBtn(false);
+  } else if (cancelled && !o.paid && !o.refunded && o.paymentStatus === 'awaiting') {
+    footer = <Btn kind="yellow" onClick={confirmRefund}><Sym id="i-verified" size={20} />Xác nhận thanh toán</Btn>;
   }
 
   // thanh tiến trình chạy từ bước đầu tới bước hiện tại, như app khách
