@@ -9,8 +9,17 @@ const buildId = () => ({
   transformIndexHtml: (html) => html.replace('__BUILD__', String(Date.now())),
 });
 
+// Chạy thử trên máy (npm run dev): /admin, /quanly, /matcha mở admin.html như rewrite của Firebase Hosting
+const devRoutes = () => ({
+  name: 'dev-routes',
+  configureServer: (server) => server.middlewares.use((req, _res, next) => {
+    if (/^\/(admin|quanly|matcha)(\/|\?|$)/.test(req.url)) req.url = '/admin.html';
+    next();
+  }),
+});
+
 export default defineConfig({
-  plugins: [react(), buildId()],
+  plugins: [react(), buildId(), devRoutes()],
   build: {
     rollupOptions: {
       input: { main: 'index.html', admin: 'admin.html' },
