@@ -289,8 +289,8 @@ function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
   const [tab, setTab] = useState(nWait ? 'wait' : orders.length || !confirmed.length ? 'due' : 'done');
   const done = tab === 'done';
   const shown = useMemo(() => (done
-    ? [...confirmed].sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)))
-    : orders.filter((o) => (o.paymentStatus === 'awaiting') === (tab === 'wait'))), [orders, confirmed, tab, done]);
+    ? [...confirmed].filter(isLive).sort((a, b) => String(b.paidAt).localeCompare(String(a.paidAt)))
+    : orders.filter((o) => isLive(o) && (o.paymentStatus === 'awaiting') === (tab === 'wait'))), [orders, confirmed, tab, done]);
   const groups = useMemo(() => {
     const m = {};
     shown.forEach((o) => {

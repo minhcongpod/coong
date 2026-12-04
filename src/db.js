@@ -206,6 +206,9 @@ export const removeTx = async (id) => {
 const payTxRef = (orderId) => doc(db, 'transactions', 'pay_' + orderId);
 const payTxOf = (o, code, at) => ({ type: 'income', amount: o.totalAmount || 0, description: `${o.customerName || ''} TT ${code || ''}`.replace(/\s+/g, ' ').trim(), customerPhone: o.customerPhone, orderId: o.id, createdAt: at });
 export const markPaid = async (o, code) => {
+  // đơn đã huỷ thì không xác nhận thanh toán được (đọc lại trạng thái mới nhất)
+  const cur = await getDoc(doc(db, 'orders', o.id));
+  if (!cur.exists() || cur.data().status === 'cancelled') throw new Error('Đơn đã huỷ, không xác nhận thanh toán được');
   const at = nowIso(), b = writeBatch(db);
   b.update(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: at, claimConfirmed: o.paymentStatus === 'awaiting' });
   b.set(payTxRef(o.id), payTxOf(o, code, o.createdAt || at));

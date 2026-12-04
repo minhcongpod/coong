@@ -137,7 +137,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                   )}
                   {o.status === 'pending' && <button className="h-b w" onClick={() => run(o, { status: 'brewing' })}>Xác nhận</button>}
                   {o.status === 'brewing' && <button className="h-b w" onClick={() => run(o, { status: 'completed' })}>Hoàn thành</button>}
-                  {o.status === 'completed' && <button className="h-b y wide" onClick={() => collectPay(o)}><Sym id="i-verified" size={16} />Xác nhận thanh toán</button>}
+                  {o.status === 'completed' && o.status !== 'cancelled' && <button className="h-b y wide" onClick={() => collectPay(o)}><Sym id="i-verified" size={16} />Xác nhận thanh toán</button>}
                 </span>
               )}
             </div>
@@ -216,7 +216,7 @@ function OrderDetail({ o, onBack, users }) {
   const d = timeOf(o);
 
   // nút xác nhận / hoàn tác thanh toán: dùng cho đơn chờ xác nhận, đang chế, hoàn thành (đơn trả bằng ví thì không có)
-  const payBtn = (compact) => (
+  const payBtn = (compact) => (cancelled ? null :
     <Btn kind={paid ? 'yellow dim' : 'yellow'} onClick={paid ? undoPaid : collect}
       aria-label={paid ? 'Hoàn tác thanh toán' : 'Xác nhận thanh toán'}
       style={compact ? { flex: 'none', width: 60, padding: 0 } : undefined}>
