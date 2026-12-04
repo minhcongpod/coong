@@ -470,6 +470,7 @@ button.a-card:active{transform:scale(.97)}
 .o-copt>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .o-copt svg{width:16px;height:16px;flex:none}
 .o-crow{justify-content:flex-start}
+.o-cdel{margin-left:auto;font-size:16px;font-weight:700;color:var(--err);padding:6px 0 6px 12px;touch-action:manipulation}
 /* nút thêm khoản thu chi: nền vàng nhạt, dấu cộng vàng (Figma 91-5349) */
 .w-plus{background:rgba(255,204,0,.16);color:var(--yellow)}
 .o-citem{gap:16px}

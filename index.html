@@ -120,7 +120,7 @@ button.arow:active,.logout:active,.hrow:active{transform:scale(.97)}
 .cthumb{position:relative;flex:none;width:80px;height:80px;border-radius:100px;background:rgba(255,255,255,.1);overflow:hidden}
 .cthumb img{position:absolute;left:50%;top:12px;width:66px;height:auto;transform:translateX(-50%)}
 .cinfo{flex:1;display:flex;flex-direction:column;gap:4px;line-height:normal;font-weight:700}
-.cname{font-size:18px;line-height:23px}
+.cname{font-size:18px;line-height:23px;padding-right:90px}
 .copt{display:flex;align-items:center;gap:4px;padding:0;text-align:left;color:inherit}
 .copt svg{width:16px;height:16px;flex:none}
 #eSheet .esp{gap:24px;padding-bottom:24px}
@@ -149,7 +149,9 @@ button.arow:active,.logout:active,.hrow:active{transform:scale(.97)}
 .cpm{width:31.8px;height:32px;border-radius:100px;background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;touch-action:manipulation;transition:transform .25s var(--ease-out)}
 .cpm:active{transform:scale(.88)}
 .cpm svg{width:19.7px;height:19.7px}
-.cprice{font-size:18px;line-height:23px;font-variant-numeric:tabular-nums}
+.cinfo{position:relative}
+.cprice{position:absolute;top:0;right:0;font-size:18px;line-height:23px;font-variant-numeric:tabular-nums}
+.cdel{font-size:16px;font-weight:700;color:var(--err);padding:6px 0 6px 12px;touch-action:manipulation}
 .copt{font-size:14px;font-weight:500;color:rgba(255,255,255,.5);white-space:nowrap}
 .cempty{left:0;width:390px;top:149px;opacity:0;pointer-events:none;transition:opacity .3s}
 #cart.empty .cempty{opacity:1;pointer-events:auto}
@@ -801,7 +803,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
         <button class="mrow" data-m="cash" data-s><svg><use href="#i-cash"/></svg><span>Tiền mặt</span><i></i></button>
         <button class="mrow" data-m="debt" data-s><svg><use href="#i-debt"/></svg><span>Ghi nợ nhé!</span><i></i></button>
       </div>
-      <textarea class="pnote" id="pNote" rows="1" maxlength="300" placeholder="Ghi chú (Vị trí, giờ nhận hàng ...)" data-s></textarea>
+      <textarea class="pnote" id="pNote" rows="1" maxlength="300" placeholder="Ghi chú" data-s></textarea>
     </div>
     <div class="abs pfoot" data-s>
       <div class="ptot"><span>Giá chỉ</span><b id="pTotal">0</b></div>
@@ -1690,10 +1692,11 @@ function renderCart(){
     row.innerHTML = `<div class="cthumb"><img src="/${d.id}.webp" alt="" draggable="false"></div>
       <div class="cinfo"><span class="cname"></span><button class="copt" aria-label="Chỉnh món"><span></span><svg><use href="#i-caret"/></svg></button><div class="crow">
         <div class="cqty"><button class="cpm" data-d="-1" aria-label="Giảm"><svg><use href="#i-minus"/></svg></button><span>${it.qty}</span><button class="cpm" data-d="1" aria-label="Tăng"><svg><use href="#i-plus"/></svg></button></div>
-        <span class="cprice">${fmt(it.qty*it.unit)}</span></div></div>`;
+        <button class="cdel" aria-label="Xóa món">Xóa</button></div><span class="cprice">${fmt(it.qty*it.unit)}</span></div>`;
     $('.cname', row).textContent = d.name; $('.copt span', row).textContent = optText(it.o, it.id);
     $('.copt', row).addEventListener('click', () => openEdit(i));
     $$('.cpm', row).forEach(b => b.addEventListener('click', () => changeItem(i, +b.dataset.d, row)));
+    $('.cdel', row).addEventListener('click', () => changeItem(i, -it.qty, row));
     clist.appendChild(row);
   });
   $('#cTotal').textContent = fmt(cartTotal());
