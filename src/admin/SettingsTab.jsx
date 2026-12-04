@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { saveMenuItem, saveShop } from '../db';
+import { saveMenuItem, saveShop, saveMatcha, tagMatchaItem, isMatchaItem } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
-import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme, useMatcha } from './ui.jsx';
 import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 
@@ -12,23 +12,30 @@ const Row = ({ label, children }) => (
 );
 
 // Tab Cài đặt: quản lý khách hàng, quản lý menu, đăng xuất
-export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell }) {
+export default function SettingsTab({ menu, users, shop = {}, matchaShop = {}, adminPhone, onLogout, unread, onBell }) {
+  const matcha = useMatcha(); // /matcha: bỏ Theme, Telegram, Sao lưu; menu chỉ matcha; giờ mở cửa và hết hàng riêng (meta/matcha)
+  const hours = matcha ? matchaShop : shop;
+  const saveHours = matcha ? saveMatcha : saveShop;
   const [page, setPage] = useState(null); // customers | newCustomer | { customer } | menu | { dish }
   const { confirm, toast } = useUI();
   const customers = customersOf(users);
   const back = () => setPage(null);
 
-  if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat />;
+  if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!matcha} />;
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
-  if (page === 'hours') return <Hours shop={shop} onBack={back} />;
+  if (page === 'hours') return <Hours shop={hours} save={saveHours} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
-  if (page === 'menu') return <MenuList menu={menu} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
+  if (page === 'menu') return <MenuList menu={menu} matcha={matcha} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
   if (page && page.dish) return <EditDish dish={page.dish} onBack={() => setPage('menu')} />;
 
-  const rows = [
+  const rows = matcha ? [
+    ['i-s-user', 'Quản lý khách hàng', 'customers'],
+    ['i-s-cup', 'Quản lý menu', 'menu'],
+    ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
+  ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-theme', 'Theme', 'theme'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
@@ -36,7 +43,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
   ];
-  const flipSold = async (v) => { try { await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
+  const flipSold = async (v) => { try { await saveHours({ soldOut: v }); } catch (e) { toast(errText(e)); } };
   return (
     <>
       <div className="w-head"><h1 className="a-title s-title">Cài đặt</h1><BellBtn n={unread} onClick={onBell} /></div>
@@ -45,9 +52,9 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
           <div className="s-sold">
             <Sym id="i-s-soldout" size={20} />
             <b>Hết hàng</b>
-            <Toggle on={!!shop.soldOut} onChange={flipSold} label="Hết hàng" />
+            <Toggle on={!!hours.soldOut} onChange={flipSold} label="Hết hàng" />
           </div>
-          <SoldText value={shop.soldText} />
+          <SoldText value={hours.soldText} save={saveHours} />
         </div>
         {rows.map(([i, t, k]) => (
           <button key={k} className="s-item" onClick={() => setPage(k)}>
@@ -81,7 +88,7 @@ function ThemePage({ shop, onBack }) {
 
 // Chữ hiện trên thẻ món khi bật Hết hàng: tối đa 25 chữ thì thẻ hiển thị gọn, không bị cắt, không bị cắt
 const SOLD_MAX = 25;
-function SoldText({ value }) {
+function SoldText({ value, save: saveText = saveShop }) {
   const { toast } = useUI();
   const [v, setV] = useState(value || '');
   const [focus, setFocus] = useState(false);
@@ -90,7 +97,7 @@ function SoldText({ value }) {
     setFocus(false);
     const t = v.trim();
     if (t === (value || '')) return;
-    try { await saveShop({ soldText: t }); } catch (e) { toast(errText(e)); }
+    try { await saveText({ soldText: t }); } catch (e) { toast(errText(e)); }
   };
   return (
     <div className="s-soldtext">
@@ -102,12 +109,16 @@ function SoldText({ value }) {
   );
 }
 
-function MenuList({ menu, onBack, onOpen }) {
+function MenuList({ menu, onBack, onOpen, matcha }) {
   const { toast } = useUI();
   const flip = async (m, v) => { try { await saveMenuItem({ id: m.id, active: v }); } catch (e) { toast(errText(e)); } };
+  // /matcha: Quản lý menu chỉ hiện món matcha; món có sẵn của quán chính thêm vào quán matcha ở cuối trang
+  const list = matcha ? menu.filter(isMatchaItem) : menu;
+  const others = matcha ? menu.filter((m) => !isMatchaItem(m)) : [];
+  const add = async (m) => { try { await tagMatchaItem(m.id); toast(`Đã thêm ${m.name} vào quán matcha`, true); } catch (e) { toast(errText(e)); } };
   return (
     <Page className="s-pg" title="Menu" onBack={onBack}>
-      {menu.map((m) => {
+      {list.map((m) => {
         const on = m.active !== false;
         const kind = kindOf(m.name);
         return (
@@ -121,7 +132,14 @@ function MenuList({ menu, onBack, onOpen }) {
           </div>
         );
       })}
-      {menu.length === 0 && <Empty icon="coffee" title="Chưa có món" text="Menu đang trống." />}
+      {list.length === 0 && <Empty icon="coffee" title="Chưa có món" text={matcha ? 'Chưa có món matcha nào.' : 'Menu đang trống.'} />}
+      {others.length > 0 && <p className="s-count">Món của quán chính</p>}
+      {others.map((m) => (
+        <div key={m.id} className="s-dishcard">
+          <span className="s-name"><b className="a-ell">{m.name}</b><small>{fmt(m.price)}</small></span>
+          <button className="a-btn" style={{ flex: 'none', width: 'auto', height: 40, minHeight: 0, padding: '0 18px', fontSize: 16 }} onClick={() => add(m)}>Thêm</button>
+        </div>
+      ))}
     </Page>
   );
 }
@@ -130,6 +148,8 @@ const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
 
 function EditDish({ dish, onBack }) {
   const { toast } = useUI();
+  const matcha = useMatcha();
+  const [inMatcha, setInMatcha] = useState(isMatchaItem(dish)); // chủ quán chọn món này bán ở quán matcha
   const isNew = !dish.id;
   const name = dish.name || ''; // tên món cố định, không sửa
   const [price, setPrice] = useState(dish.price ? String(dish.price) : '');
@@ -141,7 +161,7 @@ function EditDish({ dish, onBack }) {
     if (!name.trim()) return toast('Nhập tên món');
     if (!(p > 0)) return toast('Nhập giá bán');
     try {
-      await saveMenuItem({ id: dish.id, name: name.trim(), price: p, upsize: Number(upsize) || 0, active: on, ...(isNew ? { cost: 0 } : {}) });
+      await saveMenuItem({ id: dish.id, name: name.trim(), price: p, upsize: Number(upsize) || 0, active: on, ...(isNew ? { cost: 0 } : {}), ...(matcha ? {} : { shop: inMatcha ? 'matcha' : null }) });
       toast('Đã lưu', true); onBack();
     } catch (e) { toast(errText(e)); }
   };
@@ -156,6 +176,7 @@ function EditDish({ dish, onBack }) {
       <Row label="Giá bán"><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} aria-label="Giá bán" /></Row>
       <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>
       <div className="s-row"><span>Còn hàng</span><Toggle on={on} onChange={setOn} label="Còn hàng" /></div>
+      {!matcha && <div className="s-row"><span>Bán ở quán Matcha</span><Toggle on={inMatcha} onChange={setInMatcha} label="Bán ở quán Matcha" /></div>}
     </Page>
   );
 }
@@ -176,7 +197,7 @@ function TimeRow({ label, value, onChange }) {
 }
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
-function Hours({ shop, onBack }) {
+function Hours({ shop, onBack, save: saveHours = saveShop }) {
   const { toast } = useUI();
   const [openAt, setOpenAt] = useState(shop.openAt || '');
   const [closeAt, setCloseAt] = useState(shop.closeAt || '');
@@ -184,7 +205,7 @@ function Hours({ shop, onBack }) {
   const flip = (k) => setDays((ds) => (ds.includes(k) ? ds.filter((x) => x !== k) : [...ds, k]));
   const save = async () => {
     if (!!openAt !== !!closeAt) return toast('Nhập đủ giờ mở và giờ đóng');
-    try { await saveShop({ openAt, closeAt, days: [...days].sort() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
+    try { await saveHours({ openAt, closeAt, days: [...days].sort() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
   };
   return (
     <Page className="s-pg s-hours" title="Giờ đóng mở cửa" onBack={onBack} footer={<Btn onClick={save}>Lưu lại</Btn>}>

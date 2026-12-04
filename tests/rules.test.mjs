@@ -115,6 +115,80 @@ await t('khách không đọc sao lưu', assertFails(getDoc(doc(aDb, 'backups/b1
 await t('khách không đọc phần sao lưu', assertFails(getDoc(doc(aDb, 'backups/b1/parts/0000'))));
 await t('khách không ghi sao lưu', assertFails(setDoc(doc(aDb, 'backups/b2'), { createdAt: 'x' })));
 
+
+// ---------- Quán con matcha (/matcha) ----------
+const M = 'matcha';
+const mDb = env.authenticatedContext('uid-m').firestore();
+const mev = env.authenticatedContext('uid-m2').firestore(); // thiết bị lạ thử mạo danh matcha
+await t('admin tạo tài khoản quán matcha', assertSucceeds((() => { const b = writeBatch(adminDb); b.set(doc(adminDb, 'users', M), { name: 'Quán Matcha', role: 'matcha' }); b.set(doc(adminDb, 'pins', M), { pin: '8898' }); return b.commit(); })()));
+await t('khách không tự tạo tài khoản role matcha', assertFails(setDoc(doc(evilDb, 'users', '0966666666'), { name: 'x', role: 'matcha' })));
+await t('PIN matcha sai bị chặn', assertFails(setDoc(doc(mev, 'devices/uid-m2'), { phone: M, pin: '0000', createdAt: 'x' })));
+await t('quán matcha mở khóa đúng PIN', assertSucceeds(setDoc(doc(mDb, 'devices/uid-m'), { phone: M, pin: '8898', createdAt: 'x' })));
+await t('matcha đọc danh sách khách', assertSucceeds(getDocs(collection(mDb, 'users'))));
+await t('matcha thêm khách', assertSucceeds((() => { const b = writeBatch(mDb); b.set(doc(mDb, 'users', '0977777777'), { name: 'Khách M', role: 'customer' }); b.set(doc(mDb, 'pins', '0977777777'), { pin: '7777' }); return b.commit(); })()));
+await t('matcha không tạo admin', assertFails(setDoc(doc(mDb, 'users', '0988888888'), { name: 'x', role: 'admin' })));
+await t('matcha không đổi PIN chủ quán', assertFails(setDoc(doc(mDb, 'pins', ADMIN), { pin: '0000' })));
+await t('matcha tự đổi PIN của mình', assertSucceeds(setDoc(doc(mDb, 'pins', M), { pin: '8898' })));
+await t('matcha đổi PIN khách', assertSucceeds(setDoc(doc(mDb, 'pins', '0977777777'), { pin: '7778' })));
+await t('matcha sửa tên khách', assertSucceeds(updateDoc(doc(mDb, 'users', '0977777777'), { name: 'Khách M2' })));
+await t('matcha không sửa tên chủ quán', assertFails(updateDoc(doc(mDb, 'users', ADMIN), { name: 'x' })));
+await t('matcha không xoá chủ quán', assertFails(deleteDoc(doc(mDb, 'users', ADMIN))));
+await t('matcha xoá khách', assertSucceeds((() => { const b = writeBatch(mDb); b.delete(doc(mDb, 'users', '0977777777')); b.delete(doc(mDb, 'pins', '0977777777')); return b.commit(); })()));
+
+// menu: món matcha do quán matcha sửa; món khác chỉ gắn thêm vào matcha
+await t('admin thêm món matcha mẫu', assertSucceeds(setDoc(doc(adminDb, 'menu/cacao'), { name: 'Cacao', price: 20000, cost: 0, active: true })));
+await t('matcha không sửa giá món của quán chính', assertFails(updateDoc(doc(mDb, 'menu/cacao'), { price: 1 })));
+await t('matcha không thêm món không phải matcha', assertFails(setDoc(doc(mDb, 'menu/x1'), { name: 'X', price: 1, active: true })));
+await t('matcha gắn món vào nhóm matcha (chỉ trường shop)', assertSucceeds(updateDoc(doc(mDb, 'menu/cacao'), { shop: 'matcha' })));
+await t('matcha sửa giá món matcha', assertSucceeds(updateDoc(doc(mDb, 'menu/cacao'), { price: 22000 })));
+await t('matcha không đưa món matcha ra khỏi nhóm', assertFails(updateDoc(doc(mDb, 'menu/cacao'), { shop: 'main' })));
+await t('matcha thêm món matcha mới', assertSucceeds(setDoc(doc(mDb, 'menu/m2'), { name: 'Matcha latte', price: 30000, active: true, shop: 'matcha' })));
+await t('matcha không xoá món', assertFails(deleteDoc(doc(mDb, 'menu/m2'))));
+await t('khách không gắn món vào matcha', assertFails(updateDoc(doc(aDb, 'menu/m1'), { shop: 'matcha' })));
+
+// giờ mở cửa riêng
+await t('matcha ghi giờ mở cửa riêng', assertSucceeds(setDoc(doc(mDb, 'meta/matcha'), { openAt: '08:00', closeAt: '17:00', days: [1, 2, 3] }, { merge: true })));
+await t('khách đọc giờ mở cửa matcha', assertSucceeds(getDoc(doc(aDb, 'meta/matcha'))));
+await t('khách không ghi giờ matcha', assertFails(setDoc(doc(aDb, 'meta/matcha'), { openAt: '00:00' }, { merge: true })));
+await t('matcha không ghi giờ quán chính', assertFails(setDoc(doc(mDb, 'meta/shop'), { openAt: '00:00' }, { merge: true })));
+await t('matcha không ghi theme / Telegram', assertFails(setDoc(doc(mDb, 'meta/telegram'), { token: 'x' }, { merge: true })));
+await t('matcha không đụng sao lưu', assertFails(getDocs(collection(mDb, 'backups'))));
+
+// đơn: mỗi đơn thuộc một quán; matcha chỉ đọc / xử lý đơn matcha
+const mOrder = (phone, extra = {}) => ({ ...order(phone), matcha: true, ...extra });
+await t('khách A đặt đơn matcha', assertSucceeds(setDoc(doc(aDb, 'orders/om1'), mOrder(A))));
+await t('khách A đặt đơn quán chính (không cờ matcha)', assertSucceeds(setDoc(doc(aDb, 'orders/om2'), order(A))));
+await t('matcha đọc đơn matcha theo truy vấn matcha == true', assertSucceeds(getDocs(query(collection(mDb, 'orders'), where('matcha', '==', true)))));
+await t('matcha không đọc toàn bộ đơn', assertFails(getDocs(collection(mDb, 'orders'))));
+await t('matcha đọc 1 đơn matcha', assertSucceeds(getDoc(doc(mDb, 'orders/om1'))));
+await t('matcha không đọc đơn của quán chính', assertFails(getDoc(doc(mDb, 'orders/om2'))));
+await t('matcha xác nhận đơn matcha', assertSucceeds(updateDoc(doc(mDb, 'orders/om1'), { status: 'brewing' })));
+await t('matcha thu tiền đơn matcha', assertSucceeds(updateDoc(doc(mDb, 'orders/om1'), { paid: true, paymentStatus: 'confirmed', paidAt: 'x' })));
+await t('matcha không sửa số tiền đơn', assertFails(updateDoc(doc(mDb, 'orders/om1'), { totalAmount: 1 })));
+await t('matcha không sửa đơn quán chính', assertFails(updateDoc(doc(mDb, 'orders/om2'), { status: 'brewing' })));
+await t('matcha không xoá đơn', assertFails(deleteDoc(doc(mDb, 'orders/om1'))));
+await t('matcha đặt hộ khách đơn matcha đã trả', assertSucceeds(setDoc(doc(mDb, 'orders/om3'), mOrder(A, { status: 'completed', paid: true, payMethod: 'cash', paymentStatus: 'confirmed' }))));
+await t('matcha đặt hộ phần món quán chính: chỉ đơn chờ, chưa trả', assertSucceeds(setDoc(doc(mDb, 'orders/om4'), { ...order(A), payMethod: 'debt' })));
+await t('matcha không tạo đơn quán chính đã trả', assertFails(setDoc(doc(mDb, 'orders/om5'), { ...order(A), paid: true, payMethod: 'cash' })));
+await t('matcha không đặt đơn trả bằng ví', assertFails(setDoc(doc(mDb, 'orders/om6'), mOrder(A, { paid: true, payMethod: 'wallet' }))));
+await t('admin vẫn đọc mọi đơn kể cả matcha', assertSucceeds(getDoc(doc(adminDb, 'orders/om1'))));
+await t('khách B không đọc đơn matcha của A', assertFails(getDoc(doc(bDb, 'orders/om1'))));
+
+// hoàn ví khi matcha huỷ đơn matcha trả bằng ví
+await t('admin nạp ví khách A', assertSucceeds(setDoc(doc(adminDb, 'wallets', A), { balance: 100000 })));
+await t('tạo đơn matcha đã trả bằng ví', assertSucceeds(setDoc(doc(adminDb, 'orders/om7'), mOrder(A, { status: 'pending', paid: true, payMethod: 'wallet', totalAmount: 30000 }))));
+await t('matcha hoàn ví đúng số tiền khi huỷ đơn', assertSucceeds((() => { const b = writeBatch(mDb); b.update(doc(mDb, 'orders/om7'), { status: 'cancelled' }); b.set(doc(mDb, 'wallets', A), { balance: 130000, refund: 'om7' }, { merge: true }); return b.commit(); })()));
+await t('matcha không hoàn quá số tiền', assertFails((() => { const b = writeBatch(mDb); b.update(doc(mDb, 'orders/om1'), { status: 'cancelled' }); b.set(doc(mDb, 'wallets', A), { balance: 999999, refund: 'om1' }, { merge: true }); return b.commit(); })()));
+await t('matcha không nạp ví tuỳ ý', assertFails(setDoc(doc(mDb, 'wallets', A), { balance: 1 }, { merge: true })));
+
+// sổ thu chi riêng
+await t('matcha ghi sổ thu chi riêng', assertSucceeds(addDoc(collection(mDb, 'matchaTx'), { type: 'expense', amount: 5000, description: '[Cốc]', createdAt: 'x' })));
+await t('matcha đọc sổ riêng', assertSucceeds(getDocs(collection(mDb, 'matchaTx'))));
+await t('chủ quán không đọc sổ matcha', assertFails(getDocs(collection(adminDb, 'matchaTx'))));
+await t('khách không đọc sổ matcha', assertFails(getDocs(collection(aDb, 'matchaTx'))));
+await t('matcha không đọc sổ thu chi của chủ quán', assertFails(getDocs(collection(mDb, 'transactions'))));
+await t('matcha không ghi sổ thu chi của chủ quán', assertFails(addDoc(collection(mDb, 'transactions'), { type: 'income', amount: 1, createdAt: 'x' })));
+
 console.log(`\n${pass} ok, ${fail} fail`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

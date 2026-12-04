@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid } from '../db';
+import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, saveMatchaTx, removeMatchaTx, collectDebtMatcha } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, APP_URL } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, BellBtn } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, BellBtn, useMatcha } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 
 const PERIODS = [['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']];
@@ -57,10 +57,11 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(null); // unpaid | { add }
   const { toast } = useUI();
+  const matcha = useMatcha(); // /matcha: sổ riêng (matchaTx) + đơn matcha, độc lập với ví của chủ quán
   // Đơn đã thanh toán mà chưa có khoản thu trong lịch sử (do lỗi ghi trước đó): ghi bù khoản thu, mỗi đơn một lần
   const healed = useRef(new Set());
   useEffect(() => {
-    if (!orders.length || !txs.length) return;
+    if (matcha || !orders.length || !txs.length) return; // sổ matcha tính thẳng từ đơn, không ghi bù khoản thu
     const withTx = new Set(txs.filter((t) => t.orderId).map((t) => t.orderId));
     orders.forEach((o) => {
       if (!o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
@@ -71,7 +72,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
       healed.current.add(o.id);
       recordPaidOrder(o, orderCode(o)).catch(() => healed.current.delete(o.id));
     });
-  }, [orders, txs]);
+  }, [orders, txs, matcha]);
   // Chủ quán bấm thông báo "Khách hàng báo đã thanh toán": mở thẳng đơn chưa thanh toán của khách đó
   useEffect(() => { if (focus && focus.phone) setPage({ unpaid: focus.phone }); }, [focus]);
 
@@ -192,6 +193,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
 
 function Unpaid({ orders, onBack, only, focus, onOpen }) {
   const { toast, confirm } = useUI();
+  const matcha = useMatcha();
   const nWait = orders.filter((o) => o.paymentStatus === 'awaiting').length;
   const [tab, setTab] = useState(nWait ? 'wait' : 'due');
   const shown = useMemo(() => orders.filter((o) => (o.paymentStatus === 'awaiting') === (tab === 'wait')), [orders, tab]);
@@ -209,6 +211,7 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
   const collect = async (g) => {
     if (!(await confirm({ title: `Thu đủ ${fmt(g.total)}?`, ok: 'Đã thu' }))) return;
     try {
+      if (matcha) { await collectDebtMatcha(g.orders.map((o) => o.id)); toast(`Đã thu của ${g.name}`, true); return; }
       await Promise.all(g.orders.map((o) => markPaid(o, orderCode(o))));
       const debt = await tgDebt(g.phone);
       if (debt.n) tgToCustomer(g.phone, `📣 Coong đã nhận ${fmt(g.total)}đ · ${g.orders.length} đơn.${debt.text}`, `${APP_URL}/payment`);
@@ -257,6 +260,7 @@ function Unpaid({ orders, onBack, only, focus, onOpen }) {
 
 function AddTx({ users, onBack, initial = 'expense', edit }) {
   const { toast, confirm } = useUI();
+  const matcha = useMatcha(); // sổ matcha: không có ví khách, không nạp / chuyển ví
   const c0 = edit ? txCat(edit) : '';
   const [type, setType] = useState(edit ? edit.type : initial);
   const [amount, setAmount] = useState(edit ? String(edit.amount || '') : '');
@@ -280,10 +284,10 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
     if (wallet) { data.walletPhone = cust; data.walletName = custName; }
     try {
       if (edit) {
-        await saveTx(edit.id, data);
+        await (matcha ? saveMatchaTx(edit.id, data) : saveTx(edit.id, data));
         toast('Đã lưu thay đổi', true);
       } else {
-        await saveTx(null, data);
+        await (matcha ? saveMatchaTx(null, data) : saveTx(null, data));
         if (wallet) tgToCustomer(cust, `💰 Coong vừa ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví tiền của bạn. Bạn có thể dùng để thanh toán đơn hàng nhé!`, APP_URL, 'Đặt hàng');
         toast(wallet ? `Đã ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví ${custName}` : type === 'income' ? 'Đã ghi khoản thu' : 'Đã ghi khoản chi', true);
         // thêm mới: ở lại trang để nhập tiếp khoản khác
@@ -296,7 +300,7 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
 
   const remove = async () => {
     if (!(await confirm({ title: 'Xoá khoản này?', msg: `${txName(edit)} · ${fmt(edit.amount)}`, ok: 'Xoá', danger: true }))) return;
-    try { await removeTx(edit.id); toast('Đã xoá khoản', true); onBack(); } catch (e) { toast(errText(e)); }
+    try { await (matcha ? removeMatchaTx(edit.id) : removeTx(edit.id)); toast('Đã xoá khoản', true); onBack(); } catch (e) { toast(errText(e)); }
   };
 
   if (picking) return <CustomerPicker users={users} selected={cust ? { phone: cust } : null} onBack={() => setPicking(false)} onPick={(u) => { setCust(u.phone === cust ? '' : u.phone); setPicking(false); }} />;
@@ -325,7 +329,7 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
         <div className="a-chips wrap w-chips">{EXPENSE_CATS.map((c) => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}</div>
       )}
       {/* Chi: ô ghi chú chỉ hiện khi chọn Khác. Thu: ô Lý do */}
-      {(
+      {!matcha && (
         <button className="a-card h o-cust" onClick={() => setPicking(true)} aria-label="Chọn khách">
           <span className="grow o-clabel">Khách hàng</span>
           <b className={`a-t ${cust ? '' : 'y'}`}>{custName || 'Chọn khách'}</b>

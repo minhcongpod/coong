@@ -7,8 +7,8 @@ import { auth, db } from '../firebase';
 import { vietQR, qrMatrix } from './qr';
 import { fireworks } from './fireworks';
 import {
-  getUser, watchDevice, unlockDevice, lockDevice, watchMenu, watchOrders, watchShop,
-  createOrder, updateOrder, watchWallet, updateUserName, setPin, resetPinByName,
+  getUser, watchDevice, unlockDevice, lockDevice, watchMenu, watchOrders, watchShop, watchMatcha,
+  createOrders, updateOrder, watchWallet, updateUserName, setPin, resetPinByName,
 } from '../db';
 
 const nowIso = () => new Date().toISOString();
@@ -81,18 +81,21 @@ window.CoongAPI = {
 
   watchMenu: (cb, onError) => watchMenu(cb, onError),
   watchShop: (cb, onError) => watchShop(cb, onError),
+  /** Giờ mở cửa / hết hàng riêng của quán matcha */
+  watchMatcha: (cb, onError) => watchMatcha(cb, onError),
   watchOrders: (phone, cb, onError) => watchOrders(phone, false, cb, onError),
   /** Số dư ví tiền (null nếu quán chưa nạp cho khách này) */
   watchWallet: (phone, cb, onError) => watchWallet(phone, cb, onError),
 
-  /** Trả về id và số của đơn vừa tạo */
+  /** Trả về id và số của đơn vừa tạo. Giỏ lẫn món matcha tách thành hai đơn: đơn đầu trả về, số đơn còn lại ở extra */
   async placeOrder(order) {
-    const ref = await createOrder(order);
+    const made = await createOrders(order);
+    const ref = made[0], extra = made.slice(1).map((m) => String(m.no).padStart(4, '0'));
     const its = itemsText(order.items);
     const wl = order.payMethod === 'wallet' ? ' (đã trả bằng ví tiền)' : '';
     tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
     tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
-    return { id: ref.id, no: ref.no };
+    return { id: ref.id, no: ref.no, extra: extra.length ? extra : null };
   },
   cancelOrder: async (id, info) => {
     if (info && info.wallet) {
