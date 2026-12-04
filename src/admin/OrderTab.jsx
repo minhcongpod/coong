@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { createOrder, recordPaidOrder, watchWallets } from '../db';
+import { createOrder, splitOrder, recordPaidOrder, watchWallets, isMatchaItem } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, XL_EXTRA, orderCode, useUI, errText, shopClosed, useMatcha } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -34,11 +34,14 @@ const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao' };
 const shortOf = (name) => SHORT[kindOf(name)] || name;
 const THUMB = { den: '/den.webp', nau: '/nau.webp', bac: '/bac.webp', cacao: '/cacao.webp' };
 
-export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {} }) {
+export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {}, matchaShop = {} }) {
+  const matcha = useMatcha(); // /matcha: đặt hộ khách bằng tài khoản quán matcha
   // quán bật Hết hàng hoặc đang ngoài giờ mở cửa: 3 món hiện Hết hàng, không mở được món
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
-  const closed = shopClosed(shop);
+  // món matcha theo giờ mở cửa / hết hàng của quán matcha, món khác theo quán chính
+  const hoursOf = (m) => (isMatchaItem(m) ? matchaShop : shop);
+  const closedOf = (m) => shopClosed(hoursOf(m));
   const { toast } = useUI();
   const [customer, setCustomer] = useState(null);
   const [lines, setLines] = useState([]); // { menuId, name, kind, price, extra, qty, o }
@@ -48,7 +51,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const [sheet, setSheet] = useState(-1); // dòng đang chỉnh trong giỏ
   const homeRef = useRef(null);
   const [wallets, setWallets] = useState({}); // số dư ví tiền của từng khách
-  useEffect(() => watchWallets(setWallets, () => {}), []);
+  useEffect(() => (matcha ? undefined : watchWallets(setWallets, () => {})), [matcha]); // quán matcha không dùng ví tiền của khách
   const bal = customer ? wallets[customer.phone] || 0 : 0;
 
   const items = menu
@@ -64,7 +67,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     if (i >= 0) setPage({ detail: i });
   }, [dive, menu]); // eslint-disable-line react-hooks/exhaustive-deps
   // món hết hàng: quán đang tạm hết/ngoài giờ mở cửa, hoặc món đã tắt trong menu
-  const isSold = (l) => !!closed || !menu.some((m) => m.id === l.menuId && m.active !== false);
+  const isSold = (l) => { const m = menu.find((x) => x.id === l.menuId); return !m || m.active === false || !!closedOf(m); };
   const qtyOf = (id) => lines.filter((l) => l.menuId === id).reduce((n, l) => n + l.qty, 0);
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + unitOf(l) * l.qty, 0);
@@ -84,7 +87,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
       customerPhone: customer.phone,
       customerName: customer.name,
       items: lines.map((l) => ({
-        menuId: l.menuId, name: l.name, price: unitOf(l), cost: 0, quantity: l.qty,
+        menuId: l.menuId, name: l.name, ...(isMatchaItem(menu.find((m) => m.id === l.menuId)) ? { matcha: true } : {}), price: unitOf(l), cost: 0, quantity: l.qty,
         sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
         ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
         opts: { ...l.o },
@@ -98,10 +101,24 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     };
     if (pay !== 'debt') { order.paymentStatus = 'confirmed'; order.paidAt = new Date().toISOString(); }
     try {
-      const made = await createOrder(order);
-      if (pay !== 'debt' && pay !== 'wallet') await recordPaidOrder({ ...order, id: made.id }, `#${String(made.no).padStart(4, '0')}`).catch(() => {});
+      // giỏ lẫn món matcha tách thành hai đơn: đơn matcha (quán matcha) và đơn món của quán chính
+      const parts = splitOrder(order).map((p) => {
+        if (!matcha || p.matcha) return p;
+        // quán matcha đặt hộ phần món của quán chính: chỉ gửi đơn chờ xử lý, chưa thanh toán, quán chính tự xác nhận và thu tiền
+        const { paymentStatus, paidAt, ...rest } = p; // eslint-disable-line no-unused-vars
+        return { ...rest, status: 'pending', paid: false, payMethod: 'debt' };
+      });
+      const made = [];
+      for (const p of parts) {
+        const m = await createOrder(p);
+        made.push(m);
+        // khoản thu "Thu đơn" vào sổ của chủ quán chỉ ghi cho đơn của quán chính; đơn matcha tính vào sổ matcha thẳng từ đơn
+        if (!matcha && !p.matcha && p.paid && p.payMethod !== 'wallet') await recordPaidOrder({ ...p, id: m.id }, `#${String(m.no).padStart(4, '0')}`).catch(() => {});
+      }
+      const first = made[0];
       // cả 3 cách thanh toán đều sang màn Đặt hàng thành công
-      setPage({ done: { id: made.id, no: made.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
+      setPage({ done: { id: first.id, no: first.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
+      if (made.length > 1) toast(`Giỏ có món của hai quán nên tách thành ${made.length} đơn (#${made.map((m) => String(m.no).padStart(4, '0')).join(', #')})`, true);
       setLines([]); setPay('debt'); setCustomer(null); setSheet(-1);
     } catch (e) { toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : errText(e)); }
     setBusy(false);
@@ -156,7 +173,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
           <span className="m"><Icon n="right" size={24} /></span>
         </button>
         <div className="o-methods" role="radiogroup">
-          {[...METHODS, ['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']].map(([k, label, sym]) => (
+          {[...METHODS, ...(matcha ? [] : [['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']])].map(([k, label, sym]) => (
             <button key={k} className={`o-method ${pay === k ? 'on' : ''}`} role="radio" aria-checked={pay === k} onClick={() => setPay(k)}>
               <Sym id={sym} size={24} />
               <span className="grow">{label}</span>
@@ -212,7 +229,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
             <div className="a-foot">
               <div className="o-total">
                 <div className="o-sum"><span>Giá chỉ</span><b className="y">{fmt(total)}</b></div>
-                <Btn disabled={!!closed || lines.some(isSold)} onClick={() => { const out = lines.find(isSold); if (out) return toast(closed || `${shortOf(out.name)} đã hết hàng, bỏ món này khỏi giỏ nhé`); setPage('pay'); }}>Đặt hàng</Btn>
+                <Btn disabled={lines.some(isSold)} onClick={() => { const out = lines.find(isSold); if (out) return toast(`${shortOf(out.name)} đã hết hàng hoặc quán đang đóng cửa, bỏ món này khỏi giỏ nhé`); setPage('pay'); }}>Đặt hàng</Btn>
               </div>
             </div>
           </>
@@ -234,11 +251,11 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const det = page && page.detail != null ? drinks[page.detail] : null;
   return (
     <>
-      <DrinkHome ref={homeRef} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={!!closed} soldText={shop.soldOut ? (shop.soldText || '').trim().slice(0, 25) : ''} onOpen={(i) => setPage({ detail: i })} />
+      <DrinkHome ref={homeRef} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={(m) => !!closedOf(m)} soldText={(m) => { const h = hoursOf(m); return h.soldOut ? (h.soldText || '').trim().slice(0, 25) : ''; }} onOpen={(i) => setPage({ detail: i })} />
       {det && (
         <DrinkDetail
           item={det} index={page.detail} items={drinks} onIndex={(i) => setPage({ detail: i })} home={homeRef.current} count={count}
-          onClose={() => setPage(null)} onCart={openCart} soldOut={!!closed}
+          onClose={() => setPage(null)} onCart={openCart} soldOut={!!closedOf(det.m)}
           onAdd={({ o, qty }) => { addLine(lineOf(det.m, o, qty)); toast(`Đã thêm ${qtyText(qty)} ${shortOf(det.m.name)}`, true); }}
           onBuy={({ o, qty }) => { addLine(lineOf(det.m, o, qty)); setPage('pay'); }}
         />

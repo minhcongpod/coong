@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder } from '../db';
+import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder, cancelMatchaOrder, markPaidMatcha, markUnpaidMatcha } from '../db';
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn, useMatcha } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -29,7 +29,8 @@ const itemQty = (o) => (o.items || []).reduce((n, x) => n + (x.quantity || 1), 0
 const whenText = (d) => (!d ? '' : groupOf(d) === 'Hôm nay' || groupOf(d) === 'Hôm qua' ? hm(d) : `${hm(d)} · ${dmy(d)}`);
 
 // Báo khách qua Telegram khi quán nhận đơn (đang chế), huỷ đơn hoặc xác nhận thanh toán
-const tellCustomer = async (o, patch) => {
+const tellCustomer = async (o, patch, matcha) => {
+  if (matcha) return; // quán matcha không dùng Telegram: thông báo cho khách nằm ở app khách
   const its = summary(o, ', ');
   const link = `${APP_URL}/order/${orderCode(o)}`;
   if (patch.status === 'brewing' && o.status !== 'brewing') tgToCustomer(o.customerPhone, `📣 Coong đã xác nhận đơn hàng ${its}.${await tgDebtText(o.customerPhone)}`, link);
@@ -68,18 +69,19 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch)).catch((e) => toast(errText(e)));
+  const matcha = useMatcha(); // /matcha: đơn matcha, thu tiền ghi vào đơn (không vào sổ của chủ quán), không xoá đơn
+  const run = (o, patch) => (patch.status === 'cancelled' ? (matcha ? cancelMatchaOrder(o) : cancelOrderRefund(o)) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch, matcha)).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
   // nút thanh toán ngay trên card: xác nhận hoặc hoàn tác, giống nút ở chi tiết đơn
-  const collectPay = (o) => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = (o) => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collectPay = (o) => (matcha ? markPaidMatcha(o) : markPaid(o, orderCode(o))).then(() => tellCustomer(o, { paid: true }, matcha)).catch((e) => toast(errText(e)));
+  const undoPaid = (o) => (matcha ? markUnpaidMatcha(o) : markUnpaid(o)).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
 
   // nhấn giữ một đơn để xoá
   const press = useRef({ t: 0, fired: false });
   const startPress = (e, o) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button') || matcha) return;
     const p = press.current; p.fired = false; clearTimeout(p.t);
     p.t = setTimeout(async () => {
       p.fired = true;
@@ -191,9 +193,10 @@ function FilterBar({ value, onChange }) {
 
 function OrderDetail({ o, onBack, users }) {
   const { toast, confirm } = useUI();
+  const matcha = useMatcha();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch)).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? (matcha ? cancelMatchaOrder(o) : cancelOrderRefund(o)) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch, matcha)).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });
@@ -201,8 +204,8 @@ function OrderDetail({ o, onBack, users }) {
     }
   };
   // bấm là đổi luôn: xác nhận thanh toán (nút vàng đậm) hoặc hoàn tác (nút vàng mờ)
-  const collect = () => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = () => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collect = () => (matcha ? markPaidMatcha(o) : markPaid(o, orderCode(o))).then(() => tellCustomer(o, { paid: true }, matcha)).catch((e) => toast(errText(e)));
+  const undoPaid = () => (matcha ? markUnpaidMatcha(o) : markUnpaid(o)).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
   const viaWallet = o.payMethod === 'wallet'; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán
 
   const cancelled = o.status === 'cancelled';

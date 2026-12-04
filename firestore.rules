@@ -23,6 +23,12 @@ service cloud.firestore {
       return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'admin';
     }
 
+    // Quán con matcha (/matcha): tài khoản users/matcha có role 'matcha', vào bằng PIN riêng như chủ quán.
+    // Chỉ làm việc với khách, đơn matcha, món matcha, giờ mở cửa riêng (meta/matcha) và sổ thu chi riêng (matchaTx).
+    function isMatcha() {
+      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'matcha';
+    }
+
     function isOwner(phone) {
       return hasDevice() && myPhone() == phone;
     }
@@ -67,6 +73,17 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Giờ mở cửa và hết hàng riêng của quán matcha: khách đọc, quán matcha (và chủ quán) ghi
+    match /meta/matcha {
+      allow read: if hasDevice();
+      allow write: if isMatcha() || isAdmin();
+    }
+
+    // Sổ thu chi riêng của quán matcha: chỉ quán matcha đọc, ghi; không liên quan sổ của chủ quán (transactions)
+    match /matchaTx/{txId} {
+      allow read, write: if isMatcha();
+    }
+
     // Sao lưu dữ liệu ngay trên Firebase: chỉ chủ quán đọc, ghi
     match /backups/{id} {
       allow read, write: if isAdmin();
@@ -102,25 +119,31 @@ service cloud.firestore {
     match /users/{phone} {
       // get một người cụ thể: để màn PIN chào đúng tên. list cả danh sách: chỉ chủ quán.
       allow get: if signedIn();
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isMatcha();
       allow create: if request.resource.data.name is string
         && ((isAdmin() && request.resource.data.role == 'customer')
+          || (isMatcha() && request.resource.data.role == 'customer')
+          // chủ quán tạo tài khoản quán matcha (đúng SĐT 'matcha')
+          || (isAdmin() && phone == 'matcha' && request.resource.data.role == 'matcha')
           || (isBootstrap(phone) && request.resource.data.role == 'admin')
           || (request.resource.data.role == 'customer'
             && request.resource.data.keys().hasOnly(['name', 'role'])
             && request.resource.data.name.size() > 0
             && isSelfSignup(phone)));
       allow update: if (isAdmin() && request.resource.data.role == resource.data.role)
+        || (isMatcha() && resource.data.role == 'customer' && request.resource.data.role == 'customer')
         || (isOwner(phone) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string && request.resource.data.name.size() > 0);
-      allow delete: if isAdmin() && resource.data.role != 'admin';
+      allow delete: if (isAdmin() && resource.data.role != 'admin') || (isMatcha() && resource.data.role == 'customer');
     }
 
     match /pins/{phone} {
       allow read: if false;
-      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone));
-      allow update: if validPin(request.resource.data.pin) && (isAdmin() || isOwner(phone) || nameReset(phone));
-      allow delete: if isAdmin();
+      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone)
+        || (isMatcha() && getAfter(/databases/$(database)/documents/users/$(phone)).data.role == 'customer'));
+      allow update: if validPin(request.resource.data.pin) && (isAdmin() || isOwner(phone) || nameReset(phone)
+        || (isMatcha() && get(/databases/$(database)/documents/users/$(phone)).data.role == 'customer'));
+      allow delete: if isAdmin() || (isMatcha() && get(/databases/$(database)/documents/users/$(phone)).data.role == 'customer');
     }
 
     match /devices/{uid} {
@@ -133,9 +156,15 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Món có shop == 'matcha' thuộc quán matcha. Quán matcha sửa được món matcha (không đổi nhóm) và
+    // được gắn thêm món vào nhóm matcha (chỉ ghi trường shop), không xoá món.
     match /menu/{itemId} {
       allow read: if hasDevice();
       allow write: if isAdmin();
+      allow create: if isMatcha() && request.resource.data.shop == 'matcha';
+      allow update: if isMatcha()
+        && ((resource.data.get('shop', '') == 'matcha' && request.resource.data.shop == 'matcha')
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shop']) && request.resource.data.shop == 'matcha'));
     }
 
     // Bộ đếm mã đơn: đơn đầu tiên là #1234, sau đó chỉ được tăng đúng 1 mỗi lần
@@ -158,9 +187,16 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if isAdmin() || (hasDevice() && resource.data.customerPhone == myPhone());
+      // Quán matcha chỉ đọc được đơn có matcha == true (mỗi đơn thuộc đúng một quán, giỏ lẫn món được tách thành hai đơn lúc đặt)
+      allow read: if isAdmin() || (isMatcha() && resource.data.get('matcha', false) == true) || (hasDevice() && resource.data.customerPhone == myPhone());
       // Chủ quán đặt đơn hộ khách (gán số điện thoại của khách), có thể đã thanh toán ngay
       allow create: if (isAdmin() && request.resource.data.totalAmount is number && request.resource.data.customerPhone is string)
+        // Quán matcha đặt hộ khách: đơn matcha (đã trả hoặc chưa), hoặc phần món của quán chính (chỉ chờ xử lý, chưa trả)
+        || (isMatcha() && validNo()
+          && request.resource.data.totalAmount is number && request.resource.data.customerPhone is string
+          && request.resource.data.payMethod != 'wallet'
+          && (request.resource.data.get('matcha', false) == true
+            || (request.resource.data.get('matcha', false) == false && request.resource.data.status == 'pending' && request.resource.data.paid == false)))
         || (validNo() && hasDevice()
           && request.resource.data.customerPhone == myPhone()
           && request.resource.data.status == 'pending'
@@ -181,6 +217,9 @@ service cloud.firestore {
       // Chủ quán sửa mọi thứ; khách chỉ được tự hủy đơn đang chờ của mình,
       // hoặc báo "đã chuyển khoản" (paymentStatus 'awaiting') cho đơn chưa trả để quán xác nhận
       allow update: if isAdmin()
+        // Quán matcha xử lý đơn matcha: trạng thái và thanh toán, không sửa món hay số tiền
+        || (isMatcha() && resource.data.get('matcha', false) == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paid', 'paymentStatus', 'paidAt']))
         || (isOwner(resource.data.customerPhone)
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
@@ -195,8 +234,20 @@ service cloud.firestore {
     // Ví tiền của khách: chủ quán nạp (khoản thu gắn tên khách); khách chỉ được trừ tiền khi đặt đơn bằng ví
     // (đơn mới trả bằng ví tạo cùng lần ghi) hoặc nhận hoàn khi tự huỷ đơn đang chờ đã trả bằng ví
     match /wallets/{phone} {
-      allow read: if isOwner(phone) || isAdmin();
+      allow read: if isOwner(phone) || isAdmin() || isMatcha();
       allow write: if isAdmin();
+      // Quán matcha huỷ đơn matcha đã trả bằng ví: hoàn đúng số tiền của đơn vào ví khách, cùng lần ghi huỷ đơn
+      allow update: if isMatcha()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'refund'])
+        && request.resource.data.refund is string
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.customerPhone == phone
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.get('matcha', false) == true
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.payMethod == 'wallet'
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.paid == true
+        && get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.status != 'cancelled'
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.status == 'cancelled'
+        && request.resource.data.balance - resource.data.balance
+          == get(/databases/$(database)/documents/orders/$(request.resource.data.refund)).data.totalAmount;
       allow update: if isOwner(phone)
         && request.resource.data.balance is int
         && request.resource.data.balance >= 0

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao } from '../db';
+import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, MATCHA_PHONE, watchMatcha, watchMatchaOrders, watchMatchaTx, ensureMatchaUser, tagMatchaItem, saveMatcha, isMatchaItem, seedCacaoMatcha } from '../db';
 import './admin.css';
-import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
+import { useMatcha } from './ui.jsx';
+import { Sym, UIProvider, MatchaProvider, useUI, errText, stagger, orderCode, phoneText, setTheme, kindOf } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
 import HistoryTab from './HistoryTab.jsx';
 import WalletTab from './WalletTab.jsx';
@@ -13,7 +14,7 @@ import { LOGO_PATH } from './logo.js';
 const FW = 390, FH = 700;
 
 // Khung 390×700 co giãn vừa cửa sổ, giống app khách
-function Device({ children }) {
+function Device({ children, title = 'Coong Admin' }) {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   useEffect(() => {
     const f = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -26,7 +27,7 @@ function Device({ children }) {
     link.href = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap';
     document.head.appendChild(link);
     const prev = { title: document.title, bg: document.body.style.background, theme: document.body.className };
-    document.title = 'Coong Admin';
+    document.title = title;
     document.body.style.background = '#000';
     document.body.className = '';
     return () => { link.remove(); document.title = prev.title; document.body.style.background = prev.bg; document.body.className = prev.theme; };
@@ -45,8 +46,9 @@ function Device({ children }) {
   );
 }
 
-export default function AdminApp() {
-  return <Device><UIProvider><Gate /></UIProvider></Device>;
+// matcha: trang /matcha, admin riêng của quán con bán matcha (tài khoản users/matcha, PIN riêng)
+export default function AdminApp({ matcha = false }) {
+  return <Device title={matcha ? 'Matcha Admin' : 'Coong Admin'}><MatchaProvider value={matcha}><UIProvider><Gate matcha={matcha} /></UIProvider></MatchaProvider></Device>;
 }
 
 // Màn chờ lúc mở app: ảnh nền và logo như splash app khách
@@ -62,7 +64,7 @@ function Center({ children }) {
   return <div className="a-tab" style={{ justifyContent: 'center' }}>{children}</div>;
 }
 
-function Gate() {
+function Gate({ matcha }) {
   const [stage, setStage] = useState('loading'); // loading | error | locked | ready
   const [errorText, setErrorText] = useState('');
   const [uid, setUid] = useState(null);
@@ -81,7 +83,7 @@ function Gate() {
         if (cancelled) return;
         if (!setup) { setErrorText('Quán chưa được thiết lập'); return setStage('error'); }
         setUid(user.uid);
-        setAdminPhone(setup.adminPhone);
+        setAdminPhone(matcha ? MATCHA_PHONE : setup.adminPhone);
       } catch (e) { setErrorText(e.code || e.message); setStage('error'); }
     });
     return () => { cancelled = true; unsub(); };
@@ -113,11 +115,11 @@ function Gate() {
       </Center>
     );
   }
-  if (stage === 'locked') return <Login onLogin={login} />;
+  if (stage === 'locked') return <Login onLogin={login} matcha={matcha} />;
   return <Shell adminPhone={adminPhone} onLogout={() => lockDevice(uid)} />;
 }
 
-function Login({ onLogin }) {
+function Login({ onLogin, matcha }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,7 +146,7 @@ function Login({ onLogin }) {
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="a-title">Chào Coong</h1>
+          <h1 className="a-title">{matcha ? 'Chào Matcha' : 'Chào Coong'}</h1>
           <p className="a-sub">Nhập mã PIN nào!</p>
         </div>
         <div key={errN} className={errN ? 'a-shake' : ''} style={{ display: 'flex', gap: 8, position: 'relative' }} onClick={() => document.getElementById('a-pin').focus()}>
@@ -218,16 +220,31 @@ export function Shell({ adminPhone, onLogout }) {
   const setUsers = setUsersRaw;
   const [txs, setTxs] = useState([]);
 
+  const matcha = useMatcha();
   const [shop, setShop] = useState({});
-  const got = useRef({ menu: false, shop: false, seeded: false });
+  const [matchaShop, setMatchaShop] = useState({}); // giờ mở cửa / hết hàng riêng của quán matcha (meta/matcha)
+  const got = useRef({ menu: false, shop: false, seeded: false, matcha: false });
   // thêm món Cacao vào menu thật một lần (khi đã tải xong menu và cấu hình quán)
   useEffect(() => {
     const g = got.current;
     if (!g.menu || !g.shop || g.seeded || shop.cacaoSeeded) return;
     g.seeded = true;
     if (menu.some((m) => /ca ?cao/i.test(m.name || ''))) return;
-    seedCacao().catch(() => { g.seeded = false; });
+    (matcha ? seedCacaoMatcha() : seedCacao()).catch(() => { g.seeded = false; });
   }, [menu, shop]);
+  // Chủ quán: tạo tài khoản quán matcha (PIN mặc định 8898) một lần
+  useEffect(() => { if (!matcha) ensureMatchaUser().catch(() => {}); }, [matcha]);
+  // Quán matcha: chưa có món matcha nào thì dùng món Cacao làm món matcha mẫu (gắn một lần, sau đó chỉnh trong Quản lý menu)
+  const tagged = useRef(false);
+  useEffect(() => {
+    if (!matcha || !got.current.menu || !got.current.matcha || tagged.current || matchaShop.cacaoTagged) return;
+    tagged.current = true;
+    const cacao = menu.find((m) => kindOf(m.name) === 'cacao');
+    if (!cacao) { tagged.current = false; return; }
+    (isMatchaItem(cacao) ? Promise.resolve() : tagMatchaItem(cacao.id)).then(() => saveMatcha({ cacaoTagged: true })).catch(() => { tagged.current = false; });
+  }, [menu, matchaShop, matcha]);
+  // theme của quán matcha đi theo theme chủ quán đặt
+  useEffect(() => { if (matcha && shop.theme) setTheme(shop.theme); }, [matcha, shop.theme]);
   const [track, setTrack] = useState(null); // { id, n }: mở chi tiết đơn vừa đặt
   const [payFocus, setPayFocus] = useState(null); // { phone, n }: mở trang Chưa thanh toán của một khách
   const [notif, setNotif] = useState(false); // trang Thông báo mở từ chuông ở các tab
@@ -279,19 +296,21 @@ export function Shell({ adminPhone, onLogout }) {
     const fail = (e) => toast(errText(e));
     const subs = [
       watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
-      watchOrders(null, true, setOrders, fail),
+      // quán matcha chỉ đọc đơn matcha và sổ thu chi riêng; chủ quán đọc tất cả
+      matcha ? watchMatchaOrders(setOrders, fail) : watchOrders(null, true, setOrders, fail),
       watchUsers(setUsers, fail),
-      watchTransactions(setTxs, fail),
+      matcha ? watchMatchaTx(setTxs, fail) : watchTransactions(setTxs, fail),
       watchShop((s) => { got.current.shop = true; setShop(s); }, fail),
+      watchMatcha((m) => { got.current.matcha = true; setMatchaShop(m); }, fail),
     ];
     return () => subs.forEach((u) => u && u());
-  }, [toast]);
+  }, [toast, matcha]);
 
   const pending = (orders || []).filter((o) => o.status === 'pending').length;
   const claims = claimGroups(orders || []).length;
   // Link từ Telegram: /admin/order/#1234, /admin/wallet, /admin/menu/bac, /admin/account (?pay=SĐT mở trang chưa thanh toán của khách)
   const deep = useRef((() => {
-    const seg = window.location.pathname.replace(/^\/(admin|quanly)/, '').split('/').filter(Boolean);
+    const seg = window.location.pathname.replace(/^\/(admin|quanly|matcha)/, '').split('/').filter(Boolean);
     return { a: seg[0] || '', b: seg[1] || '', h: decodeURIComponent(window.location.hash.slice(1)), pay: new URLSearchParams(window.location.search).get('pay') };
   })());
   const [dive, setDive] = useState(null); // { kind, n }: mở món trong tab Menu
@@ -300,7 +319,7 @@ export function Shell({ adminPhone, onLogout }) {
     if (!d || orders === null) return;
     deep.current = null;
     if (!d.a && !d.pay) return;
-    window.history.replaceState(null, '', window.location.pathname.startsWith('/quanly') ? '/quanly' : '/admin');
+    window.history.replaceState(null, '', window.location.pathname.startsWith('/quanly') ? '/quanly' : window.location.pathname.startsWith('/matcha') ? '/matcha' : '/admin');
     if (d.pay) { setPayFocus({ phone: d.pay, n: Date.now() }); setTab('wallet'); }
     else if (['order', 'orders', 'history'].includes(d.a)) {
       const o = d.h && orders.find((x) => orderCode(x) === `#${d.h}`);
@@ -319,14 +338,14 @@ export function Shell({ adminPhone, onLogout }) {
     if (!u) return { ...o, customerName: phoneText(o.customerPhone) || o.customerName };
     return u.name && u.name !== o.customerName ? { ...o, customerName: u.name } : o;
   }), [orders, users]);
-  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: pending + claims, onBell: () => setNotif(true), onPay: openClaim };
+  const data = { shop, matchaShop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: pending + claims, onBell: () => setNotif(true), onPay: openClaim };
 
   return (
     <>
       {veil && <Splash out={ready} />}
       <div className="a-tab" ref={(e) => { panes.current.order = e; }} hidden={tab !== 'order' && leaving !== 'order'}><OrderTab {...data} dive={dive} onTrack={(id) => { setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
       <div className="a-tab" ref={(e) => { panes.current.history = e; }} hidden={tab !== 'history' && leaving !== 'history'}><HistoryTab {...data} track={track} onClose={() => { const t = backTo.current; backTo.current = null; if (t) { setTab(t); return true; } return false; }} onGoOrder={() => setTab('order')} /></div>
-      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}><WalletTab {...data} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
+      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}><WalletTab {...data} orders={matcha ? data.orders : data.orders.filter((o) => !o.matcha)} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
       <div className="a-tab" ref={(e) => { panes.current.settings = e; }} hidden={tab !== 'settings' && leaving !== 'settings'}><SettingsTab {...data} adminPhone={adminPhone} onLogout={onLogout} /></div>
       {notif && (
         <div className="a-tab a-over">

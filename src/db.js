@@ -14,6 +14,12 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
+// Quán con matcha (/matcha):
+// users/matcha        { name, role: 'matcha' }     tài khoản vào /matcha, PIN ở pins/matcha (mặc định 8898)
+// menu/{id}.shop      'matcha' = món thuộc quán matcha (đặt trong Quản lý menu); món khác thuộc quán chính
+// meta/matcha         { openAt, closeAt, days, soldOut, soldText }  giờ mở cửa, hết hàng riêng của quán matcha
+// orders/{id}.matcha  true = đơn matcha (chỉ gồm món matcha); giỏ lẫn món được tách thành hai đơn lúc đặt
+// matchaTx/{id}       { type, amount, description, createdAt }       sổ thu chi riêng của quán matcha
 
 const nowIso = () => new Date().toISOString();
 
@@ -61,6 +67,51 @@ export const watchShop = (cb, onError) =>
 
 export const saveShop = (patch) => setDoc(doc(db, 'meta', 'shop'), patch, { merge: true });
 
+// Quán matcha: tài khoản, giờ mở cửa riêng, đơn matcha, sổ thu chi riêng
+export const MATCHA_PHONE = 'matcha';
+export const DEFAULT_MATCHA_PIN = '8898';
+export const isMatchaItem = (m) => !!m && (m.shop === 'matcha' || m.matcha === true);
+export const watchMatcha = (cb, onError) =>
+  onSnapshot(doc(db, 'meta', 'matcha'), (snap) => cb(snap.exists() ? snap.data() : {}), onError);
+export const saveMatcha = (patch) => setDoc(doc(db, 'meta', 'matcha'), patch, { merge: true });
+export const watchMatchaOrders = (cb, onError) =>
+  onSnapshot(query(collection(db, 'orders'), where('matcha', '==', true)), (snap) => cb(toList(snap).sort(byNewest)), onError);
+export const watchMatchaTx = (cb, onError) =>
+  onSnapshot(collection(db, 'matchaTx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
+export const saveMatchaTx = async (id, data) => {
+  if (id) await updateDoc(doc(db, 'matchaTx', id), data);
+  else await addDoc(collection(db, 'matchaTx'), { ...data, createdAt: nowIso() });
+};
+export const removeMatchaTx = (id) => deleteDoc(doc(db, 'matchaTx', id));
+// Chủ quán tạo tài khoản quán matcha một lần (PIN mặc định 8898, đổi được bằng cách đặt lại ở Cài đặt của chủ quán)
+export const ensureMatchaUser = async () => {
+  const u = await getDoc(doc(db, 'users', MATCHA_PHONE));
+  if (u.exists()) return false;
+  const b = writeBatch(db);
+  b.set(doc(db, 'users', MATCHA_PHONE), { name: 'Quán Matcha', role: 'matcha' });
+  b.set(doc(db, 'pins', MATCHA_PHONE), { pin: DEFAULT_MATCHA_PIN });
+  await b.commit();
+  return true;
+};
+export const setMatchaPin = (pin) => setDoc(doc(db, 'pins', MATCHA_PHONE), { pin });
+// Gắn món vào nhóm matcha (quán matcha chỉ được ghi trường shop)
+export const tagMatchaItem = (id) => updateDoc(doc(db, 'menu', id), { shop: 'matcha' });
+// Quán matcha xác nhận / bỏ xác nhận thanh toán: chỉ đổi đơn, không đụng sổ của chủ quán (doanh thu matcha tính thẳng từ đơn)
+export const markPaidMatcha = (o) => updateDoc(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: nowIso() });
+export const markUnpaidMatcha = (o) => updateDoc(doc(db, 'orders', o.id), { paid: false, paymentStatus: null, paidAt: null });
+export const collectDebtMatcha = async (orderIds) => {
+  const b = writeBatch(db);
+  orderIds.forEach((id) => b.update(doc(db, 'orders', id), { paid: true, paymentStatus: 'confirmed', paidAt: nowIso() }));
+  await b.commit();
+};
+// Quán matcha huỷ đơn: đơn đã trả bằng ví thì hoàn tiền vào ví khách
+export const cancelMatchaOrder = async (o) => {
+  const b = writeBatch(db);
+  b.update(doc(db, 'orders', o.id), { status: 'cancelled' });
+  if (o.payMethod === 'wallet' && o.paid && o.status !== 'cancelled') b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0), refund: o.id }, { merge: true });
+  await b.commit();
+};
+
 export const watchMenu = (cb, onError) =>
   onSnapshot(collection(db, 'menu'), (snap) => cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))), onError);
 
@@ -93,10 +144,14 @@ export const deleteMenuItem = (id) => deleteDoc(doc(db, 'menu', id));
 // trang Menu và Quản lý menu mà không cần thêm tay. Xoá món đi sau đó thì không tự thêm lại.
 export const seedCacao = async () => {
   const batch = writeBatch(db);
-  batch.set(doc(db, 'menu', 'cacao'), { name: 'Cacao', price: 20000, cost: 0, upsize: 5000, active: true });
+  batch.set(doc(db, 'menu', 'cacao'), { name: 'Cacao', price: 20000, cost: 0, upsize: 5000, active: true, shop: 'matcha' });
   batch.set(doc(db, 'meta', 'shop'), { cacaoSeeded: true }, { merge: true });
   await batch.commit();
 };
+
+// Quán matcha thêm món Cacao mẫu (gắn shop = 'matcha') khi menu chưa có và chủ quán chưa gieo món này
+export const seedCacaoMatcha = () =>
+  setDoc(doc(db, 'menu', 'cacao'), { name: 'Cacao', price: 20000, cost: 0, upsize: 5000, active: true, shop: 'matcha' });
 
 export const seedMenu = async (items) => {
   const batch = writeBatch(db);
@@ -129,6 +184,29 @@ export const createOrder = async (order) => {
     try { return await nextOrder(order); }
     catch (e) { if (i >= 4 || e.code !== 'permission-denied') throw e; }
   }
+};
+
+// Giỏ có cả món matcha lẫn món khác: tách thành hai đơn (mỗi đơn thuộc đúng một quán, tiền và trạng thái tách riêng).
+// Món có matcha: true (hoặc menu shop = 'matcha') thuộc đơn matcha. Trả về mảng { id, no, matcha }, đơn matcha đứng đầu.
+export const splitOrder = (order) => {
+  const items = order.items || [];
+  const m = items.filter(isMatchaItem), r = items.filter((x) => !isMatchaItem(x));
+  const sum = (a) => a.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0);
+  if (!m.length) return [{ ...order }];
+  if (!r.length) return [{ ...order, matcha: true }];
+  const mt = Math.min(sum(m), order.totalAmount);
+  return [
+    { ...order, items: m, totalAmount: mt, matcha: true },
+    { ...order, items: r, totalAmount: Math.max(0, order.totalAmount - mt) },
+  ];
+};
+export const createOrders = async (order) => {
+  const out = [];
+  for (const part of splitOrder(order)) {
+    const made = await createOrder(part);
+    out.push({ ...made, matcha: !!part.matcha, order: part });
+  }
+  return out;
 };
 
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)

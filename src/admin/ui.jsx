@@ -76,6 +76,11 @@ export const payState = (o) => (o.paid ? 'paid' : o.paymentStatus === 'awaiting'
 export const isLive = (o) => o.status !== 'cancelled';
 
 // --- thông báo lỗi và hộp xác nhận ---
+// Chế độ quán matcha (/matcha): dùng chung giao diện với admin nhưng chỉ làm việc với đơn / sổ của quán matcha
+const MatchaCtx = createContext(false);
+export const MatchaProvider = MatchaCtx.Provider;
+export const useMatcha = () => useContext(MatchaCtx);
+
 const UICtx = createContext(null);
 export const useUI = () => useContext(UICtx);
 
