@@ -29,11 +29,11 @@ const itemQty = (o) => (o.items || []).reduce((n, x) => n + (x.quantity || 1), 0
 const whenText = (d) => (!d ? '' : groupOf(d) === 'Hôm nay' || groupOf(d) === 'Hôm qua' ? hm(d) : `${hm(d)} · ${dmy(d)}`);
 
 // Báo khách qua Telegram khi quán nhận đơn (đang chế), huỷ đơn hoặc xác nhận thanh toán
-const tellCustomer = async (o, patch) => {
+const tellCustomer = async (o, patch, refunded = 0) => {
   const its = summary(o, ', ');
   const link = `${APP_URL}/order/${orderCode(o)}`;
   if (patch.status === 'brewing' && o.status !== 'brewing') tgToCustomer(o.customerPhone, `📣 Coong đã xác nhận đơn hàng ${its}.${await tgDebtText(o.customerPhone)}`, link);
-  else if (patch.status === 'cancelled' && o.status !== 'cancelled') tgToCustomer(o.customerPhone, `❌ Coong đã huỷ đơn hàng ${its} của bạn. Tiếc ghê, hẹn gặp lại bạn lần sau nhé!`, link);
+  else if (patch.status === 'cancelled' && o.status !== 'cancelled') tgToCustomer(o.customerPhone, `❌ Coong đã huỷ đơn hàng ${its} của bạn.${refunded ? ` Coong đã hoàn ${fmt(refunded)}đ vào ví tiền của bạn.` : ''} Tiếc ghê, hẹn gặp lại bạn lần sau nhé!`, link);
   else if (patch.paid === true && !o.paid) {
     // còn nợ: dẫn vào trang trạng thái thanh toán; hết nợ: cảm ơn và dẫn vào menu
     const debt = await tgDebt(o.customerPhone);
@@ -68,7 +68,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch)).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r)).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
@@ -193,7 +193,7 @@ function OrderDetail({ o, onBack, users }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch)).then(() => tellCustomer(o, patch)).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r)).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });

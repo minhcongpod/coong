@@ -78,6 +78,7 @@ const legacyTT = (t) => {
 // Hai dòng của một khoản trong lịch sử: [tiêu đề, phần thêm sau giờ]
 const txLines = (t) => {
   if (t.walletOrder) return [t.name, `Thanh toán đơn ${t.code}`];
+  if (t.walletRefund) return [t.name, `Hoàn tiền đơn ${t.code} vào ví`];
   if (t.customerPhone) {
     const m = legacyTT(t).match(/^(.*?)\s*TT\s*(.*)$/);
     const name = (m ? m[1] : legacyTT(t)) || 'Khách';
@@ -172,7 +173,11 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     return orders.filter((o) => isLive(o) && o.paid && o.payMethod === 'wallet' && !withTx.has(o.id))
       .map((o) => ({ id: 'wallet_' + o.id, walletOrder: true, type: 'income', name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, amount: o.totalAmount || 0, createdAt: o.paidAt || o.createdAt }));
   }, [orders, txs]);
+  // Đơn huỷ đã hoàn tiền vào ví khách: dòng "Hoàn tiền đơn #…" để đối soát, chỉ hiển thị, không tính vào số liệu
+  const refundRows = useMemo(() => orders.filter((o) => o.refunded)
+    .map((o) => ({ id: 'refund_' + o.id, walletRefund: true, type: 'expense', name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, amount: o.refundAmount || o.totalAmount || 0, createdAt: o.refundedAt || o.createdAt })), [orders]);
   const list = [
+    ...(filter === 'income' ? [] : refundRows),
     ...(filter === 'expense' ? [] : walletRows),
     ...txs.filter((t) => (filter === 'all' || t.type === filter) && !(t.orderId && unpaidIds.has(t.orderId))),
     ...(filter === 'expense' ? [] : pending),

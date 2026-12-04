@@ -134,21 +134,28 @@ export const createOrder = async (order) => {
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)
 export const deleteOrder = async (id, o) => {
   const b = writeBatch(db);
-  if (o && walletPaid(o) && o.status !== 'cancelled') b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0) }, { merge: true });
+  if (o && walletPaid(o) && o.status !== 'cancelled' && !o.refunded) b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0) }, { merge: true });
   b.delete(doc(db, 'orders', id));
   b.delete(doc(db, 'transactions', 'pay_' + id));
   await b.commit();
 };
 const walletPaid = (o) => o.payMethod === 'wallet' && o.paid;
 export const updateOrder = (id, patch) => updateDoc(doc(db, 'orders', id), patch);
-// Chủ quán huỷ đơn: đơn đã trả bằng ví thì hoàn tiền vào ví của khách
-export const cancelOrderRefund = async (o) => {
-  const b = writeBatch(db);
-  b.update(doc(db, 'orders', o.id), { status: 'cancelled' });
-  if (walletPaid(o) && o.status !== 'cancelled') b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0) }, { merge: true });
-  await b.commit();
-};
-
+// Huỷ đơn kèm hoàn tiền: đơn đã thanh toán (trả bằng ví, hoặc chuyển khoản/tiền mặt đã được chủ quán xác nhận) thì
+// hoàn đủ số tiền vào ví của khách. Chạy trong một transaction và đánh dấu refunded trên đơn, nên bấm hai lần
+// hoặc hai người cùng huỷ cũng chỉ hoàn một lần. Đơn chưa thanh toán chỉ huỷ, không cộng ví.
+// Trả về số tiền đã hoàn (0 nếu không hoàn).
+export const cancelOrderRefund = (o) => runTransaction(db, async (tx) => {
+  const ref = doc(db, 'orders', o.id), snap = await tx.get(ref);
+  if (!snap.exists()) return 0;
+  const cur = snap.data();
+  if (cur.status === 'cancelled' && (cur.refunded || !cur.paid)) return 0;
+  const amount = cur.totalAmount || 0;
+  const refund = !!cur.paid && !cur.refunded && amount > 0 && !!cur.customerPhone;
+  if (refund) tx.set(doc(db, 'wallets', cur.customerPhone), { balance: increment(amount), refund: o.id }, { merge: true });
+  tx.update(ref, refund ? { status: 'cancelled', refunded: true, refundAmount: amount, refundedAt: nowIso() } : { status: 'cancelled' });
+  return refund ? amount : 0;
+});
 // --- Ví tiền của khách ---
 export const watchWallet = (phone, cb, onError) =>
   onSnapshot(doc(db, 'wallets', phone), (snap) => cb(snap.exists() ? snap.data().balance || 0 : null), onError);
