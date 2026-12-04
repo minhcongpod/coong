@@ -167,7 +167,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         </div>
         <label className="a-card w-notecard">
           <textarea
-            className="w-note" rows={2} value={note} maxLength={300} placeholder="Ghi chú (Vị trí, giờ nhận hàng ...)" aria-label="Ghi chú"
+            className="w-note" rows={2} value={note} maxLength={300} placeholder="Ghi chú" aria-label="Ghi chú"
             ref={(el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
             onChange={(e) => setNote(e.target.value.slice(0, 300))}
           />
@@ -212,6 +212,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
                         <span>{l.qty}</span>
                         <button className="o-cpm" onClick={() => setQty(i, 1)} aria-label={`Thêm ${l.name}`}><Sym id="i-plus" size={20} /></button>
                       </span>
+                      <button className="o-cdel" onClick={() => setQty(i, -l.qty)} aria-label={`Xóa ${l.name}`}>Xóa</button>
                     </div>
                   </div>
                 </div>
