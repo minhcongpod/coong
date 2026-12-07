@@ -22,6 +22,10 @@ Web app đặt café cho quán Coong (app khách: Coong Cafe, app chủ quán: C
   Cần gói Blaze và key Web Push đặt ở `VAPID_KEY` trong `src/firebaseConfig.js`.
   Trên iPhone (iOS 16.4+), phải "Thêm vào MH chính" rồi mở app từ đó và bấm "Bật thông báo".
 
+- Telegram báo đơn mới: do Cloud Function `notifyNewOrder` gửi, kèm link "Xác nhận ngay" (`/xacnhan?o=<id>&t=<chữ ký HMAC>`).
+  Chủ quán bấm link thì Cloud Function `confirmOrder` chuyển đơn đang chờ sang "Xác nhận" (brewing) và nhắn khách qua Telegram như nút Xác nhận trong app.
+  Khoá ký tự sinh ở `secrets/confirm` (luật Firestore chặn mọi máy khách). Sau khi sửa phải `firebase deploy --only functions,hosting`.
+
 ## Triển khai lên Firebase
 
 Cần Node.js 18+ trên máy tính.

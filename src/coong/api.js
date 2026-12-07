@@ -89,8 +89,7 @@ window.CoongAPI = {
   async placeOrder(order) {
     const ref = await createOrder(order);
     const its = itemsText(order.items);
-    const wl = order.payMethod === 'wallet' ? ' (đã trả bằng ví tiền)' : '';
-    tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
+    // Tin báo chủ quán (kèm link "Xác nhận ngay" có chữ ký) do Cloud Function notifyNewOrder gửi, vì khoá ký không được nằm trên máy khách
     tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
     return { id: ref.id, no: ref.no };
   },

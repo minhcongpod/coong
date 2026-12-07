@@ -125,6 +125,8 @@ await t('PIN mới dùng được', assertSucceeds(setDoc(doc(aDb, 'devices/uid-
 await t('khách A lưu token thông báo của mình', assertSucceeds(setDoc(doc(aDb, 'pushTokens/tokA'), { phone: A, uid: 'uid-a', userAgent: 'x', updatedAt: 'x' })));
 await t('khách A không lưu token mạo danh chủ quán', assertFails(setDoc(doc(aDb, 'pushTokens/tokX'), { phone: ADMIN, uid: 'uid-a', userAgent: 'x', updatedAt: 'x' })));
 await t('không ai đọc được token', assertFails(getDoc(doc(aDb, 'pushTokens/tokA'))));
+await t('khoá ký link xác nhận: chủ quán cũng không đọc được', assertFails(getDoc(doc(adminDb, 'secrets/confirm'))));
+await t('khoá ký link xác nhận: khách không ghi được', assertFails(setDoc(doc(aDb, 'secrets/confirm'), { key: 'x' })));
 await t('admin không xóa được chính tài khoản admin', assertFails(deleteDoc(doc(adminDb, 'users', ADMIN))));
 
 await t('admin ghi sao lưu', assertSucceeds(setDoc(doc(adminDb, 'backups/b1'), { createdAt: 'x', parts: 1 })));
