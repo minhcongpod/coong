@@ -126,7 +126,7 @@ function Trend({ series, prevSeries = [] }) {
       {showPk && (
         <>
           <span className="tk-peak" style={{ left: `${(pts[pk][0] / W) * 100}%`, top: pts[pk][1] }} />
-          <span className="tk-tip" style={{ left: `${(pts[pk][0] / W) * 100}%`, top: pts[pk][1], '--tx': `${-Math.round(Math.min(.92, Math.max(.08, pts[pk][0] / W)) * 100)}%` }}>{series[pk].l} · {fmt(vals[pk])}</span>
+          <span className="tk-tip" style={{ left: `${(pts[pk][0] / W) * 100}%`, top: pts[pk][1], '--tx': `${-Math.round(Math.min(.92, Math.max(.08, pts[pk][0] / W)) * 100)}%` }}>{series[pk].l} · {fmt(vals[pk])} · {live[pk].cups} cốc</span>
         </>
       )}
       <div className="tk-xl">{series.map((b, i) => (label(i) ? <span key={i} className={i === pk && showPk ? 'on' : ''} style={{ left: `${(i * step / W) * 100}%`, transform: `translateX(${i === 0 ? 0 : i === series.length - 1 ? -100 : -50}%)` }}>{label(i)}</span> : null))}</div>
@@ -188,7 +188,7 @@ export default function Summary({ orders, txs, users, onBack }) {
     const now = new Date();
     const st = base, en = day(st.getFullYear(), st.getMonth() + 1, 1), pv = day(st.getFullYear(), st.getMonth() - 1, 1);
     const cur = calc(orders, txs, st, en), prev = calc(orders, txs, pv, st);
-    const series = monthBuckets(st).map((b) => ({ l: b.l, future: b.s > now, v: b.s > now ? 0 : calc(orders, txs, b.s, b.e).inc }));
+    const series = monthBuckets(st).map((b) => { const c = b.s > now ? null : calc(orders, txs, b.s, b.e); return { l: b.l, future: b.s > now, v: c ? c.inc : 0, cups: c ? c.cups : 0 }; });
     const prevSeries = monthBuckets(pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).inc }));
     const dm = new Map();
     cur.os.forEach((o) => (o.items || []).forEach((x) => {
@@ -242,7 +242,6 @@ export default function Summary({ orders, txs, users, onBack }) {
         <span className="tk-mute">Doanh thu · {mText}</span>
         <Num v={cur.inc} className="tk-big" />
         <Delta pct={deltaOf(cur.inc, prev.inc)} label="so với tháng trước" />
-        <span className="tk-dl"><b className="tk-cupn"><Num v={cur.cups} f={(x) => fmt(Math.round(x))} /> cốc</b><Delta pct={deltaOf(cur.cups, prev.cups)} label="so với tháng trước" /></span>
         <Trend key={ymKey(base)} series={series} prevSeries={prevSeries} />
       </div>
 

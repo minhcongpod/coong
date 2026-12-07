@@ -18,8 +18,6 @@
 @keyframes tk-up{0%{transform:translateY(10px);color:var(--ok)}60%{color:var(--ok)}100%{transform:none}}
 @keyframes tk-down{0%{transform:translateY(-10px);color:var(--err)}60%{color:var(--err)}100%{transform:none}}
 .tk-dl{display:flex;align-items:center;gap:8px}
-.tk-cupn{font-size:15px;font-weight:700;margin-right:4px}
-.tk-hero .tk-dl{flex-wrap:wrap}
 .tk-chip{display:inline-flex;align-items:center;gap:2px;padding:4px 8px;border-radius:100px;font-size:12px;line-height:16px;font-weight:700;background:var(--s10);color:#fff;white-space:nowrap}
 .tk-chip.g{background:rgba(52,199,89,.16);color:var(--ok)}
 .tk-chip.r{background:rgba(255,56,60,.16);color:var(--err)}
