@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, migratePayDates } from '../db';
+import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
-import HistoryTab from './HistoryTab.jsx';
+import HistoryTab, { tellCustomer } from './HistoryTab.jsx';
 import WalletTab from './WalletTab.jsx';
 import SettingsTab from './SettingsTab.jsx';
 import { LOGO_PATH } from './logo.js';
@@ -299,7 +299,7 @@ export function Shell({ adminPhone, onLogout }) {
   // Link từ Telegram: /admin/order/#1234, /admin/wallet, /admin/menu/bac, /admin/account (?pay=SĐT mở trang chưa thanh toán của khách)
   const deep = useRef((() => {
     const seg = window.location.pathname.replace(/^\/(admin|quanly)/, '').split('/').filter(Boolean);
-    return { a: seg[0] || '', b: seg[1] || '', h: decodeURIComponent(window.location.hash.slice(1)), pay: new URLSearchParams(window.location.search).get('pay') };
+    return { a: seg[0] || '', b: seg[1] || '', h: decodeURIComponent(window.location.hash.slice(1)), pay: new URLSearchParams(window.location.search).get('pay'), ok: new URLSearchParams(window.location.search).get('xacnhan') === '1' };
   })());
   const [dive, setDive] = useState(null); // { kind, n }: mở món trong tab Menu
   useEffect(() => {
@@ -312,6 +312,11 @@ export function Shell({ adminPhone, onLogout }) {
     else if (['order', 'orders', 'history'].includes(d.a)) {
       const o = d.h && orders.find((x) => orderCode(x) === `#${d.h}`);
       if (o) setTrack({ id: o.id, n: Date.now() });
+      // Link "Xác nhận ngay" từ Telegram: chủ quán đã đăng nhập thì xác nhận luôn đơn đang chờ, như bấm nút Xác nhận
+      if (o && d.ok) {
+        if (o.status === 'pending') updateOrder(o.id, { status: 'brewing' }).then(() => { tellCustomer(o, { status: 'brewing' }); toast(`Đã xác nhận đơn ${orderCode(o)}`, true); }).catch((e) => toast(errText(e)));
+        else toast(o.status === 'cancelled' ? `Đơn ${orderCode(o)} đã bị huỷ` : `Đơn ${orderCode(o)} đã được xác nhận trước đó`);
+      }
       setTab('history');
     } else if (d.a === 'wallet') setTab('wallet');
     else if (d.a === 'menu') { setTab('order'); if (d.b) setDive({ kind: d.b, n: Date.now() }); }
