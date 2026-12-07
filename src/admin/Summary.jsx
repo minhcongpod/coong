@@ -90,7 +90,7 @@ const smooth = (pts, lo = -Infinity, hi = Infinity) => {
   return d;
 };
 
-// Biểu đồ lợi nhuận theo ngày: đường vàng vẽ dần, vùng dưới hiện theo, điểm cao nhất nảy ra
+// Biểu đồ doanh thu theo ngày: đường vàng vẽ dần, vùng dưới hiện theo, điểm cao nhất nảy ra
 function Trend({ series, prevSeries = [] }) {
   const W = 300, H = 100, TOP = 16, BOT = 96;
   const live = series.filter((b) => !b.future); // ngày/tháng chưa tới thì không vẽ
@@ -188,8 +188,8 @@ export default function Summary({ orders, txs, users, onBack }) {
     const now = new Date();
     const st = base, en = day(st.getFullYear(), st.getMonth() + 1, 1), pv = day(st.getFullYear(), st.getMonth() - 1, 1);
     const cur = calc(orders, txs, st, en), prev = calc(orders, txs, pv, st);
-    const series = monthBuckets(st).map((b) => ({ l: b.l, future: b.s > now, v: b.s > now ? 0 : calc(orders, txs, b.s, b.e).net }));
-    const prevSeries = monthBuckets(pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).net }));
+    const series = monthBuckets(st).map((b) => ({ l: b.l, future: b.s > now, v: b.s > now ? 0 : calc(orders, txs, b.s, b.e).inc }));
+    const prevSeries = monthBuckets(pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).inc }));
     const dm = new Map();
     cur.os.forEach((o) => (o.items || []).forEach((x) => {
       const d = dm.get(x.name) || { name: x.name, cups: 0, rev: 0 };
@@ -239,9 +239,10 @@ export default function Summary({ orders, txs, users, onBack }) {
     </>}>
 
       <div className="a-card tk-hero">
-        <span className="tk-mute">Lợi nhuận · {mText}</span>
-        <Num v={cur.net} className="tk-big" />
-        <Delta pct={deltaOf(cur.net, prev.net)} label="so với tháng trước" />
+        <span className="tk-mute">Doanh thu · {mText}</span>
+        <Num v={cur.inc} className="tk-big" />
+        <Delta pct={deltaOf(cur.inc, prev.inc)} label="so với tháng trước" />
+        <span className="tk-dl"><b className="tk-cupn"><Num v={cur.cups} f={(x) => fmt(Math.round(x))} /> cốc</b><Delta pct={deltaOf(cur.cups, prev.cups)} label="so với tháng trước" /></span>
         <Trend key={ymKey(base)} series={series} prevSeries={prevSeries} />
       </div>
 
