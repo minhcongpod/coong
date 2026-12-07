@@ -22,13 +22,6 @@
     ],
     "rewrites": [
       {
-        "source": "/xacnhan",
-        "function": {
-          "functionId": "confirmOrder",
-          "region": "asia-southeast1"
-        }
-      },
-      {
         "source": "/admin",
         "destination": "/admin.html"
       },
