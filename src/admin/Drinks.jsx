@@ -367,7 +367,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   useLayoutEffect(() => {
     const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts'), c = (76 + st.offsetHeight - 207) / 2;
     const tb = 46 + 19 + op.offsetHeight;
-    if (d.tag) { const T = Math.round(c - 17 - 158.5); t.style.top = T + 'px'; op.style.top = (T + 60) + 'px'; spin.current.style.top = Math.round(T + 7 + (310 - d.spinH) / 2) + 'px'; return; }
+    if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = T + 'px'; op.style.top = (T + 60) + 'px'; spin.current.style.top = Math.round(T + 19 + (310 - d.spinH) / 2) + 'px'; return; }
     t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
   }, [k, m.id, d.sweet, d.cafe]);
 
