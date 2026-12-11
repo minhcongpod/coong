@@ -37,12 +37,12 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     ['i-s-cup', 'Quản lý menu', 'menu'],
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
-    ['i-s-theme', 'Theme', 'theme'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-s-user', 'Quản lý chi nhánh', 'branches'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
+    ['i-s-theme', 'Theme', 'theme'],
   ];
   const soldOut = branch ? !!branch.soldOut : !!shop.soldOut;
   // chi nhánh: Hết hàng chỉ tắt các món được cấp cho chi nhánh, không đụng tới món của quán
