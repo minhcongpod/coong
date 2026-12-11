@@ -130,7 +130,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     if (!orders.length || !txs.length) return;
     const withTx = new Set(txs.filter((t) => t.orderId).map((t) => t.orderId));
     orders.forEach((o) => {
-      if (!o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
+      // đơn chủ chi nhánh đặt hộ (byBranch): chi nhánh cầm tiền, không ghi vào sổ thu chi của quán
+      if (o.byBranch || !o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
       if (withTx.has(o.id) || healed.current.has(o.id)) return;
       const at = new Date(o.paidAt).getTime();
       // khoản thu gộp kiểu cũ (không gắn đơn) ghi cùng lúc với lúc thu tiền thì đã tính rồi
