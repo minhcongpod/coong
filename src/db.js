@@ -14,7 +14,7 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
-// branches/{slug}     { name, ownerPhone, soldOut?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
+// branches/{slug}     { name, ownerPhone (b-{slug}), pinSet, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
 // branches/{slug}/tx/{id} { type, amount, note, createdAt }       sổ thu chi riêng của chi nhánh (tách khỏi sổ quán)
 // users/{phone}       role 'branch' kèm branch: slug              tài khoản chủ chi nhánh (đăng nhập bằng PIN ở /admin/{slug})
 // menu/{id}.branch    slug chi nhánh được cấp món này (admin gán)
@@ -328,26 +328,43 @@ export const watchBranch = (slug, cb, onError) =>
 export const watchBranches = (cb, onError) =>
   onSnapshot(collection(db, 'branches'), (snap) => cb(toList(snap).map(({ id, ...b }) => ({ slug: id, ...b })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'))), onError);
 
-// Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh, PIN và các món được cấp, trong một lần ghi
-export const createBranch = async ({ slug, name, ownerName, ownerPhone, pin, menuIds }) => {
+// Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh (mã b-{slug}, không cần SĐT) và các món được cấp.
+// Chưa có PIN (pinSet false): chủ chi nhánh mở link lần đầu sẽ tự tạo PIN, admin không biết PIN.
+export const branchOwnerId = (slug) => `b-${slug}`;
+export const createBranch = async ({ slug, name, menuIds }) => {
+  const ownerPhone = branchOwnerId(slug);
   const b = writeBatch(db);
-  b.set(doc(db, 'branches', slug), { name, ownerPhone, createdAt: nowIso() });
-  b.set(doc(db, 'users', ownerPhone), { name: ownerName || name, role: 'branch', branch: slug });
-  b.set(doc(db, 'pins', ownerPhone), { pin });
+  b.set(doc(db, 'branches', slug), { name, ownerPhone, pinSet: false, createdAt: nowIso() });
+  b.set(doc(db, 'users', ownerPhone), { name, role: 'branch', branch: slug });
   menuIds.forEach((id) => b.update(doc(db, 'menu', id), { branch: slug }));
   await b.commit();
 };
-// Sửa chi nhánh: tên, tên chủ, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch), PIN mới nếu có
-export const updateBranch = async (br, { name, ownerName, pin, menuIds, allMenu }) => {
+// Sửa chi nhánh: tên, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch)
+export const updateBranch = async (br, { name, menuIds, allMenu }) => {
   const b = writeBatch(db);
   b.update(doc(db, 'branches', br.slug), { name });
-  b.update(doc(db, 'users', br.ownerPhone), { name: ownerName || name });
-  if (pin) b.set(doc(db, 'pins', br.ownerPhone), { pin });
+  b.update(doc(db, 'users', br.ownerPhone), { name });
   allMenu.forEach((m) => {
     const has = m.branch === br.slug, want = menuIds.includes(m.id);
     if (want && !has) b.update(doc(db, 'menu', m.id), { branch: br.slug });
     if (!want && has) b.update(doc(db, 'menu', m.id), { branch: deleteField() });
   });
+  await b.commit();
+};
+// Admin đặt lại PIN: xoá PIN cũ, chi nhánh quay về chờ tạo PIN; máy đang đăng nhập bị khoá
+export const resetBranchPin = async (br) => {
+  const b = writeBatch(db);
+  b.delete(doc(db, 'pins', br.ownerPhone));
+  b.update(doc(db, 'branches', br.slug), { pinSet: false });
+  await b.commit();
+};
+// Chủ chi nhánh tạo PIN lần đầu và mở khoá máy này trong một lần ghi
+export const createBranchPin = async (uid, br, pin) => {
+  const at = nowIso();
+  const b = writeBatch(db);
+  b.set(doc(db, 'pins', br.ownerPhone), { pin });
+  b.set(doc(db, 'devices', uid), { phone: br.ownerPhone, pin, createdAt: at });
+  b.update(doc(db, 'branches', br.slug), { pinSet: true, pinAt: at });
   await b.commit();
 };
 export const deleteBranch = async (br, allMenu) => {

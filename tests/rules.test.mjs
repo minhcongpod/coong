@@ -240,6 +240,29 @@ await t('chủ chi nhánh đọc sổ riêng', assertSucceeds(getDocs(collection
 await t('chủ chi nhánh 2 không đọc sổ chi nhánh 1', assertFails(getDocs(collection(br2Db, 'branches/camcha/tx'))));
 await t('khách không đọc sổ chi nhánh', assertFails(getDocs(collection(aDb, 'branches/camcha/tx'))));
 await t('admin đọc sổ chi nhánh', assertSucceeds(getDocs(collection(adminDb, 'branches/camcha/tx'))));
+// Chi nhánh mới chỉ cần link + PIN: admin tạo không PIN, chủ chi nhánh tự tạo PIN lần đầu; admin chỉ đặt lại
+const MO = 'b-moc';
+const moDb = env.authenticatedContext('uid-mo').firestore();
+const mo2Db = env.authenticatedContext('uid-mo2').firestore();
+const firstPin = (db, uid, pin, keys = { pinSet: true, pinAt: 'y' }) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'pins', MO), { pin });
+  b.set(doc(db, 'devices', uid), { phone: MO, pin, createdAt: 'y' });
+  b.update(doc(db, 'branches/moc'), keys);
+  return b.commit();
+};
+await t('admin tạo chi nhánh không PIN', assertSucceeds((() => { const b = writeBatch(adminDb); b.set(doc(adminDb, 'branches/moc'), { name: 'Mộc', ownerPhone: MO, pinSet: false, createdAt: 'x' }); b.set(doc(adminDb, 'users', MO), { name: 'Mộc', role: 'branch', branch: 'moc' }); return b.commit(); })()));
+await t('tạo PIN thiếu bật pinSet bị chặn', assertFails((() => { const b = writeBatch(moDb); b.set(doc(moDb, 'pins', MO), { pin: '5555' }); b.set(doc(moDb, 'devices/uid-mo'), { phone: MO, pin: '5555', createdAt: 'y' }); return b.commit(); })()));
+await t('tạo PIN kèm sửa tên chi nhánh bị chặn', assertFails(firstPin(moDb, 'uid-mo', '5555', { pinSet: true, name: 'X' })));
+await t('chủ chi nhánh tự tạo PIN lần đầu', assertSucceeds(firstPin(moDb, 'uid-mo', '5555')));
+await t('chủ chi nhánh mới đọc sổ riêng', assertSucceeds(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('người khác không tạo PIN lần 2 khi đã có PIN', assertFails(firstPin(mo2Db, 'uid-mo2', '6666')));
+await t('chủ chi nhánh không tự tắt pinSet', assertFails(updateDoc(doc(moDb, 'branches/moc'), { pinSet: false })));
+await t('admin đặt lại PIN chi nhánh', assertSucceeds((() => { const b = writeBatch(adminDb); b.delete(doc(adminDb, 'pins', MO)); b.update(doc(adminDb, 'branches/moc'), { pinSet: false }); return b.commit(); })()));
+await t('máy cũ bị khoá sau khi đặt lại PIN', assertFails(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('chủ chi nhánh tạo PIN mới trên máy khác', assertSucceeds(firstPin(mo2Db, 'uid-mo2', '7777')));
+await t('máy cũ (PIN cũ) vẫn bị khoá', assertFails(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('máy mới đọc sổ riêng', assertSucceeds(getDocs(collection(mo2Db, 'branches/moc/tx'))));
 await t('admin xoá chi nhánh', assertSucceeds((() => { const b = writeBatch(adminDb); b.delete(doc(adminDb, 'branches/tra')); b.delete(doc(adminDb, 'users', BR2)); b.delete(doc(adminDb, 'pins', BR2)); return b.commit(); })()));
 
 console.log(`\n${pass} ok, ${fail} fail`);

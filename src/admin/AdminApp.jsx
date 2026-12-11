@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, getBranch, watchBranch, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
+import { getSetup, getBranch, watchBranch, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -82,6 +82,7 @@ function Gate() {
 
   useEffect(() => {
     let cancelled = false;
+    let unsubBranch = null;
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         signInAnonymously(auth).catch((e) => { setErrorText(e.code || e.message); setStage('error'); });
@@ -93,6 +94,7 @@ function Gate() {
           if (cancelled) return;
           if (!b) { setErrorText('Không tìm thấy chi nhánh'); return setStage('error'); }
           setBranch(b); setUid(user.uid); setAdminPhone(b.ownerPhone);
+          unsubBranch = watchBranch(slug, (nb) => { if (!cancelled && nb) setBranch(nb); });
           return;
         }
         const setup = await getSetup();
@@ -102,7 +104,7 @@ function Gate() {
         setAdminPhone(setup.adminPhone);
       } catch (e) { setErrorText(e.code || e.message); setStage('error'); }
     });
-    return () => { cancelled = true; unsub(); };
+    return () => { cancelled = true; unsub(); if (unsubBranch) unsubBranch(); };
   }, []);
 
   useEffect(() => {
@@ -112,13 +114,19 @@ function Gate() {
 
   useEffect(() => {
     if (device === undefined || !adminPhone) return;
-    setStage(device && device.phone === adminPhone ? 'ready' : 'locked');
-  }, [device, adminPhone]);
+    // chi nhánh chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, chủ chi nhánh tạo PIN mới
+    const needPin = branch && branch.pinSet === false;
+    // máy mở khoá trước lần tạo PIN gần nhất thì dùng PIN cũ: bắt đăng nhập lại
+    const stale = branch && branch.pinAt && device && (device.createdAt || '') < branch.pinAt;
+    setStage(device && device.phone === adminPhone && !needPin && !stale ? 'ready' : 'locked');
+  }, [device, adminPhone, branch]);
+  const needPin = !!(branch && branch.pinSet === false);
 
   // PIN được kiểm tra phía server bằng quy tắc Firestore (so với pins/{số điện thoại chủ quán})
   const login = async (pin) => {
     if (device) await lockDevice(uid);
-    await unlockDevice(uid, adminPhone, pin);
+    if (needPin) await createBranchPin(uid, branch, pin);
+    else await unlockDevice(uid, adminPhone, pin);
   };
 
   if (stage === 'loading') return <Splash />;
@@ -131,12 +139,13 @@ function Gate() {
       </Center>
     );
   }
-  if (stage === 'locked') return <Login onLogin={login} title={branch ? branch.name : ''} />;
+  if (stage === 'locked') return <Login onLogin={login} title={branch ? branch.name : ''} create={needPin} />;
   return <Shell adminPhone={adminPhone} branch={branch} onLogout={() => lockDevice(uid)} />;
 }
 
-function Login({ onLogin, title }) {
+function Login({ onLogin, title, create }) {
   const [pin, setPin] = useState('');
+  const [first, setFirst] = useState(''); // tạo PIN: lần nhập đầu, chờ nhập lại
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [errN, setErrN] = useState(0);
@@ -144,10 +153,12 @@ function Login({ onLogin, title }) {
   // đủ 4 số thì vào luôn, không cần nút
   const submit = async (value) => {
     if (busy) return;
+    if (create && !first) { setFirst(value); setPin(''); return; }
+    if (create && value !== first) { setError('Hai lần nhập không khớp, tạo lại nhé'); setFirst(''); setPin(''); setErrN((n) => n + 1); return; }
     setBusy(true);
     try { await onLogin(value); } catch (err) {
-      setError(err.code === 'permission-denied' ? 'Mã PIN không đúng!' : `Lỗi: ${err.code || err.message}`);
-      setPin(''); setBusy(false); setErrN((n) => n + 1);
+      setError(err.code === 'permission-denied' ? (create ? 'Không tạo được PIN, tải lại trang thử nhé' : 'Mã PIN không đúng!') : `Lỗi: ${err.code || err.message}`);
+      setPin(''); setFirst(''); setBusy(false); setErrN((n) => n + 1);
       setTimeout(() => { const el = document.getElementById('a-pin'); el && el.focus(); }, 0);
     }
   };
@@ -163,7 +174,7 @@ function Login({ onLogin, title }) {
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
           <h1 className="a-title">{title || 'Chào Coong'}</h1>
-          <p className="a-sub">Nhập mã PIN nào!</p>
+          <p className="a-sub">{create ? (first ? 'Nhập lại mã PIN' : 'Tạo mã PIN để đăng nhập') : 'Nhập mã PIN nào!'}</p>
         </div>
         <div key={errN} className={errN ? 'a-shake' : ''} style={{ display: 'flex', gap: 8, position: 'relative' }} onClick={() => document.getElementById('a-pin').focus()}>
           {[0, 1, 2, 3].map((i) => (

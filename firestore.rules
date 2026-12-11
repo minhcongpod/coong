@@ -27,8 +27,21 @@ service cloud.firestore {
     function myBranch() {
       return get(/databases/$(database)/documents/users/$(myPhone())).data.get('branch', '');
     }
+    // PIN của thiết bị phải khớp PIN hiện tại: admin đặt lại PIN thì máy cũ của chủ chi nhánh bị khoá ngay
     function isBranch() {
-      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'branch';
+      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'branch'
+        && get(/databases/$(database)/documents/devices/$(request.auth.uid)).data.pin
+          == get(/databases/$(database)/documents/pins/$(myPhone())).data.pin;
+    }
+    // Chủ chi nhánh tự tạo PIN lần đầu (hoặc sau khi admin đặt lại): chi nhánh đang chờ PIN (pinSet == false),
+    // cùng một lần ghi tạo PIN, mở khoá máy này và đánh dấu pinSet = true. Admin không biết PIN.
+    function branchFirstPin(phone) {
+      let u = get(/databases/$(database)/documents/users/$(phone)).data;
+      let d = getAfter(/databases/$(database)/documents/devices/$(request.auth.uid)).data;
+      return signedIn() && u.role == 'branch'
+        && get(/databases/$(database)/documents/branches/$(u.branch)).data.get('pinSet', true) == false
+        && getAfter(/databases/$(database)/documents/branches/$(u.branch)).data.pinSet == true
+        && d.phone == phone && d.pin == request.resource.data.pin;
     }
     // Đơn có món của chi nhánh mình (đơn ghi sẵn danh sách chi nhánh ở trường branches)
     function isBranchOrder(d) {
@@ -141,7 +154,7 @@ service cloud.firestore {
 
     match /pins/{phone} {
       allow read: if false;
-      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone)
+      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone) || branchFirstPin(phone)
         || (isBranch() && !exists(/databases/$(database)/documents/users/$(phone))
           && getAfter(/databases/$(database)/documents/users/$(phone)).data.role == 'customer'));
       allow update: if validPin(request.resource.data.pin) && (isAdmin() || isOwner(phone) || nameReset(phone));
@@ -172,6 +185,13 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if isAdmin();
       allow write: if isAdmin();
+      // chủ chi nhánh tạo PIN lần đầu: chỉ được bật pinSet, cùng lần ghi với PIN mới và thiết bị của mình
+      allow update: if signedIn() && resource.data.get('pinSet', true) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinSet', 'pinAt'])
+        && request.resource.data.pinSet == true
+        && !exists(/databases/$(database)/documents/pins/$(resource.data.ownerPhone))
+        && existsAfter(/databases/$(database)/documents/pins/$(resource.data.ownerPhone))
+        && getAfter(/databases/$(database)/documents/devices/$(request.auth.uid)).data.phone == resource.data.ownerPhone;
       // Sổ thu chi riêng của chi nhánh, tách hẳn khỏi sổ của quán
       match /tx/{id} {
         allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
