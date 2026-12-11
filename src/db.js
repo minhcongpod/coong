@@ -370,6 +370,9 @@ export const setBranchSoldOut = async (slug, soldOut, items) => {
 export const watchBranchTx = (slug, cb, onError) =>
   onSnapshot(collection(db, 'branches', slug, 'tx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
 export const addBranchTx = (slug, tx) => addDoc(collection(db, 'branches', slug, 'tx'), { ...tx, createdAt: nowIso() });
+export const saveBranchTx = (slug, id, data) => (id
+  ? updateDoc(doc(db, 'branches', slug, 'tx', id), data)
+  : addDoc(collection(db, 'branches', slug, 'tx'), { createdAt: nowIso(), ...data }));
 export const deleteBranchTx = (slug, id) => deleteDoc(doc(db, 'branches', slug, 'tx', id));
 
 // Chủ chi nhánh xác nhận / bỏ xác nhận thanh toán đơn chỉ có món của chi nhánh (không ghi vào sổ thu chi của quán)
