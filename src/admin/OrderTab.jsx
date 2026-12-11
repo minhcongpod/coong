@@ -40,6 +40,10 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
   const closed = shopClosed(shop);
+  useEffect(() => {
+    if (!Object.keys(shop).length) return;
+    try { shop.startDrink ? localStorage.setItem('coong-start', shop.startDrink) : localStorage.removeItem('coong-start'); } catch (e) {}
+  }, [shop.startDrink, shop]);
   const { toast } = useUI();
   const [customer, setCustomer] = useState(null);
   const [lines, setLines] = useState([]); // { menuId, name, kind, price, extra, qty, o }
@@ -245,7 +249,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const det = page && page.detail != null ? drinks[page.detail] : null;
   return (
     <>
-      <DrinkHome ref={homeRef} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={!!closed} soldText={shop.soldOut ? (shop.soldText || '').trim().slice(0, 25) : ''} onOpen={(i) => setPage({ detail: i })} />
+      <DrinkHome ref={homeRef} startId={Object.keys(shop).length ? (shop.startDrink || '') : (() => { try { return localStorage.getItem('coong-start') || ''; } catch (e) { return ''; } })()} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={!!closed} soldText={shop.soldOut ? (shop.soldText || '').trim().slice(0, 25) : ''} onOpen={(i) => setPage({ detail: i })} />
       {det && (
         <DrinkDetail
           item={det} index={page.detail} items={drinks} onIndex={(i) => setPage({ detail: i })} home={homeRef.current} count={count}
