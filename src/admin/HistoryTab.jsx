@@ -5,12 +5,12 @@ import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, p
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
-const MENU_ORDER = ['den', 'nau', 'bac', 'cacao'];
-const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao' };
+const MENU_ORDER = ['den', 'nau', 'bac', 'cacao', 'camcha'];
+const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao', camcha: 'Camcha' };
 // "3 Đen / 3 Nâu / 3 Bạc": mỗi loại một lần, theo thứ tự Đen, Nâu, Bạc
 export const summary = (o, sep = ' / ') => {
   const by = new Map();
-  (o.items || []).forEach((x) => { const k = kindOf(x.name) || x.name; by.set(k, (by.get(k) || 0) + (x.quantity || 1)); });
+  (o.items || []).forEach((x) => { const k = x.drink || kindOf(x.name) || x.name; by.set(k, (by.get(k) || 0) + (x.quantity || 1)); });
   const rank = (k) => { const i = MENU_ORDER.indexOf(k); return i < 0 ? 99 : i; };
   return [...by].sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, n]) => `${n} ${SHORT[k] || k}`).join(sep);
 };
@@ -46,15 +46,16 @@ export const tellCustomer = async (o, patch, refunded = 0) => {
 // Tab Đơn hàng: danh sách đơn, xem chi tiết, thu tiền, nhận đơn, hoàn thành, huỷ
 // Option của món (size / nóng-lạnh / ngọt / cafe) khi khác mặc định L / Lạnh / 100 ngọt / 100 cafe, để pha không nhầm
 const optOf = (x) => {
-  const k = kindOf(x.name), clean = (v) => String(v || '').replace(/%/g, '');
+  const k = x.drink || kindOf(x.name), clean = (v) => String(v || '').replace(/%/g, '');
+  if (k === 'camcha') return [x.milk || 'Thanh trùng', clean(x.sweetness) || '100 ngọt'];
   return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : [])];
 };
-const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'] };
+const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'], camcha: ['Thanh trùng', '100 ngọt'] };
 // Chỉ liệt kê phần khác mặc định; đơn nhiều món thì thêm tên món phía trước
 const diffOpts = (o) => {
   const items = o.items || [];
   return items.map((x) => {
-    const def = DEF_OPT[kindOf(x.name)] || [], d = optOf(x).filter((v, i) => v !== def[i]).join(' / ');
+    const def = DEF_OPT[x.drink || kindOf(x.name)] || [], d = optOf(x).filter((v, i) => v !== def[i]).join(' / ');
     return d && (items.length > 1 ? `${x.name}: ${d}` : d);
   }).filter(Boolean);
 };
@@ -297,7 +298,7 @@ function OrderDetail({ o, onBack, users }) {
       </div>
       <div className="a-card" data-s style={{ gap: 0 }}>
         {(o.items || []).map((x, i) => {
-          const kind = kindOf(x.name);
+          const kind = x.drink || kindOf(x.name);
           return (
             <div key={i} className="o-item">
               <span className="o-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-cup" size={22} />}</span>
@@ -306,7 +307,7 @@ function OrderDetail({ o, onBack, users }) {
                   <b className="a-t">{qtyText(x.quantity || 1)} x {x.name}</b>
                   <b className="a-t a-num">{fmt(x.price * (x.quantity || 1))}</b>
                 </span>
-                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, kindOf(x.name) === 'bac' && x.ice].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
+                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, (x.drink || kindOf(x.name)) === 'bac' && x.ice].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
               </span>
             </div>
           );
