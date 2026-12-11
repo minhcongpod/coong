@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder, confirmCancelledPaid } from '../db';
+import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid } from '../db';
+
+// Chủ chi nhánh chỉ tự xác nhận thanh toán đơn chỉ có món của chi nhánh (không có món của quán)
+const payable = (o, branch) => !branch || o.hasShop === false;
+const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })));
+const unpayOf = (o, branch) => (branch ? markUnpaidBranch(o) : markUnpaid(o));
+// Huỷ đơn: quán huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả. Chủ chi nhánh (đơn chỉ có món chi nhánh) huỷ đơn đã trả thì
+// ghi Đã hoàn và tự trả tiền trực tiếp cho khách, không qua ví của quán; đơn có cả món của quán chỉ huỷ được khi chưa thanh toán
+const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
+  : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
+const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
 
@@ -70,22 +80,22 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' && !branch ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
   // nút thanh toán ngay trên card: xác nhận hoặc hoàn tác, giống nút ở chi tiết đơn
-  const collectPay = (o) => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = (o) => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collectPay = (o) => payOf(o, branch).catch((e) => toast(errText(e)));
+  const undoPaid = (o) => unpayOf(o, branch).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
 
   // nhấn giữ một đơn để xoá
   const press = useRef({ t: 0, fired: false });
   const startPress = (e, o) => {
-    if (branch || e.target.closest('button')) return;
+    if (!payable(o, branch) || e.target.closest('button')) return;
     const p = press.current; p.fired = false; clearTimeout(p.t);
     p.t = setTimeout(async () => {
       p.fired = true;
-      if (await confirm({ title: 'Xoá đơn hàng', ok: 'Xoá đơn', danger: true })) deleteOrder(o.id, o).catch((err) => toast(errText(err)));
+      if (await confirm({ title: 'Xoá đơn hàng', ok: 'Xoá đơn', danger: true })) (branch ? deleteOrderBranch(o) : deleteOrder(o.id, o)).catch((err) => toast(errText(err)));
     }, 600);
   };
   const endPress = () => clearTimeout(press.current.t);
@@ -129,10 +139,10 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                 {diffOpts(o).map((t, i) => <span key={i} className="h-opt">Ghi chú: {t}</span>)}
                 {o.note && <span className="h-note a-ell">{o.note}</span>}
               </span>
-              {(o.status === 'pending' || o.status === 'brewing' || (!branch && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
+              {(o.status === 'pending' || o.status === 'brewing' || (payable(o, branch) && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
                 <span className="h-act" onClick={(e) => e.stopPropagation()}>
-                  {o.status === 'pending' && !(branch && o.paid) && <button className="h-b r sq" onClick={() => cancel(o)} aria-label="Huỷ đơn"><Icon n="x" size={28} /></button>}
-                  {!branch && o.status !== 'completed' && o.payMethod !== 'wallet' && (
+                  {o.status === 'pending' && canCancel(o, branch) && <button className="h-b r sq" onClick={() => cancel(o)} aria-label="Huỷ đơn"><Icon n="x" size={28} /></button>}
+                  {payable(o, branch) && o.status !== 'completed' && o.payMethod !== 'wallet' && (
                     <button className={`h-b sq ${paid ? 'yd' : 'y'}`} onClick={() => (paid ? undoPaid(o) : collectPay(o))} aria-label={paid ? 'Hoàn tác thanh toán' : 'Xác nhận thanh toán'}>
                       <Sym id={paid ? 'i-hourglass' : 'i-verified'} size={16} />
                     </button>
@@ -195,7 +205,7 @@ function OrderDetail({ o, onBack, users, branch }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' && !branch ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });
@@ -203,8 +213,8 @@ function OrderDetail({ o, onBack, users, branch }) {
     }
   };
   // bấm là đổi luôn: xác nhận thanh toán (nút vàng đậm) hoặc hoàn tác (nút vàng mờ)
-  const collect = () => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = () => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collect = () => payOf(o, branch).catch((e) => toast(errText(e)));
+  const undoPaid = () => unpayOf(o, branch).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
   // đơn đã huỷ nhưng khách báo đã chuyển khoản và quán chưa xác nhận: xác nhận đã nhận tiền thì hoàn vào ví khách
   const confirmRefund = async () => {
     if (!(await confirm({ title: `Xác nhận đã nhận ${fmt(o.totalAmount)}đ và hoàn vào ví khách?`, ok: 'Xác nhận' }))) return;
@@ -214,7 +224,7 @@ function OrderDetail({ o, onBack, users, branch }) {
       toast(`Đã hoàn ${fmt(r)}đ vào ví khách`, true);
     } catch (e) { toast(errText(e)); }
   };
-  const viaWallet = o.payMethod === 'wallet' || !!branch; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
+  const viaWallet = o.payMethod === 'wallet' || !payable(o, branch); // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
 
   const cancelled = o.status === 'cancelled';
   const steps = cancelled
@@ -240,7 +250,7 @@ function OrderDetail({ o, onBack, users, branch }) {
     footer = (
       <div style={{ display: 'flex', gap: 10 }}>
         {viaWallet
-          ? (branch && o.paid ? null : <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" >Hủy đơn</Btn>)
+          ? (!canCancel(o, branch) ? null : <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" >Hủy đơn</Btn>)
           : <Btn kind="danger" className="xcancel" onClick={cancel} aria-label="Huỷ đơn" style={{ flex: 'none', width: 60, padding: 0 }}><Icon n="x" size={28} /></Btn>}
         {!viaWallet && payBtn(true)}
         <Btn onClick={() => run({ status: 'brewing' })}>Xác nhận</Btn>

@@ -14,7 +14,7 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
-// branches/{slug}     { name, ownerPhone, soldOut?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
+// branches/{slug}     { name, ownerPhone (b-{slug}), pinSet, pay?, tgChat?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
 // branches/{slug}/tx/{id} { type, amount, note, createdAt }       sổ thu chi riêng của chi nhánh (tách khỏi sổ quán)
 // users/{phone}       role 'branch' kèm branch: slug              tài khoản chủ chi nhánh (đăng nhập bằng PIN ở /admin/{slug})
 // menu/{id}.branch    slug chi nhánh được cấp món này (admin gán)
@@ -71,6 +71,10 @@ let menuCache = [];
 export const watchMenu = (cb, onError) =>
   onSnapshot(collection(db, 'menu'), (snap) => { menuCache = toList(snap); cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))); }, onError);
 
+export const hasShopItems = (items, menu = menuCache) => {
+  const by = new Map(menu.map((m) => [m.id, m.branch]));
+  return (items || []).some((x) => !by.get(x.menuId));
+};
 // Chi nhánh có món trong đơn (theo trường branch của món trong menu)
 export const branchesOfItems = (items, menu = menuCache) => {
   const by = new Map(menu.map((m) => [m.id, m.branch]));
@@ -134,7 +138,8 @@ export const FIRST_ORDER_NO = 1234;
 // Mỗi đơn lấy số kế tiếp của bộ đếm trong cùng một giao dịch, nên hai đơn không trùng số
 const nextOrder = (order0) => runTransaction(db, async (tx) => {
   const branches = branchesOfItems(order0.items);
-  const order = branches.length ? { ...order0, branches } : order0;
+  // hasShop: đơn có món của quán; đơn chỉ có món chi nhánh (hasShop false) thì chủ chi nhánh tự xác nhận thanh toán
+  const order = branches.length ? { ...order0, branches, hasShop: hasShopItems(order0.items) } : order0;
   const counter = doc(db, 'counters', 'orders');
   const snap = await tx.get(counter);
   const no = snap.exists() ? snap.data().n + 1 : FIRST_ORDER_NO;
@@ -161,7 +166,7 @@ export const createOrder = async (order) => {
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)
 export const deleteOrder = async (id, o) => {
   const b = writeBatch(db);
-  if (o && walletPaid(o) && o.status !== 'cancelled' && !o.refunded) b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0) }, { merge: true });
+  if (o && walletPaid(o) && o.status !== 'cancelled' && !o.refunded) b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.fullAmount ?? o.totalAmount ?? 0) }, { merge: true });
   b.delete(doc(db, 'orders', id));
   b.delete(doc(db, 'transactions', 'pay_' + id));
   await b.commit();
@@ -172,6 +177,18 @@ export const updateOrder = (id, patch) => updateDoc(doc(db, 'orders', id), patch
 // hoàn đủ số tiền vào ví của khách. Chạy trong một transaction và đánh dấu refunded trên đơn, nên bấm hai lần
 // hoặc hai người cùng huỷ cũng chỉ hoàn một lần. Đơn chưa thanh toán chỉ huỷ, không cộng ví.
 // Trả về số tiền đã hoàn (0 nếu không hoàn).
+// Chủ chi nhánh huỷ đơn (chỉ có món chi nhánh): đơn đã trả thì ghi Đã hoàn (refundMethod 'direct'), chi nhánh tự trả tiền cho khách,
+// không cộng vào ví của quán. Trả về số tiền cần hoàn (0 nếu đơn chưa trả).
+export const cancelBranchDirect = (o) => runTransaction(db, async (tx) => {
+  const ref = doc(db, 'orders', o.id), snap = await tx.get(ref);
+  if (!snap.exists()) return 0;
+  const cur = snap.data();
+  if (cur.status === 'cancelled') return 0;
+  const amount = cur.totalAmount || 0;
+  const refund = !!cur.paid && !cur.refunded && amount > 0;
+  tx.update(ref, refund ? { status: 'cancelled', refunded: true, refundAmount: amount, refundedAt: nowIso(), refundMethod: 'direct' } : { status: 'cancelled' });
+  return refund ? amount : 0;
+});
 export const cancelOrderRefund = (o) => runTransaction(db, async (tx) => {
   const ref = doc(db, 'orders', o.id), snap = await tx.get(ref);
   if (!snap.exists()) return 0;
@@ -323,26 +340,47 @@ export const watchBranch = (slug, cb, onError) =>
 export const watchBranches = (cb, onError) =>
   onSnapshot(collection(db, 'branches'), (snap) => cb(toList(snap).map(({ id, ...b }) => ({ slug: id, ...b })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'))), onError);
 
-// Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh, PIN và các món được cấp, trong một lần ghi
-export const createBranch = async ({ slug, name, ownerName, ownerPhone, pin, menuIds }) => {
+// Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh (mã b-{slug}, không cần SĐT) và các món được cấp.
+// Chưa có PIN (pinSet false): chủ chi nhánh mở link lần đầu sẽ tự tạo PIN, admin không biết PIN.
+export const branchOwnerId = (slug) => `b-${slug}`;
+export const createBranch = async ({ slug, name, menuIds, pay }) => {
+  const ownerPhone = branchOwnerId(slug);
   const b = writeBatch(db);
-  b.set(doc(db, 'branches', slug), { name, ownerPhone, createdAt: nowIso() });
-  b.set(doc(db, 'users', ownerPhone), { name: ownerName || name, role: 'branch', branch: slug });
-  b.set(doc(db, 'pins', ownerPhone), { pin });
+  b.set(doc(db, 'branches', slug), { name, ownerPhone, pinSet: false, ...(pay ? { pay } : {}), createdAt: nowIso() });
+  b.set(doc(db, 'users', ownerPhone), { name, role: 'branch', branch: slug });
   menuIds.forEach((id) => b.update(doc(db, 'menu', id), { branch: slug }));
   await b.commit();
 };
-// Sửa chi nhánh: tên, tên chủ, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch), PIN mới nếu có
-export const updateBranch = async (br, { name, ownerName, pin, menuIds, allMenu }) => {
+// Sửa chi nhánh: tên, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch)
+export const updateBranch = async (br, { name, menuIds, allMenu, pay }) => {
   const b = writeBatch(db);
-  b.update(doc(db, 'branches', br.slug), { name });
-  b.update(doc(db, 'users', br.ownerPhone), { name: ownerName || name });
-  if (pin) b.set(doc(db, 'pins', br.ownerPhone), { pin });
+  b.update(doc(db, 'branches', br.slug), { name, pay: pay || deleteField() });
+  b.update(doc(db, 'users', br.ownerPhone), { name });
   allMenu.forEach((m) => {
     const has = m.branch === br.slug, want = menuIds.includes(m.id);
     if (want && !has) b.update(doc(db, 'menu', m.id), { branch: br.slug });
     if (!want && has) b.update(doc(db, 'menu', m.id), { branch: deleteField() });
   });
+  await b.commit();
+};
+// Chuyển khoản riêng của chi nhánh { qr (ảnh data URL), name, acc }: khách trả món chi nhánh thì thấy QR này, tiền vào thẳng chi nhánh
+export const saveBranchPay = (slug, pay) => updateDoc(doc(db, 'branches', slug), { pay: pay || deleteField() });
+// Telegram nhận thông báo đơn của chi nhánh (cùng bot của quán)
+export const setBranchTg = (slug, chatId) => updateDoc(doc(db, 'branches', slug), { tgChat: chatId ? String(chatId) : deleteField() });
+// Admin đặt lại PIN: xoá PIN cũ, chi nhánh quay về chờ tạo PIN; máy đang đăng nhập bị khoá
+export const resetBranchPin = async (br) => {
+  const b = writeBatch(db);
+  b.delete(doc(db, 'pins', br.ownerPhone));
+  b.update(doc(db, 'branches', br.slug), { pinSet: false });
+  await b.commit();
+};
+// Chủ chi nhánh tạo PIN lần đầu và mở khoá máy này trong một lần ghi
+export const createBranchPin = async (uid, br, pin) => {
+  const at = nowIso();
+  const b = writeBatch(db);
+  b.set(doc(db, 'pins', br.ownerPhone), { pin });
+  b.set(doc(db, 'devices', uid), { phone: br.ownerPhone, pin, createdAt: at });
+  b.update(doc(db, 'branches', br.slug), { pinSet: true, pinAt: at });
   await b.commit();
 };
 export const deleteBranch = async (br, allMenu) => {
@@ -365,4 +403,17 @@ export const setBranchSoldOut = async (slug, soldOut, items) => {
 export const watchBranchTx = (slug, cb, onError) =>
   onSnapshot(collection(db, 'branches', slug, 'tx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
 export const addBranchTx = (slug, tx) => addDoc(collection(db, 'branches', slug, 'tx'), { ...tx, createdAt: nowIso() });
+export const saveBranchTx = (slug, id, data) => (id
+  ? updateDoc(doc(db, 'branches', slug, 'tx', id), data)
+  : addDoc(collection(db, 'branches', slug, 'tx'), { createdAt: nowIso(), ...data }));
 export const deleteBranchTx = (slug, id) => deleteDoc(doc(db, 'branches', slug, 'tx', id));
+
+// Chủ chi nhánh xác nhận / bỏ xác nhận thanh toán đơn chỉ có món của chi nhánh (không ghi vào sổ thu chi của quán)
+export const markPaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: nowIso(), claimConfirmed: o.paymentStatus === 'awaiting' });
+export const markUnpaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: false, paymentStatus: null, paidAt: null, claimConfirmed: false });
+// Chủ chi nhánh xoá đơn chỉ có món của chi nhánh (không đụng sổ thu chi của quán). Đơn đã trả bằng ví mà chưa hoàn
+// thì phải huỷ trước (huỷ sẽ hoàn tiền vào ví khách).
+export const deleteOrderBranch = async (o) => {
+  if (walletPaid(o) && o.status !== 'cancelled' && !o.refunded) throw new Error('Huỷ đơn trước để hoàn tiền vào ví khách');
+  await deleteDoc(doc(db, 'orders', o.id));
+};

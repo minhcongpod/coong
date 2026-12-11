@@ -1,0 +1,199 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit } from 'firebase/firestore';
+import { db } from '../firebase';
+import { saveBranchPay, setBranchTg } from '../db';
+import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat } from '../telegram';
+import { Page, Btn, Empty, useUI, errText } from './ui.jsx';
+
+// Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
+const shrink = (file) => new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    let url = c.toDataURL('image/png');
+    if (url.length > 400000) url = c.toDataURL('image/jpeg', 0.85);
+    res(url);
+  };
+  img.onerror = rej;
+  img.src = URL.createObjectURL(file);
+});
+
+// Thẻ Thanh toán chuyển khoản: ảnh QR, tên chủ tài khoản, số tài khoản (dùng ở form tạo chi nhánh và Cài đặt của chi nhánh)
+export function PayFields({ value, onChange }) {
+  const v = value || {};
+  const file = useRef(null);
+  const { toast } = useUI();
+  const set = (k, x) => onChange({ ...v, [k]: x });
+  const pick = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { set('qr', await shrink(f)); } catch (err) { toast('Không đọc được ảnh, thử ảnh khác nhé'); }
+  };
+  return (
+    <div className="b-card">
+      <div className="b-qr">
+        <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
+          {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <span>+ QR</span>}
+        </button>
+        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải ảnh QR từ app ngân hàng'}</small>
+          {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
+        <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
+      </div>
+      <hr />
+      <label className="b-line"><span>Tên tài khoản</span>
+        <input type="text" placeholder="NGUYEN VAN A" value={v.name || ''} maxLength={50} aria-label="Tên tài khoản" onChange={(e) => set('name', e.target.value)} /></label>
+      <hr />
+      <label className="b-line"><span>Số tài khoản</span>
+        <input type="text" inputMode="numeric" placeholder="0123456789" value={v.acc || ''} maxLength={30} aria-label="Số tài khoản" onChange={(e) => set('acc', e.target.value.replace(/[^\d\s]/g, ''))} /></label>
+    </div>
+  );
+}
+// gọn dữ liệu trước khi lưu: bỏ trống hết thì xoá
+export const cleanPay = (v) => {
+  const p = { qr: (v && v.qr) || '', name: ((v && v.name) || '').trim(), acc: ((v && v.acc) || '').replace(/\s/g, '') };
+  return p.qr || p.name || p.acc ? p : null;
+};
+
+// Cài đặt > Thanh toán chuyển khoản của chủ chi nhánh
+export function BranchPayPage({ branch, onBack }) {
+  const { toast } = useUI();
+  const [pay, setPay] = useState(branch.pay || {});
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { await saveBranchPay(branch.slug, cleanPay(pay)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
+  };
+  return (
+    <Page className="s-pg s-form b-form" title="Chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+      footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
+      <PayFields value={pay} onChange={setPay} />
+    </Page>
+  );
+}
+
+// Cài đặt > Thông báo Telegram của chủ chi nhánh: chỉ kết nối bot của quán để nhận tin đơn của chi nhánh
+export function BranchTgPage({ branch, onBack }) {
+  const { toast, confirm } = useUI();
+  const [cfg, setCfg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { getTgCfg(true).then(setCfg).catch(() => setCfg({})); }, []);
+  const c = cfg || {};
+  const on = !!branch.tgChat;
+  const connect = async () => {
+    if (!c.token || !c.bot) return toast('Quán chưa cài bot Telegram');
+    const code = tgNewCode();
+    window.open(tgDeepLink(c.bot, code), '_blank');
+    setBusy(true); toast('Mở Telegram và bấm Start nhé');
+    try {
+      const chat = await tgWaitChat(c.token, code);
+      if (!chat) { toast('Chưa kết nối được, thử lại nhé'); return; }
+      await setBranchTg(branch.slug, chat); toast('Đã kết nối Telegram', true);
+    } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const off = async () => {
+    if (!(await confirm({ title: 'Tắt thông báo Telegram?', ok: 'Tắt', danger: true }))) return;
+    try { await setBranchTg(branch.slug, null); toast('Đã tắt', true); } catch (e) { toast(errText(e)); }
+  };
+  const sub = !cfg ? '' : !c.bot ? 'Quán chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
+  return (
+    <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
+      <div className="a-body s-list" style={{ gap: 12 }}>
+        <h2 className="b-head" style={{ marginTop: 0 }}>Kết nối bot</h2>
+        <Btn onClick={connect} disabled={busy || !cfg || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        {on && <Btn kind="danger" onClick={off} disabled={busy}>Tắt thông báo</Btn>}
+      </div>
+    </Page>
+  );
+}
+
+// Sao lưu dữ liệu của riêng chi nhánh lên Firebase: branches/{slug}/backups/{id} + parts.
+// Gồm hồ sơ chi nhánh (không gồm PIN), sổ thu chi, đơn và món của chi nhánh. Khôi phục nạp lại sổ thu chi và thông tin món.
+const BK_CHUNK = 250000;
+const fmtBk = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())} · ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`; };
+export function BranchBackup({ branch, onBack }) {
+  const { toast, confirm } = useUI();
+  const [busy, setBusy] = useState(false);
+  const [list, setList] = useState(null);
+  const root = ['branches', branch.slug, 'backups'];
+  const backup = async () => {
+    setBusy(true);
+    try {
+      const all = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const data = {
+        tx: all(await getDocs(collection(db, 'branches', branch.slug, 'tx'))),
+        orders: all(await getDocs(query(collection(db, 'orders'), where('branches', 'array-contains', branch.slug)))),
+        menu: all(await getDocs(query(collection(db, 'menu'), where('branch', '==', branch.slug)))),
+        branch: { name: branch.name, pay: branch.pay || null },
+      };
+      const createdAt = new Date().toISOString();
+      const text = JSON.stringify({ app: 'coong-branch', version: 1, slug: branch.slug, createdAt, data });
+      const id = createdAt.replace(/[:.]/g, '-');
+      const parts = [];
+      for (let i = 0; i < text.length; i += BK_CHUNK) parts.push(text.slice(i, i + BK_CHUNK));
+      for (let i = 0; i < parts.length; i += 3) {
+        const b = writeBatch(db);
+        parts.slice(i, i + 3).forEach((t, k) => b.set(doc(db, ...root, id, 'parts', String(i + k).padStart(4, '0')), { i: i + k, text: t }));
+        await b.commit();
+      }
+      await setDoc(doc(db, ...root, id), { createdAt, parts: parts.length, orders: data.orders.length, transactions: data.tx.length, menu: data.menu.length });
+      toast(`Đã sao lưu ${data.orders.length} đơn, ${data.tx.length} khoản thu chi`, true);
+    } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const openList = async () => {
+    setBusy(true);
+    try { const snap = await getDocs(query(collection(db, ...root), orderBy('createdAt', 'desc'), limit(30))); setList(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); }
+    catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const restore = async (bk) => {
+    let d;
+    setBusy(true);
+    try {
+      const ps = await getDocs(collection(db, ...root, bk.id, 'parts'));
+      const j = JSON.parse(ps.docs.map((x) => x.data()).sort((a, b) => a.i - b.i).map((x) => x.text).join(''));
+      if (j.app !== 'coong-branch' || j.slug !== branch.slug || !j.data) throw new Error();
+      d = j.data;
+    } catch (e) { setBusy(false); return toast('Không đọc được bản sao lưu này'); }
+    setBusy(false);
+    const ok = await confirm({ title: 'Khôi phục dữ liệu?', msg: `Nạp lại ${(d.tx || []).length} khoản thu chi và thông tin ${(d.menu || []).length} món từ bản ${fmtBk(bk.createdAt)}. Dữ liệu trùng sẽ bị ghi đè.`, ok: 'Khôi phục', danger: true });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const ops = [];
+      (d.tx || []).forEach(({ id, ...r }) => ops.push(['set', doc(db, 'branches', branch.slug, 'tx', id), r]));
+      // món: chỉ nạp lại tên, giá, bật/tắt (chi nhánh không đổi được món của ai)
+      (d.menu || []).forEach((m) => { const p = {}; ['name', 'price', 'oatPrice', 'upsize', 'active'].forEach((k) => { if (k in m) p[k] = m[k]; }); ops.push(['update', doc(db, 'menu', m.id), p]); });
+      for (let i = 0; i < ops.length; i += 400) {
+        const b = writeBatch(db);
+        ops.slice(i, i + 400).forEach(([k, ref, v]) => (k === 'set' ? b.set(ref, v) : b.update(ref, v)));
+        await b.commit();
+      }
+      toast(`Đã khôi phục ${ops.length} mục`, true); setList(null);
+    } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  if (list) {
+    return (
+      <Page className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
+        <div className="a-body s-list" style={{ gap: 8 }}>
+          {list.map((bk) => (
+            <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
+              <b className="a-t">{fmtBk(bk.createdAt)}</b>
+              <span className="a-s">{bk.orders} đơn · {bk.transactions} thu chi · {bk.menu} món</span>
+            </button>
+          ))}
+          {list.length === 0 && <Empty icon="check" title="Chưa có bản sao lưu" text="Bấm Sao lưu ngay để tạo bản đầu tiên." />}
+        </div>
+      </Page>
+    );
+  }
+  return (
+    <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
+      <div className="a-body s-list" style={{ gap: 12 }}>
+        <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
+        <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
+      </div>
+    </Page>
+  );
+}

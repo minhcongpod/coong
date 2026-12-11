@@ -345,6 +345,10 @@ input{user-select:text;-webkit-user-select:text}
 .sp .amt{font-size:32px;font-weight:700;color:var(--yellow);font-variant-numeric:tabular-nums}
 .qrbox{flex:none;width:149px;height:150px;box-sizing:border-box;padding:10px;background:#fff;border-radius:14px}
 .qrbox svg{width:100%;height:100%}
+.qrbox img{width:100%;height:100%;object-fit:contain;display:block}
+.qrbox .qnone{display:flex;align-items:center;justify-content:center;height:100%;color:#000;font-size:13px;font-weight:700;text-align:center;line-height:16px}
+.qrcards{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto}
+.qown{font-size:14px;font-weight:700;color:rgba(255,255,255,.5);padding:4px 8px 0}
 .bankl{width:100%}
 .bankl .kv button{color:var(--yellow);font-size:14px;font-weight:700;margin-left:8px}
 .sp .demo{font-size:12px;color:var(--gray);font-weight:500}
@@ -975,7 +979,7 @@ function applyMenu(items){
     /* sold out: the owner switched every menu entry for this drink off */
     const all = items.filter(x => idOf(x) === d.id); d.out = !!(shop && shop.soldOut) || (all.length > 0 && !m); d.sold = closed || d.out;
     if (m && m.name && m.name !== d.name) { d.name = m.name; const c = cards[DRINKS.indexOf(d)]; if (c) { const h = $('h3', c); if (h) h.textContent = d.name; c.setAttribute('aria-label', 'Xem ' + d.name); } }
-    if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})}); });
+    if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, branch:m.branch || '', ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})}); });
   cards.forEach((c, i) => { const d = DRINKS[i]; c.classList.toggle('sold', !!d.sold); $('.pricebar b', c).textContent = soldLabel(d, closed) || fmt(d.price); });
   if (detail.style.visibility === 'visible') $('#dPrice').textContent = fmt(unit()*qty);
   syncBuy(); syncPay();
@@ -1930,7 +1934,7 @@ const STATUS = {pending:'wait', brewing:'brew', completed:'done', cancelled:'can
 const shortCode = d => typeof d.no === 'number' ? String(d.no).padStart(4, '0') : d.id.slice(-6).toUpperCase();
 /* a Firestore order as the screens use it */
 function fromDb(d){
-  return {id:d.id, code:shortCode(d), status:STATUS[d.status] || 'wait', pay:d.payMethod || 'cash', paid:!!d.paid,
+  return {id:d.id, code:shortCode(d), status:STATUS[d.status] || 'wait', pay:d.payMethod || 'cash', paid:!!d.paid, branch:d.hasShop === false && d.branches && d.branches[0] || '',
     claimed:d.paymentStatus === 'awaiting', paidAt:d.paidAt ? new Date(d.paidAt) : null, viaClaim:!!d.claimConfirmed, at:new Date(d.createdAt || Date.now()),
     items:(d.items || []).map(x => { const id = x.drink || drinkIdOf(x.name) || 'den';
       return {id, qty:x.quantity || 1, unit:x.price || 0, o:{...O0, ...(x.opts || {})}, name:x.drink || drinkIdOf(x.name) ? drink(id).name : x.name}; })};
@@ -2008,8 +2012,10 @@ let walletBal = null;
 function renderWallet(){
   $('#aWalN').textContent = fmt(walletBal || 0);
   $('span', $('#mWallet')).textContent = `Ví tiền: ${fmt(walletBal || 0)}`;
-  $('#mWallet').hidden = !(walletBal > 0);
-  if (walletBal > 0 || payM !== 'wallet') return;
+  /* ví là của quán: giỏ có món chi nhánh thì không trả bằng ví */
+  const noWal = typeof cartHasBranch === 'function' && cartHasBranch();
+  $('#mWallet').hidden = !(walletBal > 0) || noWal;
+  if ((walletBal > 0 && !noWal) || payM !== 'wallet') return;
   if (typeof setPay === 'function') setPay('bank');
 }
 function periodStart(p){
@@ -2023,6 +2029,15 @@ const duesEl = $('#dues');
 const dueOrders = () => orders.filter(o => !o.paid && !o.claimed && o.status !== 'cancel');
 const waitOrders = () => orders.filter(o => !o.paid && o.claimed && o.status !== 'cancel');
 const sumOf = l => l.reduce((n, o) => n + oTotal(o), 0);
+/* chi nhánh (chủ quán ngoài bán món qua app): món có branch thuộc chi nhánh đó, còn lại của quán ('') */
+const ownerOf = x => drink(x.id).branch || '';
+const cartHasBranch = () => typeof cartItems !== 'undefined' && cartItems.some(x => ownerOf(x));
+/* gom theo bên bán: [{owner, list}] — quán trước, rồi từng chi nhánh */
+const byOwner = (list, key) => { const g = []; list.forEach(x => { const k = key(x); const f = g.find(y => y.owner === k); if (f) f.list.push(x); else g.push({owner:k, list:[x]}); }); return g.sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0)); };
+/* tên + chuyển khoản của chi nhánh, đọc một lần */
+const brInfo = {};
+const loadBranch = async slug => { if (!slug) return null; if (!(slug in brInfo)) { try { brInfo[slug] = await (await api()).branchPay(slug); } catch (e) { return null; } } return brInfo[slug]; };
+const canBank = b => !!(b && b.pay && (b.pay.qr || b.pay.acc));
 function renderAccount(){
   const from = periodStart(period), list = orders.filter(o => o.status !== 'cancel' && o.at >= from);
   $('#aCount').textContent = `${list.length} đơn đã đặt`;
@@ -2073,16 +2088,27 @@ function renderDues(keep){
   else { const e = document.createElement('div'); e.className = 'dempty'; e.textContent = dTab === 'done' ? 'Chưa có đơn nào được xác nhận' : dTab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn chưa thanh toán'; body.appendChild(e); }
 }
 $$('#dTabs button').forEach(b => b.addEventListener('click', () => { dTab = b.dataset.t; renderDues(true); $('#dBody').scrollTop = 0; }));
-/* pay one debt order by bank transfer; the shop then confirms it */
-function payOne(o){
-  qrSheet(oSheet, {amt:oTotal(o), code:('NO' + o.code).slice(0, 25), alt:'Để sau', onAlt:() => {},
-    onPaid:async () => { try { await (await api()).claimPaid([o.id], {name:session.name, phone:session.phone, n:1, total:oTotal(o)}); toast('Đã gửi, chờ quán xác nhận', 'bank'); } catch (e) { toast('Chưa gửi được, thử lại nhé'); } }});
+/* gửi "đã chuyển khoản" cho từng bên bán (quán / chi nhánh), mỗi bên tự xác nhận */
+async function claimParts(parts){
+  try {
+    const a = await api();
+    await Promise.all(parts.map(p => a.claimPaid(p.list.map(o => o.id), {name:session.name, phone:session.phone, n:p.list.length, total:sumOf(p.list), branch:p.owner})));
+    toast(parts.some(p => !p.owner) ? 'Đã gửi, chờ quán xác nhận' : 'Đã gửi, chờ chi nhánh xác nhận', 'bank');
+  } catch (e) { toast('Chưa gửi được, thử lại nhé'); }
 }
-/* pay everything owed by bank transfer; the shop then confirms it */
-function payDues(){
+const partsOf = list => byOwner(list, o => o.branch || '').map(g => ({owner:g.owner, list:g.list, amt:sumOf(g.list), code:('NO' + g.list.map(o => o.code).join('')).slice(0, 25)}));
+/* pay one debt order by bank transfer; the shop (or branch) then confirms it */
+async function payOne(o){
+  const parts = partsOf([o]);
+  await Promise.all(parts.map(p => loadBranch(p.owner)));
+  qrSheet(oSheet, {parts, alt:'Để sau', onAlt:() => {}, onPaid:() => claimParts(parts)});
+}
+/* pay everything owed by bank transfer: one QR per seller */
+async function payDues(){
   const due = dueOrders(); if (!due.length) return;
-  qrSheet(dSheet, {amt:sumOf(due), code:('NO' + due.map(o => o.code).join('')).slice(0, 25), alt:'Để sau', onAlt:() => {},
-    onPaid:async () => { try { await (await api()).claimPaid(due.map(o => o.id), {name:session.name, phone:session.phone, n:due.length, total:sumOf(due)}); toast('Đã gửi, chờ quán xác nhận', 'bank'); } catch (e) { toast('Chưa gửi được, thử lại nhé'); } }});
+  const parts = partsOf(due);
+  await Promise.all(parts.map(p => loadBranch(p.owner)));
+  qrSheet(dSheet, {parts, alt:'Để sau', onAlt:() => {}, onPaid:() => claimParts(parts)});
 }
 $('#aDebt').addEventListener('click', () => { renderDues(); showPage(duesEl); });
 
@@ -2143,10 +2169,10 @@ function openOrder(o){ curOrder = o; const prev = $('#oBody .bar'); if (prev) pr
 async function cancelOrder(o){
   if (!await ask({title:'Huỷ đơn này?', text:'Ủa alo???', ok:'Huỷ đơn', cancel:'Thôi', danger:true})) return;
   if (o.status !== 'wait') { toast('Quán vừa nhận đơn, không huỷ được nữa'); return; }
-  let back = 0;
-  try { back = await (await api()).cancelOrder(o.id, {name:session.name, phone:session.phone, code:'#' + o.code, total:oTotal(o), items:oItems(o, ', ', false), lines:oItems(o, ', ', true)}); }
+  let r = {back:0, direct:0};
+  try { r = await (await api()).cancelOrder(o.id, {name:session.name, phone:session.phone, code:'#' + o.code, total:oTotal(o), items:oItems(o, ', ', false), lines:oItems(o, ', ', true)}); }
   catch (e) { toast('Quán vừa nhận đơn, không huỷ được nữa'); return; }
-  toast(back ? `Đã huỷ đơn #${o.code}, hoàn ${fmt(back)}đ vào ví` : `Đã huỷ đơn #${o.code}`, 'x');
+  toast(r.back ? `Đã huỷ đơn #${o.code}, hoàn ${fmt(r.back)}đ vào ví` : r.direct ? `Đã huỷ đơn #${o.code}, chi nhánh sẽ hoàn ${fmt(r.direct)}đ cho bạn` : `Đã huỷ đơn #${o.code}`, 'x');
 }
 
 /* ---------- notifications ---------- */
@@ -2156,7 +2182,7 @@ const NT = {
   wait:o => [`Đơn #${o.code} đang chờ xác nhận`, 'Quán sẽ xác nhận trong ít phút.'],
   brew:o => [`Đơn #${o.code} đang chế`, 'Quán đã nhận đơn và đang chế.'],
   done:o => [`Đơn #${o.code} đã xong`, 'Mời bạn ra quầy nhận đồ nhé.'],
-  cancel:o => [`Đơn #${o.code} đã huỷ`, o.paid ? `Đã hoàn ${fmt(oTotal(o))}đ vào ví tiền của bạn.` : 'Bạn chưa bị thu tiền cho đơn này.'],
+  cancel:o => [`Đơn #${o.code} đã huỷ`, o.paid ? (o.branch ? `Chi nhánh sẽ hoàn ${fmt(oTotal(o))}đ trực tiếp cho bạn.` : `Đã hoàn ${fmt(oTotal(o))}đ vào ví tiền của bạn.`) : 'Bạn chưa bị thu tiền cho đơn này.'],
 };
 const seenKey = () => 'coong.seen.' + (session && session.phone);
 const seenSet = () => { try { return new Set(JSON.parse(store.get(seenKey()) || '[]')); } catch (e) { return new Set(); } };
@@ -2209,8 +2235,12 @@ function openPay(){
   cartItems.forEach(x => { const r = itemRow(x, 'prow'); sum.appendChild(r); });
   $('#pTotal').textContent = fmt(cartTotal());
   pSlide.reset(true); $('#pNote').value = '';
-  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal ? 'wallet' : payM === 'wallet' ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
+  const bankRow = $('.mrow[data-m=bank]', payEl); bankRow.hidden = false;
+  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
   showPage(payEl);
+  /* chi nhánh chưa cài chuyển khoản thì giỏ có món của chi nhánh đó không chọn được Chuyển khoản */
+  const slugs = [...new Set(cartItems.map(ownerOf).filter(Boolean))];
+  if (slugs.length) Promise.all(slugs.map(loadBranch)).then(bs => { const ok = bs.every(canBank); bankRow.hidden = !ok; if (!ok && payM === 'bank') setPay('cash'); });
 }
 /* slide-to-confirm, the same control as add-to-cart */
 function slider(el, onDone){
@@ -2261,30 +2291,49 @@ function qrPng(qr){
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 }
-function qrSheet(sheet, {amt, code, onPaid, alt, onAlt}){
-  const sp = $('.sp', sheet), qr = qrSvg(amt, code);
-  sp.innerHTML = `<div class="qrcard"><div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span>Chuyển khoản</span><b class="amt">${fmt(amt)}</b></div><div><span>${BANK.name}</span><small>${BANK.acc}</small></div></div></div>
-    <div class="qact"><button data-q="copy"><svg><use href="#i-copy"/></svg>Sao chép STK</button><i></i><button data-q="save"><svg><use href="#i-down"/></svg>Tải mã</button></div></div>
-    <div class="qacts"><button class="btn" data-q="paid">Tôi đã thanh toán</button><button class="salt" data-q="alt">${alt}</button></div>`;
+/* copy text to paste into a banking app */
+async function copyAcc(acc){
+  try { await navigator.clipboard.writeText(acc); toast('Đã sao chép STK', 'copy'); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = acc; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
+    toast(ok ? 'Đã sao chép STK' : 'Chưa sao chép được, STK: ' + acc, ok ? 'copy' : undefined);
+  }
+}
+async function saveFile(blob, name){
+  const file = new File([blob], name, {type:blob.type || 'image/png'});
+  /* phones: the share sheet's "Lưu hình ảnh" puts the QR straight into the photo album */
+  if (navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file]}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Đã tải mã QR', 'down');
+}
+/* parts: mỗi bên bán một thẻ QR — quán (VietQR kèm số tiền) hoặc chi nhánh (ảnh QR chi nhánh tự tải lên, tiền vào thẳng chi nhánh) */
+function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
+  const sp = $('.sp', sheet);
+  parts = parts || [{owner:'', amt, code}];
+  const many = parts.length > 1;
+  const card = p => {
+    const b = p.owner ? brInfo[p.owner] : null, pay = b && b.pay;
+    const name = p.owner ? (pay && pay.name) || '' : BANK.name, acc = p.owner ? (pay && pay.acc) || '' : BANK.acc;
+    const qr = p.owner ? (pay && pay.qr ? `<img src="${pay.qr}" alt="QR chuyển khoản">` : `<div class="qnone">Chưa có mã QR</div>`) : qrSvg(p.amt, p.code);
+    const el = document.createElement('div'); el.className = 'qrcard';
+    el.innerHTML = `${many || p.owner ? `<div class="qown"></div>` : ''}<div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span>Chuyển khoản</span><b class="amt">${fmt(p.amt)}</b></div><div><span></span><small></small></div></div></div>
+      <div class="qact"><button data-q="copy"><svg><use href="#i-copy"/></svg>Sao chép STK</button><i></i><button data-q="save"><svg><use href="#i-down"/></svg>Tải mã</button></div>`;
+    if ($('.qown', el)) $('.qown', el).textContent = p.owner ? `Món của ${(b && b.name) || 'chi nhánh'}` : 'Món của Coong';
+    const kv = $$('.qri > div', el)[1]; $('span', kv).textContent = name; $('small', kv).textContent = acc;
+    $('[data-q=copy]', el).addEventListener('click', () => acc ? copyAcc(acc) : toast('Chưa có số tài khoản'));
+    $('[data-q=save]', el).addEventListener('click', async () => {
+      if (!p.owner) return saveFile(await qrPng(qr), `coong-${p.code}.png`);
+      if (!pay || !pay.qr) return toast('Chưa có mã QR');
+      saveFile(await (await fetch(pay.qr)).blob(), `qr-${p.owner}.png`);
+    });
+    return el;
+  };
+  sp.innerHTML = `<div class="qrcards"></div><div class="qacts"><button class="btn" data-q="paid">Tôi đã thanh toán</button><button class="salt" data-q="alt">${alt}</button></div>`;
+  parts.forEach(p => $('.qrcards', sp).appendChild(card(p)));
   const q = k => $(`[data-q=${k}]`, sp);
-  /* copy the account number to paste into a banking app */
-  q('copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(BANK.acc); toast('Đã sao chép STK', 'copy'); }
-    catch (e) {
-      const t = document.createElement('textarea'); t.value = BANK.acc; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select();
-      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
-      toast(ok ? 'Đã sao chép STK' : 'Chưa sao chép được, STK: ' + BANK.acc, ok ? 'copy' : undefined);
-    }
-  });
-  q('save').addEventListener('click', async () => {
-    const blob = await qrPng(qr), file = new File([blob], `coong-${code}.png`, {type:'image/png'});
-    /* phones: the share sheet's "Lưu hình ảnh" puts the QR straight into the photo album */
-    if (navigator.canShare && navigator.canShare({files:[file]})) {
-      try { await navigator.share({files:[file]}); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Đã tải mã QR', 'down');
-  });
   q('paid').addEventListener('click', () => { hideSheet(false, sheet); onPaid(); });
   q('alt').addEventListener('click', () => { hideSheet(false, sheet); onAlt(); });
   sheet.onDismiss = onAlt;
@@ -2294,7 +2343,9 @@ function qrSheet(sheet, {amt, code, onPaid, alt, onAlt}){
   sp.animate([{transform:'translateY(100%)'},{transform:'none'}], {duration:T(520), easing:'cubic-bezier(.22,1,.36,1)'});
   [...sp.children].forEach((c, k) => c.animate([{opacity:0, transform:'translateY(18px)'},{opacity:1, transform:'none'}], {duration:T(480), delay:T(120 + k*50), easing:'cubic-bezier(.34,1.4,.64,1)', fill:'backwards'}));
 }
-const openSheet = () => qrSheet(pSheet, {amt:cartTotal(), code:'CG' + Date.now().toString(36).slice(-5).toUpperCase(), onPaid:() => placeOrder(false, true), alt:'Đổi phương thức', onAlt:() => pSlide.reset()});
+const openSheet = () => { const code = 'CG' + Date.now().toString(36).slice(-5).toUpperCase();
+  const parts = byOwner(cartItems, ownerOf).map(g => ({owner:g.owner, amt:g.list.reduce((n, x) => n + x.qty*x.unit, 0), code}));
+  qrSheet(pSheet, {parts, onPaid:() => placeOrder(false, true), alt:'Đổi phương thức', onAlt:() => pSlide.reset()}); };
 function hideSheet(instant, sheet = pSheet){
   if (sheet.style.visibility !== 'visible') return;
   if (instant) { sheet.style.visibility = ''; return; }
@@ -2319,29 +2370,40 @@ async function placeOrder(paid, claimed = false){
   if (placing || !session) return;
   const closed = shopClosed(); if (closed) { pGo.disabled = false; return toast(closed); }
   placing = true;
-  const items = cartItems.map(x => { const d = drink(x.id);
+  const toItem = x => { const d = drink(x.id);
     return {menuId:d.menuId || null, drink:x.id, name:d.menuName || d.name, price:x.unit, cost:d.cost || 0, quantity:x.qty,
-      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Thanh trùng'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; });
-  const doc = {customerPhone:session.phone, customerName:session.name, items, note:$('#pNote').value.trim(), totalAmount:cartTotal(), status:'pending', paid:false, payMethod:payM};
-  if (claimed) doc.paymentStatus = 'awaiting';
-  if (paid && payM === 'wallet') { doc.paid = true; doc.paymentStatus = 'confirmed'; doc.paidAt = new Date().toISOString(); }
+      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Thanh trùng'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; };
+  /* giỏ có món của quán và món chi nhánh: tách thành đơn riêng cho từng bên */
+  const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
+  const made = [];
   try {
-    const {id, no} = await (await api()).placeOrder(doc);
-    const o = fromDb({...doc, id, no, createdAt:new Date().toISOString()});
-    if (!orders.some(x => x.id === id)) { orders.unshift(o); renderHistory(); }
-    lastPlaced = orders.find(x => x.id === id) || o;
+    for (const g of groups) {
+      const doc = {customerPhone:session.phone, customerName:session.name, items:g.list.map(toItem), note, totalAmount:g.list.reduce((n, x) => n + x.qty*x.unit, 0), status:'pending', paid:false, payMethod:payM};
+      if (claimed) doc.paymentStatus = 'awaiting';
+      if (paid && payM === 'wallet') { doc.paid = true; doc.paymentStatus = 'confirmed'; doc.paidAt = new Date().toISOString(); }
+      const {id, no} = await (await api()).placeOrder(doc);
+      const o = fromDb({...doc, id, no, branches:g.owner ? [g.owner] : undefined, hasShop:!g.owner, createdAt:new Date().toISOString()});
+      if (!orders.some(x => x.id === id)) { orders.unshift(o); renderHistory(); }
+      made.push(orders.find(x => x.id === id) || o);
+      /* món đã đặt xong thì bỏ khỏi giỏ, lỡ đơn sau lỗi thì giỏ chỉ còn phần chưa đặt */
+      g.list.forEach(x => { const k = cartItems.indexOf(x); if (k >= 0) cartItems.splice(k, 1); });
+    }
+    lastPlaced = made[0];
     cartItems.length = 0; cart = 0; syncBadges(); renderCart();
-    openSuccess(lastPlaced);
+    openSuccess(lastPlaced, made);
   } catch (e) {
-    toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : 'Chưa gửi được đơn, thử lại nhé'); pSlide.reset();
+    if (made.length) { cart = cartItems.reduce((n, x) => n + x.qty, 0); syncBadges(); renderCart(); }
+    toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : made.length ? `Đã gửi ${made.length} đơn, phần còn lại chưa gửi được, thử lại nhé` : 'Chưa gửi được đơn, thử lại nhé'); pSlide.reset();
   } finally { placing = false; }
 }
 
 /* ---------- order placed ---------- */
 const successEl = $('#success');
-function openSuccess(o){
-  $('#sMsg').textContent = `Mã đơn #${o.code}. Coong sẽ xác nhận đơn của bạn trong ít phút`;
-  $('#sCard').innerHTML = `<div class="kv"><span>Đồ uống</span><b>${oSummary(o)}</b></div><div class="kv"><span>Phương thức</span><b>${PAY[o.pay]}</b></div><div class="kv tot"><span>Tổng</span><b>${fmt(oTotal(o))}</b></div>`;
+function openSuccess(o, all){
+  all = all && all.length ? all : [o];
+  $('#sMsg').textContent = all.length > 1 ? `Đơn được tách theo bên bán: ${all.map(x => '#' + x.code).join(', ')}. Mỗi bên sẽ xác nhận đơn của mình trong ít phút` : `Mã đơn #${o.code}. Coong sẽ xác nhận đơn của bạn trong ít phút`;
+  const sum = all.reduce((n, x) => n + oTotal(x), 0);
+  $('#sCard').innerHTML = `<div class="kv"><span>Đồ uống</span><b>${all.map(oSummary).join(' / ')}</b></div><div class="kv"><span>Phương thức</span><b>${PAY[o.pay]}</b></div><div class="kv tot"><span>Tổng</span><b>${fmt(sum)}</b></div>`;
   showPage(successEl);
   const ok = $('.sok', successEl), path = $('path', ok);
   $('circle', ok).animate([{transform:'scale(0)'},{transform:'scale(1)'}], {duration:T(560), easing:'cubic-bezier(.34,1.7,.5,1)', fill:'backwards'});

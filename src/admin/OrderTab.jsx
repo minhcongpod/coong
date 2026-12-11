@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { createOrder, recordPaidOrder, watchWallets } from '../db';
+import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
 import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
@@ -82,34 +82,59 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
 
   const drinkText = ['den', 'nau', 'bac', 'cacao', 'camcha'].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k]}`).join(' / ') || `${count}`;
 
+  // Giỏ có món của quán và món chi nhánh thì tách thành đơn riêng cho từng bên (mỗi bên tự quản lý đơn của mình)
+  const [brs, setBrs] = useState([]);
+  useEffect(() => { if (!branch) return watchBranches(setBrs, () => {}); }, [branch]);
+  const branchName = (slug) => (brs.find((b) => b.slug === slug) || {}).name;
+  const ownerOf = (l) => (menu.find((m) => m.id === l.menuId) || {}).branch || '';
   const place = async () => {
     if (!customer) return toast('Chọn khách');
     if (!lines.length || busy) return;
     if (pay === 'wallet' && total > bal) return toast('Không đủ tiền trong ví');
+    const groups = [];
+    lines.forEach((l) => { const k = ownerOf(l); const g = groups.find((x) => x.owner === k); if (g) g.lines.push(l); else groups.push({ owner: k, lines: [l] }); });
+    // ví khách là của quán: món chi nhánh không trả bằng ví
+    if (pay === 'wallet' && groups.some((g) => g.owner)) return toast('Món của chi nhánh không trả bằng ví được');
     setBusy(true);
-    const order = {
-      customerPhone: customer.phone,
-      customerName: customer.name,
-      items: lines.map((l) => ({
-        menuId: l.menuId, name: l.name, ...(l.kind ? { drink: l.kind } : {}), price: unitOf(l), cost: 0, quantity: l.qty,
-        sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
-        ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Thanh trùng' } : {}),
-        ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
-        opts: { ...l.o },
-      })),
-      note: note.trim(),
-      totalAmount: total,
-      status: 'completed',
-      paid: pay !== 'debt',
-      payMethod: pay,
-      ...(branch ? { byBranch: branch.slug } : { byShop: true }), // chủ quán đặt hộ khách: đơn chưa thanh toán không trừ Ví của quán
+    const mk = (g) => {
+      // chi nhánh đặt món của quán: phần đó ghi nợ để quán tự thu
+      const p = branch && !g.owner ? 'debt' : pay;
+      const sum = g.lines.reduce((n, l) => n + unitOf(l) * l.qty, 0);
+      const order = {
+        customerPhone: customer.phone,
+        customerName: customer.name,
+        items: g.lines.map((l) => ({
+          menuId: l.menuId, name: l.name, ...(l.kind ? { drink: l.kind } : {}), price: unitOf(l), cost: 0, quantity: l.qty,
+          sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
+          ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Thanh trùng' } : {}),
+          ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
+          opts: { ...l.o },
+        })),
+        note: note.trim(),
+        totalAmount: sum,
+        status: 'completed',
+        paid: p !== 'debt',
+        payMethod: p,
+        ...(branch ? { byBranch: branch.slug } : { byShop: true }), // chủ quán đặt hộ khách: đơn chưa thanh toán không trừ Ví của quán
+      };
+      if (p !== 'debt') { order.paymentStatus = 'confirmed'; order.paidAt = new Date().toISOString(); }
+      return order;
     };
-    if (pay !== 'debt') { order.paymentStatus = 'confirmed'; order.paidAt = new Date().toISOString(); }
     try {
-      const made = await createOrder(order);
-      if (!branch && pay !== 'debt' && pay !== 'wallet') await recordPaidOrder({ ...order, id: made.id }, `#${String(made.no).padStart(4, '0')}`).catch(() => {});
-      // cả 3 cách thanh toán đều sang màn Đặt hàng thành công
-      setPage({ done: { id: made.id, no: made.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
+      const made = [];
+      for (const g of groups) {
+        const order = mk(g);
+        const r = await createOrder(order);
+        made.push({ ...r, owner: g.owner });
+        // sổ thu chi của quán chỉ ghi đơn món của quán do chủ quán đặt
+        if (!branch && !g.owner && order.paid && order.payMethod !== 'wallet') await recordPaidOrder({ ...order, id: r.id }, `#${String(r.no).padStart(4, '0')}`).catch(() => {});
+      }
+      const mine = made.find((r) => (branch ? r.owner === branch.slug : !r.owner)) || made[0];
+      const moved = made.filter((r) => r !== mine).map((r) => `#${String(r.no).padStart(4, '0')} cho ${r.owner ? (branchName(r.owner) || 'chi nhánh') : 'quán'}`);
+      if (moved.length) toast(`Đã tách đơn: ${moved.join(', ')}`, true);
+      // đơn duy nhất là của chi nhánh (chủ quán đặt món chi nhánh): báo đơn đã chuyển cho chi nhánh
+      if (!branch && made.length === 1 && made[0].owner) toast(`Đơn đã chuyển cho ${branchName(made[0].owner) || 'chi nhánh'} xử lý`, true);
+      setPage({ done: { id: mine.id, no: mine.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
       setLines([]); setPay('debt'); setNote(''); setCustomer(null); setSheet(-1);
     } catch (e) { toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : errText(e)); }
     setBusy(false);

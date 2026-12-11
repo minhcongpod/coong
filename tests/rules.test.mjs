@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc, updateDoc, collection, getDocs, query, where, writeBatch, addDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, updateDoc, collection, getDocs, query, where, writeBatch, addDoc, increment } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'coong-rules-test',
@@ -204,8 +204,41 @@ await t('chủ chi nhánh xác nhận đơn của mình', assertSucceeds(updateD
 await t('chủ chi nhánh huỷ đơn chưa trả', assertSucceeds(updateDoc(doc(brDb, 'orders/oBr'), { status: 'cancelled' })));
 await t('chủ chi nhánh không huỷ đơn đã trả (cần hoàn tiền)', assertFails(updateDoc(doc(brDb, 'orders/oBrPaid'), { status: 'cancelled' })));
 await t('chủ chi nhánh không đánh dấu đã thanh toán', assertFails(updateDoc(doc(brDb, 'orders/oBr'), { paid: true })));
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'orders/oBrOnly'), { customerPhone: A, items: [], totalAmount: 25000, status: 'completed', paid: false, payMethod: 'debt', branches: ['camcha'], hasShop: false, createdAt: 'x' });
+  await setDoc(doc(c.firestore(), 'orders/oMixed'), { customerPhone: A, items: [], totalAmount: 40000, status: 'completed', paid: false, payMethod: 'debt', branches: ['camcha'], hasShop: true, createdAt: 'x' });
+});
+await t('chủ chi nhánh xác nhận thanh toán đơn chỉ có món chi nhánh', assertSucceeds(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: true, paymentStatus: 'confirmed', paidAt: 'x', claimConfirmed: false })));
+await t('chủ chi nhánh bỏ xác nhận thanh toán', assertSucceeds(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: false, paymentStatus: null, paidAt: null })));
+await t('chủ chi nhánh không xác nhận thanh toán đơn có món của quán', assertFails(updateDoc(doc(brDb, 'orders/oMixed'), { paid: true })));
+await t('chủ chi nhánh không đổi tiền đơn khi xác nhận', assertFails(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: true, totalAmount: 1 })));
+// huỷ đơn đã trả kèm hoàn ví, xoá đơn
+await env.withSecurityRulesDisabled(async (c) => {
+  const d = c.firestore();
+  await setDoc(doc(d, 'orders/oBrPaidOnly'), { customerPhone: B, items: [], totalAmount: 25000, status: 'completed', paid: true, payMethod: 'cash', branches: ['camcha'], hasShop: false, createdAt: 'x' });
+  await updateDoc(doc(d, 'orders/oMixed'), { paid: true });
+  await setDoc(doc(d, 'orders/oBrWallet'), { customerPhone: B, items: [], totalAmount: 25000, status: 'pending', paid: true, payMethod: 'wallet', branches: ['camcha'], hasShop: false, createdAt: 'x' });
+});
+const brCancel = (id, extra = {}) => updateDoc(doc(brDb, 'orders', id), { status: 'cancelled', refunded: true, refundAmount: 25000, refundedAt: 'x', refundMethod: 'direct', ...extra });
+await t('chủ chi nhánh không cộng ví quán khi hoàn', assertFails((() => { const b = writeBatch(brDb); b.update(doc(brDb, 'orders/oBrPaidOnly'), { status: 'cancelled', refunded: true }); b.set(doc(brDb, 'wallets', B), { balance: increment(25000), refund: 'oBrPaidOnly' }, { merge: true }); return b.commit(); })()));
+await t('chủ chi nhánh không huỷ đơn đã trả thiếu ghi hoàn trực tiếp', assertFails(updateDoc(doc(brDb, 'orders/oBrPaidOnly'), { status: 'cancelled', refunded: true })));
+await t('chủ chi nhánh không đổi tiền khi huỷ', assertFails(brCancel('oBrPaidOnly', { totalAmount: 1 })));
+await t('chủ chi nhánh huỷ đơn đã trả, ghi Đã hoàn trực tiếp', assertSucceeds(brCancel('oBrPaidOnly')));
+await t('không ghi hoàn lần hai', assertFails(brCancel('oBrPaidOnly', { refundAmount: 50000 })));
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'orders/oBrCust'), { customerPhone: B, items: [], totalAmount: 25000, status: 'pending', paid: true, payMethod: 'bank', branches: ['camcha'], hasShop: false, createdAt: 'x' }); });
+await t('khách không hoàn đơn chi nhánh vào ví quán', assertFails((() => { const b = writeBatch(bDb); b.update(doc(bDb, 'orders/oBrCust'), { status: 'cancelled', refunded: true }); b.set(doc(bDb, 'wallets', B), { balance: increment(25000), refund: 'oBrCust' }, { merge: true }); return b.commit(); })()));
+await t('khách tự huỷ đơn chi nhánh đã trả (chi nhánh hoàn trực tiếp)', assertSucceeds(updateDoc(doc(bDb, 'orders/oBrCust'), { status: 'cancelled', refunded: true })));
+await t('chủ chi nhánh sao lưu dữ liệu chi nhánh', assertSucceeds(setDoc(doc(brDb, 'branches/camcha/backups/b1/parts/0000'), { i: 0, text: '{}' })));
+await t('chủ chi nhánh 2 không đọc sao lưu chi nhánh 1', assertFails(getDocs(collection(br2Db, 'branches/camcha/backups'))));
+await t('chủ chi nhánh không đọc sao lưu của quán', assertFails(getDocs(collection(brDb, 'backups'))));
+await t('chủ chi nhánh cài chuyển khoản + Telegram', assertSucceeds(updateDoc(doc(brDb, 'branches/camcha'), { pay: { name: 'A', acc: '1', qr: 'data:x' }, tgChat: '123' })));
+await t('chủ chi nhánh không sửa chuyển khoản chi nhánh khác', assertFails(updateDoc(doc(brDb, 'branches/tra'), { pay: { name: 'A' } })));
+await t('khách không sửa chuyển khoản chi nhánh', assertFails(updateDoc(doc(aDb, 'branches/camcha'), { pay: { name: 'A' } })));
+await t('chủ chi nhánh không huỷ đơn đã trả có món của quán', assertFails(updateDoc(doc(brDb, 'orders/oMixed'), { status: 'cancelled' })));
+await t('chủ chi nhánh không xoá đơn ví chưa hoàn', assertFails(deleteDoc(doc(brDb, 'orders/oBrWallet'))));
+await t('chủ chi nhánh xoá đơn chỉ có món chi nhánh', assertSucceeds(deleteDoc(doc(brDb, 'orders/oBrPaidOnly'))));
+await t('chủ chi nhánh không xoá đơn có món của quán', assertFails(deleteDoc(doc(brDb, 'orders/oMixed'))));
 await t('chủ chi nhánh không sửa đơn của quán', assertFails(updateDoc(doc(brDb, 'orders/oShop'), { status: 'brewing' })));
-await t('chủ chi nhánh không xoá đơn', assertFails(deleteDoc(doc(brDb, 'orders/oBr'))));
 await t('chủ chi nhánh đặt hộ khách (ghi nợ)', assertSucceeds(addDoc(collection(brDb, 'orders'), { customerPhone: A, totalAmount: 25000, status: 'completed', paid: false, payMethod: 'debt', byBranch: 'camcha', branches: ['camcha'], items: [] })));
 await t('chủ chi nhánh không đặt hộ bằng ví', assertFails(addDoc(collection(brDb, 'orders'), { customerPhone: A, totalAmount: 25000, status: 'completed', paid: true, payMethod: 'wallet', byBranch: 'camcha', items: [] })));
 await t('chủ chi nhánh không đặt hộ mạo danh chi nhánh khác', assertFails(addDoc(collection(brDb, 'orders'), { customerPhone: A, totalAmount: 25000, status: 'completed', paid: false, payMethod: 'debt', byBranch: 'tra', items: [] })));
@@ -217,6 +250,29 @@ await t('chủ chi nhánh đọc sổ riêng', assertSucceeds(getDocs(collection
 await t('chủ chi nhánh 2 không đọc sổ chi nhánh 1', assertFails(getDocs(collection(br2Db, 'branches/camcha/tx'))));
 await t('khách không đọc sổ chi nhánh', assertFails(getDocs(collection(aDb, 'branches/camcha/tx'))));
 await t('admin đọc sổ chi nhánh', assertSucceeds(getDocs(collection(adminDb, 'branches/camcha/tx'))));
+// Chi nhánh mới chỉ cần link + PIN: admin tạo không PIN, chủ chi nhánh tự tạo PIN lần đầu; admin chỉ đặt lại
+const MO = 'b-moc';
+const moDb = env.authenticatedContext('uid-mo').firestore();
+const mo2Db = env.authenticatedContext('uid-mo2').firestore();
+const firstPin = (db, uid, pin, keys = { pinSet: true, pinAt: 'y' }) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'pins', MO), { pin });
+  b.set(doc(db, 'devices', uid), { phone: MO, pin, createdAt: 'y' });
+  b.update(doc(db, 'branches/moc'), keys);
+  return b.commit();
+};
+await t('admin tạo chi nhánh không PIN', assertSucceeds((() => { const b = writeBatch(adminDb); b.set(doc(adminDb, 'branches/moc'), { name: 'Mộc', ownerPhone: MO, pinSet: false, createdAt: 'x' }); b.set(doc(adminDb, 'users', MO), { name: 'Mộc', role: 'branch', branch: 'moc' }); return b.commit(); })()));
+await t('tạo PIN thiếu bật pinSet bị chặn', assertFails((() => { const b = writeBatch(moDb); b.set(doc(moDb, 'pins', MO), { pin: '5555' }); b.set(doc(moDb, 'devices/uid-mo'), { phone: MO, pin: '5555', createdAt: 'y' }); return b.commit(); })()));
+await t('tạo PIN kèm sửa tên chi nhánh bị chặn', assertFails(firstPin(moDb, 'uid-mo', '5555', { pinSet: true, name: 'X' })));
+await t('chủ chi nhánh tự tạo PIN lần đầu', assertSucceeds(firstPin(moDb, 'uid-mo', '5555')));
+await t('chủ chi nhánh mới đọc sổ riêng', assertSucceeds(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('người khác không tạo PIN lần 2 khi đã có PIN', assertFails(firstPin(mo2Db, 'uid-mo2', '6666')));
+await t('chủ chi nhánh không tự tắt pinSet', assertFails(updateDoc(doc(moDb, 'branches/moc'), { pinSet: false })));
+await t('admin đặt lại PIN chi nhánh', assertSucceeds((() => { const b = writeBatch(adminDb); b.delete(doc(adminDb, 'pins', MO)); b.update(doc(adminDb, 'branches/moc'), { pinSet: false }); return b.commit(); })()));
+await t('máy cũ bị khoá sau khi đặt lại PIN', assertFails(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('chủ chi nhánh tạo PIN mới trên máy khác', assertSucceeds(firstPin(mo2Db, 'uid-mo2', '7777')));
+await t('máy cũ (PIN cũ) vẫn bị khoá', assertFails(getDocs(collection(moDb, 'branches/moc/tx'))));
+await t('máy mới đọc sổ riêng', assertSucceeds(getDocs(collection(mo2Db, 'branches/moc/tx'))));
 await t('admin xoá chi nhánh', assertSucceeds((() => { const b = writeBatch(adminDb); b.delete(doc(adminDb, 'branches/tra')); b.delete(doc(adminDb, 'users', BR2)); b.delete(doc(adminDb, 'pins', BR2)); return b.commit(); })()));
 
 console.log(`\n${pass} ok, ${fail} fail`);

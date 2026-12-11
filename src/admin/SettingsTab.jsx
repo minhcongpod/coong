@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BranchPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
 import { saveMenuItem, saveShop, setBranchSoldOut } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
@@ -27,6 +28,9 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
   if (page === 'hours') return <Hours shop={shop} onBack={back} />;
+  if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
+  if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
+  if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
   if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
@@ -35,10 +39,13 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
+    ['i-qr', 'Chuyển khoản', 'pay'],
+    ['i-s-bell', 'Thông báo Telegram', 'tg'],
+    ['i-s-save', 'Sao lưu dữ liệu', 'bk'],
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
-    ['i-s-user', 'Quản lý chi nhánh', 'branches'],
+    ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
@@ -51,17 +58,19 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     <>
       <div className="w-head"><h1 className="a-title s-title">{branch ? branch.name : 'Cài đặt'}</h1><BellBtn n={unread} onClick={onBell} /></div>
       <div className="a-body s-list">
+{!branch && (
         <div className="s-soldcard">
           <div className="s-sold">
             <Sym id="i-s-soldout" size={20} />
             <b>Hết hàng</b>
             <Toggle on={soldOut} onChange={flipSold} label="Hết hàng" />
           </div>
-          {!branch && <SoldText value={shop.soldText} />}
+          <SoldText value={shop.soldText} />
         </div>
+        )}
         {rows.map(([i, t, k]) => (
           <button key={k} className="s-item" onClick={() => setPage(k)}>
-            <Sym id={i} size={20} />
+            <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
             <b>{t}</b>
             <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
           </button>
@@ -467,7 +476,7 @@ function Backup({ adminPhone, onBack }) {
   if (wipe) return <Wipe adminPhone={adminPhone} onBack={() => setWipe(false)} />;
   if (list) {
     return (
-      <Page className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu trên Firebase" onBack={() => setList(null)}>
+      <Page className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
@@ -484,9 +493,6 @@ function Backup({ adminPhone, onBack }) {
   return (
     <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
-        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>
-          Lưu đơn hàng, thu chi, khách hàng, menu và giờ mở cửa ngay trên Firebase, không cần tải file về. Không gồm mã PIN và token Telegram. Mỗi ngày lúc 0h hệ thống tự sao lưu (GitHub Actions) và giữ 7 ngày gần nhất; bạn vẫn có thể sao lưu thủ công bất cứ lúc nào.
-        </p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
         <Btn kind="danger" onClick={() => setWipe(true)} disabled={busy}>Xoá sạch dữ liệu</Btn>

@@ -1,60 +1,63 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { watchBranchTx, addBranchTx, deleteBranchTx } from '../db';
-import { Icon, Sym, Page, Btn, Seg, Field, Empty, fmt, hm, timeOf, isLive, useUI, errText, BellBtn } from './ui.jsx';
+import { watchBranchTx } from '../db';
+import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
+import { summary } from './HistoryTab.jsx';
+import { AddTx, txLines, groupLabel } from './WalletTab.jsx';
 
-// Ví tiền của chi nhánh: tách hẳn khỏi ví của quán.
-// Doanh thu tính từ phần món của chi nhánh trong các đơn; thu/chi khác chủ chi nhánh tự ghi trong branches/{slug}/tx.
-const PERIODS = [['day', 'Hôm nay'], ['month', 'Tháng này'], ['year', 'Năm nay']];
-const range = (kind, a = new Date()) => {
+// Ví tiền của chi nhánh: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
+// - Ví = tiền các đơn có món chi nhánh đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
+// - Chi phí, Lợi nhuận, Số cốc theo bộ lọc Hôm nay / Tháng này / Năm nay; doanh thu gồm cả đơn chưa trả
+// - Sổ thu chi riêng ở branches/{slug}/tx (không chọn khách / nạp ví)
+const PERIODS = [['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']];
+const range = (kind, a) => {
   if (kind === 'day') return [new Date(a.getFullYear(), a.getMonth(), a.getDate()), new Date(a.getFullYear(), a.getMonth(), a.getDate() + 1)];
   if (kind === 'month') return [new Date(a.getFullYear(), a.getMonth(), 1), new Date(a.getFullYear(), a.getMonth() + 1, 1)];
   return [new Date(a.getFullYear(), 0, 1), new Date(a.getFullYear() + 1, 0, 1)];
 };
 const within = (rec, [s, e]) => { const d = timeOf(rec); return d && d >= s && d < e; };
-const day = (d) => `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 
-export default function BranchWallet({ orders, branch, unread, onBell }) {
-  const { toast, confirm } = useUI();
+export default function BranchWallet({ orders, branch, onOpenOrder }) {
+  const { toast } = useUI();
   const [txs, setTxs] = useState([]);
-  const [kind, setKind] = useState('month');
+  const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
-  const [add, setAdd] = useState(false);
+  const [page, setPage] = useState(null); // { add } | { edit }
   useEffect(() => watchBranchTx(branch.slug, setTxs, (e) => toast(errText(e))), [branch.slug, toast]);
 
   const live = useMemo(() => orders.filter(isLive), [orders]);
-  const st = useMemo(() => {
-    const r = range(kind);
+  const stats = useMemo(() => {
+    const r = range(kind, new Date());
     const inR = live.filter((o) => within(o, r));
-    const revenue = inR.reduce((n, o) => n + (o.totalAmount || 0), 0);
-    const cups = inR.reduce((n, o) => n + (o.items || []).reduce((m, x) => m + (x.quantity || 1), 0), 0);
-    const expense = txs.filter((t) => t.type === 'expense' && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
-    const income = txs.filter((t) => t.type === 'income' && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
-    // Ví = tiền đã thu từ đơn của chi nhánh + khoản thu khác − khoản chi (mọi thời gian)
+    const sales = inR.reduce((n, o) => n + (o.totalAmount || 0), 0);
+    const inc = txs.filter((t) => t.type === 'income' && !t.excludeRevenue && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
+    const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
     const wallet = live.filter((o) => o.paid).reduce((n, o) => n + (o.totalAmount || 0), 0)
       + txs.reduce((n, t) => n + (t.type === 'income' ? 1 : -1) * (t.amount || 0), 0);
-    const debt = live.filter((o) => !o.paid).reduce((n, o) => n + (o.totalAmount || 0), 0);
-    return { revenue, cups, expense, profit: revenue + income - expense, wallet, debt, debtN: live.filter((o) => !o.paid).length };
+    return { cups: inR.reduce((n, o) => n + (o.items || []).reduce((m, x) => m + (x.quantity || 1), 0), 0), expense: exp, profit: sales + inc - exp, wallet };
   }, [live, txs, kind]);
 
-  const rows = useMemo(() => [
-    ...txs.map((t) => ({ ...t, key: t.id })),
-    ...live.filter((o) => o.paid).map((o) => ({ key: 'o_' + o.id, type: 'income', amount: o.totalAmount || 0, order: true, note: `Đơn ${o.no ? '#' + String(o.no).padStart(4, '0') : ''} · ${o.customerName || 'Khách'}`, createdAt: o.paidAt || o.createdAt })),
-  ].filter((t) => filter === 'all' || t.type === filter).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [txs, live, filter]);
+  const unpaid = live.filter((o) => !o.paid);
+  const debt = unpaid.reduce((n, o) => n + (o.totalAmount || 0), 0);
+  const waitN = unpaid.filter((o) => o.paymentStatus === 'awaiting').length;
+  // Lịch sử: khoản tự ghi + đơn đã thanh toán (khoản thu, không sửa được) + đơn chưa thanh toán (thẻ vàng)
+  const paidRows = useMemo(() => live.filter((o) => o.paid).map((o) => ({ id: 'paid_' + o.id, order: true, type: 'income', name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [live]);
+  const pendRows = useMemo(() => unpaid.map((o) => ({ id: 'unpaid_' + o.id, pending: true, name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [unpaid]);
+  const list = [
+    ...txs.filter((t) => filter === 'all' || t.type === filter),
+    ...(filter === 'expense' ? [] : paidRows),
+    ...(filter === 'expense' ? [] : pendRows),
+  ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
-  if (add) return <AddTx slug={branch.slug} onBack={() => setAdd(false)} />;
-  const periodText = Object.fromEntries(PERIODS);
-  const del = async (t) => {
-    if (t.order) return toast('Khoản thu từ đơn không xoá được');
-    if (!(await confirm({ title: 'Xoá khoản này?', ok: 'Xoá', danger: true }))) return;
-    deleteBranchTx(branch.slug, t.id).catch((e) => toast(errText(e)));
-  };
+  if (page && (page.add || page.edit)) return <AddTx branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
+
+  const now = new Date();
+  const periodText = { day: 'Hôm nay', month: `Tháng ${now.getMonth() + 1}`, year: `Năm ${now.getFullYear()}` };
   return (
     <>
       <div className="w-head">
         <h1 className="a-title">Ví tiền</h1>
         <span className="w-acts">
-          <BellBtn n={unread} onClick={onBell} />
-          <button className="w-plus" onClick={() => setAdd(true)} aria-label="Thêm khoản thu chi"><Icon n="plus" size={26} /></button>
+          <button className="w-plus" onClick={() => setPage({ add: 'expense' })} aria-label="Thêm khoản thu chi"><Icon n="plus" size={26} /></button>
         </span>
       </div>
       <div className="a-body w-body">
@@ -62,8 +65,8 @@ export default function BranchWallet({ orders, branch, unread, onBell }) {
           <div className="a-card w-stats">
             <div className="a-between" style={{ alignItems: 'flex-start' }}>
               <span>
-                <span className="a-s" style={{ display: 'block' }}>Ví tiền · {branch.name}</span>
-                <b className={`w-rev ${st.wallet < 0 ? 'r' : ''}`}>{st.wallet < 0 ? '−' : ''}{fmt(Math.abs(st.wallet))}</b>
+                <span className="a-s" style={{ display: 'block' }}>Ví tiền</span>
+                <b className={`w-rev ${stats.wallet < 0 ? 'r' : ''}`}>{stats.wallet < 0 ? '−' : ''}{fmt(Math.abs(stats.wallet))}</b>
               </span>
               <label className="w-sel">
                 <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Khoảng thời gian">
@@ -73,64 +76,59 @@ export default function BranchWallet({ orders, branch, unread, onBell }) {
               </label>
             </div>
             <div className="w-two">
-              <span><span className="a-s" style={{ display: 'block' }}>Chi phí</span><b className="w-val r">{fmt(st.expense)}</b></span>
-              <span><span className="a-s" style={{ display: 'block' }}>Lợi nhuận</span><b className={`w-val ${st.profit < 0 ? 'r' : 'g'}`}>{st.profit < 0 ? '−' : ''}{fmt(Math.abs(st.profit))}</b></span>
-              <span><span className="a-s" style={{ display: 'block' }}>Số cốc</span><b className="w-val g">{st.cups}</b></span>
+              <span><span className="a-s" style={{ display: 'block' }}>Chi phí</span><b className="w-val r">{fmt(stats.expense)}</b></span>
+              <span><span className="a-s" style={{ display: 'block' }}>Lợi nhuận</span><b className={`w-val ${stats.profit < 0 ? 'r' : 'g'}`}>{stats.profit < 0 ? '−' : ''}{fmt(Math.abs(stats.profit))}</b></span>
+              <span><span className="a-s" style={{ display: 'block' }}>Số cốc</span><b className="w-val g">{stats.cups}</b></span>
             </div>
           </div>
-          {st.debtN > 0 && (
+          {unpaid.length > 0 && (
             <div className="a-card w-unpaid" style={{ cursor: 'default' }}>
               <span style={{ textAlign: 'left' }}>
-                <span className="a-ic" style={{ gap: 8 }}><Sym id="i-hourglass" size={20} /><b className="w-rev y">{fmt(st.debt)}</b></span>
-                <span className="a-s" style={{ display: 'block' }}>Chưa thanh toán: {st.debtN} đơn</span>
+                <span className="a-ic" style={{ gap: 8 }}><Sym id="i-hourglass" size={20} /><b className="w-rev y">{fmt(debt)}</b></span>
+                <span className="a-s" style={{ display: 'block' }}>Chưa thanh toán: {unpaid.length - waitN}・Chờ xác nhận: {waitN}</span>
               </span>
             </div>
           )}
         </div>
         <div className="w-sticky"><Seg items={[['all', 'Tất cả'], ['income', 'Thu'], ['expense', 'Chi']]} value={filter} onChange={setFilter} /></div>
         <div className="w-list">
-          {rows.map((t, i) => {
-            const inc = t.type === 'income', d = timeOf(t);
-            const g = d ? day(d) : '';
-            const head = i === 0 || g !== (timeOf(rows[i - 1]) ? day(timeOf(rows[i - 1])) : '');
+          {list.map((t, i) => {
+            const inc = t.type === 'income';
+            const d = timeOf(t);
+            const g = groupLabel(d);
+            const head = i === 0 || g !== groupLabel(timeOf(list[i - 1]));
+            if (t.pending) {
+              return (
+                <React.Fragment key={t.id}>
+                  {head && <h2 className="h-head">{g}</h2>}
+                  <button className="w-tx w-pend" onClick={() => onOpenOrder && onOpenOrder(t.orderId)} aria-label={`Xem đơn ${t.code}`}>
+                    <span className="a-ibg y"><Sym id="i-hourglass" size={14} /></span>
+                    <span className="grow w-txt">
+                      <span className="w-l1"><b className="a-t grow a-ell">{t.name}</b><b className="a-t a-num y">{fmt(t.amount)}</b></span>
+                      <span className="w-l2 a-s"><span className="grow a-ell">{[d ? hm(d) : '', [`Đặt đơn ${t.code}`, t.sum].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</span><span className="w-bang" title="Không tính vào doanh thu">!</span></span>
+                    </span>
+                  </button>
+                </React.Fragment>
+              );
+            }
+            const [title, extra] = t.order ? [t.name, `Thanh toán đơn ${t.code}`] : txLines(t);
+            const sub = [d ? hm(d) : '', [extra, t.sum || ''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
             return (
-              <React.Fragment key={t.key}>
+              <React.Fragment key={t.id}>
                 {head && <h2 className="h-head">{g}</h2>}
-                <button className="w-tx" onClick={() => del(t)} aria-label={`${t.note || (inc ? 'Khoản thu' : 'Khoản chi')}, bấm để xoá`}>
+                <button className="w-tx" onClick={() => (t.order ? onOpenOrder && onOpenOrder(t.orderId) : setPage({ edit: t }))} aria-label={`${title}, bấm để ${t.order ? 'xem đơn' : 'sửa'}`}>
                   <span className={`a-ibg ${inc ? 'g' : 'r'}`} style={{ color: inc ? 'var(--ok)' : 'var(--err)' }}><Icon n={inc ? 'inn' : 'out'} /></span>
                   <span className="grow w-txt">
-                    <span className="w-l1"><b className="a-t grow a-ell">{t.note || (inc ? 'Khoản thu' : 'Khoản chi')}</b><b className={`a-t a-num ${inc ? 'g' : 'r'}`}>{inc ? '+' : '−'}{fmt(t.amount)}</b></span>
-                    <span className="w-l2 a-s"><span className="grow a-ell">{d ? hm(d) : ''}</span></span>
+                    <span className="w-l1"><b className="a-t grow a-ell">{title}</b><b className={`a-t a-num ${inc ? 'g' : 'r'}`}>{inc ? '+' : '−'}{fmt(t.amount)}</b></span>
+                    <span className="w-l2 a-s"><span className="grow a-ell">{sub}</span>{t.excludeRevenue && <span className="w-bang" title={inc ? 'Không tính vào doanh thu' : 'Không tính vào chi phí'}>!</span>}</span>
                   </span>
                 </button>
               </React.Fragment>
             );
           })}
         </div>
-        {rows.length === 0 && <Empty icon="wallet" title="Chưa có khoản nào" text="Bấm + để ghi khoản thu hoặc chi." />}
+        {list.length === 0 && <Empty icon="wallet" title="Chưa có khoản nào" text="Bấm + để ghi khoản thu hoặc chi." />}
       </div>
     </>
-  );
-}
-
-function AddTx({ slug, onBack }) {
-  const { toast } = useUI();
-  const [type, setType] = useState('expense');
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    const n = Number(amount);
-    if (!(n > 0)) return toast('Nhập số tiền');
-    setBusy(true);
-    try { await addBranchTx(slug, { type, amount: n, note: note.trim() }); toast('Đã lưu', true); onBack(); }
-    catch (e) { toast(errText(e)); setBusy(false); }
-  };
-  return (
-    <Page className="s-pg s-form" title="Thêm khoản" onBack={onBack} footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
-      <Seg items={[['expense', 'Chi'], ['income', 'Thu']]} value={type} onChange={setType} />
-      <Field placeholder="Số tiền" type="tel" inputMode="numeric" value={amount ? fmt(Number(amount)) : ''} aria-label="Số tiền" onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 9))} />
-      <Field placeholder="Ghi chú (vd Mua sữa)" value={note} maxLength={60} aria-label="Ghi chú" onChange={(e) => setNote(e.target.value)} />
-    </Page>
   );
 }

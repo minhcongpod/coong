@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid } from '../db';
+import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
@@ -76,7 +76,7 @@ const legacyTT = (t) => {
   return d;
 };
 // Hai dòng của một khoản trong lịch sử: [tiêu đề, phần thêm sau giờ]
-const txLines = (t) => {
+export const txLines = (t) => {
   if (t.walletOrder) return [t.name, `Thanh toán đơn ${t.code}`];
   if (t.walletRefund) return [t.name, `Hoàn tiền đơn ${t.code} vào ví`];
   if (t.customerPhone) {
@@ -91,13 +91,13 @@ const txLines = (t) => {
   return [cat, note];
 };
 // Nhóm theo ngày: Hôm nay, Hôm qua, còn lại dd/m/yyyy
-const groupLabel = (d) => {
+export const groupLabel = (d) => {
   if (!d) return '';
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(new Date()) - day(d)) / 86400000);
   return diff === 0 ? 'Hôm nay' : diff === 1 ? 'Hôm qua' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 };
-const txName = (t) => (t.customerPhone ? legacyTT(t) : txNote(t) ? `${txCat(t)} · ${txNote(t)}` : txCat(t));
+export const txName = (t) => (t.customerPhone ? legacyTT(t) : txNote(t) ? `${txCat(t)} · ${txNote(t)}` : txCat(t));
 // Khoản thu nợ khách đã nằm trong đơn đã thanh toán, không cộng lần nữa vào doanh thu
 const extraIncome = (t) => t.type === 'income' && !t.customerPhone && !t.excludeRevenue;
 const qtyText = (n) => String(n).padStart(2, '0');
@@ -130,7 +130,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     if (!orders.length || !txs.length) return;
     const withTx = new Set(txs.filter((t) => t.orderId).map((t) => t.orderId));
     orders.forEach((o) => {
-      if (!o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
+      // đơn chủ chi nhánh đặt hộ (byBranch): chi nhánh cầm tiền, không ghi vào sổ thu chi của quán
+      if (o.byBranch || !o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
       if (withTx.has(o.id) || healed.current.has(o.id)) return;
       const at = new Date(o.paidAt).getTime();
       // khoản thu gộp kiểu cũ (không gắn đơn) ghi cùng lúc với lúc thu tiền thì đã tính rồi
@@ -355,7 +356,8 @@ function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dmy = (v) => v.split('-').reverse().join('/');
 
-function AddTx({ users, onBack, initial = 'expense', edit }) {
+// branch: sổ thu chi riêng của chi nhánh (branches/{slug}/tx), không chọn khách / nạp ví
+export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
   const { toast, confirm } = useUI();
   const c0 = edit ? txCat(edit).replace(/^Sữa (tươi|đặc)$/, 'Sữa') : '';
   const [type, setType] = useState(edit ? edit.type : initial);
@@ -388,10 +390,10 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
     }
     try {
       if (edit) {
-        await saveTx(edit.id, data);
+        await (branch ? saveBranchTx(branch.slug, edit.id, data) : saveTx(edit.id, data));
         toast('Đã lưu thay đổi', true);
       } else {
-        await saveTx(null, data);
+        await (branch ? saveBranchTx(branch.slug, null, data) : saveTx(null, data));
         if (wallet) tgToCustomer(cust, `💰 Coong vừa ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví tiền của bạn. Bạn có thể dùng để thanh toán đơn hàng nhé!`, APP_URL, 'Đặt hàng');
         toast(wallet ? `Đã ${type === 'income' ? 'nạp' : 'chuyển'} ${fmt(n)}đ vào ví ${custName}` : type === 'income' ? 'Đã ghi khoản thu' : 'Đã ghi khoản chi', true);
         // thêm mới: ở lại trang để nhập tiếp khoản khác
@@ -404,7 +406,7 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
 
   const remove = async () => {
     if (!(await confirm({ title: 'Xoá khoản này?', msg: `${txName(edit)} · ${fmt(edit.amount)}`, ok: 'Xoá', danger: true }))) return;
-    try { await removeTx(edit.id); toast('Đã xoá khoản', true); onBack(); } catch (e) { toast(errText(e)); }
+    try { await (branch ? deleteBranchTx(branch.slug, edit.id) : removeTx(edit.id)); toast('Đã xoá khoản', true); onBack(); } catch (e) { toast(errText(e)); }
   };
 
   if (picking) return <CustomerPicker users={users} selected={cust ? { phone: cust } : null} onBack={() => setPicking(false)} onPick={(u) => { setCust(u.phone === cust ? '' : u.phone); setPicking(false); }} />;
@@ -433,7 +435,7 @@ function AddTx({ users, onBack, initial = 'expense', edit }) {
         <div className="a-chips wrap w-chips">{EXPENSE_CATS.map((c) => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}</div>
       )}
       {/* Chi: ô ghi chú chỉ hiện khi chọn Khác. Thu: ô Lý do */}
-      {(
+      {!branch && (
         <button className="a-card h o-cust" onClick={() => setPicking(true)} aria-label="Chọn khách">
           <span className="grow o-clabel">Khách hàng</span>
           <b className={`a-t ${cust ? '' : 'y'}`}>{custName || 'Chọn khách'}</b>

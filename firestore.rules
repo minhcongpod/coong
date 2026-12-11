@@ -27,8 +27,21 @@ service cloud.firestore {
     function myBranch() {
       return get(/databases/$(database)/documents/users/$(myPhone())).data.get('branch', '');
     }
+    // PIN của thiết bị phải khớp PIN hiện tại: admin đặt lại PIN thì máy cũ của chủ chi nhánh bị khoá ngay
     function isBranch() {
-      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'branch';
+      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'branch'
+        && get(/databases/$(database)/documents/devices/$(request.auth.uid)).data.pin
+          == get(/databases/$(database)/documents/pins/$(myPhone())).data.pin;
+    }
+    // Chủ chi nhánh tự tạo PIN lần đầu (hoặc sau khi admin đặt lại): chi nhánh đang chờ PIN (pinSet == false),
+    // cùng một lần ghi tạo PIN, mở khoá máy này và đánh dấu pinSet = true. Admin không biết PIN.
+    function branchFirstPin(phone) {
+      let u = get(/databases/$(database)/documents/users/$(phone)).data;
+      let d = getAfter(/databases/$(database)/documents/devices/$(request.auth.uid)).data;
+      return signedIn() && u.role == 'branch'
+        && get(/databases/$(database)/documents/branches/$(u.branch)).data.get('pinSet', true) == false
+        && getAfter(/databases/$(database)/documents/branches/$(u.branch)).data.pinSet == true
+        && d.phone == phone && d.pin == request.resource.data.pin;
     }
     // Đơn có món của chi nhánh mình (đơn ghi sẵn danh sách chi nhánh ở trường branches)
     function isBranchOrder(d) {
@@ -141,7 +154,7 @@ service cloud.firestore {
 
     match /pins/{phone} {
       allow read: if false;
-      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone)
+      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone) || branchFirstPin(phone)
         || (isBranch() && !exists(/databases/$(database)/documents/users/$(phone))
           && getAfter(/databases/$(database)/documents/users/$(phone)).data.role == 'customer'));
       allow update: if validPin(request.resource.data.pin) && (isAdmin() || isOwner(phone) || nameReset(phone));
@@ -172,9 +185,26 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if isAdmin();
       allow write: if isAdmin();
+      // chủ chi nhánh tự cài chuyển khoản (pay: QR, tên, số TK) và Telegram nhận thông báo (tgChat) của chi nhánh mình
+      allow update: if isBranch() && myBranch() == slug
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay', 'tgChat']);
+      // chủ chi nhánh tạo PIN lần đầu: chỉ được bật pinSet, cùng lần ghi với PIN mới và thiết bị của mình
+      allow update: if signedIn() && resource.data.get('pinSet', true) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinSet', 'pinAt'])
+        && request.resource.data.pinSet == true
+        && !exists(/databases/$(database)/documents/pins/$(resource.data.ownerPhone))
+        && existsAfter(/databases/$(database)/documents/pins/$(resource.data.ownerPhone))
+        && getAfter(/databases/$(database)/documents/devices/$(request.auth.uid)).data.phone == resource.data.ownerPhone;
       // Sổ thu chi riêng của chi nhánh, tách hẳn khỏi sổ của quán
       match /tx/{id} {
         allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+      }
+      // sao lưu riêng của chi nhánh
+      match /backups/{id} {
+        allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+        match /parts/{part} {
+          allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+        }
       }
     }
 
@@ -231,6 +261,22 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && (request.resource.data.status in ['brewing', 'completed']
             || (request.resource.data.status == 'cancelled' && resource.data.paid == false)))
+        // Đơn chỉ có món chi nhánh: chủ chi nhánh huỷ đơn đã thanh toán, ghi Đã hoàn và tự trả tiền cho khách (không qua ví của quán)
+        || (isBranchOrder(resource.data)
+          && resource.data.get('hasShop', true) == false
+          && resource.data.paid == true
+          && resource.data.get('refunded', false) == false
+          && resource.data.status != 'cancelled'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.refunded == true
+          && request.resource.data.refundMethod == 'direct'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'refunded', 'refundAmount', 'refundedAt', 'refundMethod']))
+        // Đơn chỉ có món của chi nhánh (hasShop false): chủ chi nhánh tự xác nhận / bỏ xác nhận thanh toán (không đụng ví khách)
+        || (isBranchOrder(resource.data)
+          && resource.data.get('hasShop', true) == false
+          && resource.data.get('payMethod', '') != 'wallet'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'paymentStatus', 'paidAt', 'claimConfirmed'])
+          && request.resource.data.paid is bool)
         || (isOwner(resource.data.customerPhone)
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
@@ -247,7 +293,11 @@ service cloud.firestore {
           && resource.data.paid == false
           && request.resource.data.paymentStatus == 'awaiting'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus']));
-      allow delete: if isAdmin();
+      allow delete: if isAdmin()
+        // chủ chi nhánh xoá đơn chỉ có món của mình (đơn trả bằng ví thì phải đã huỷ/hoàn trước)
+        || (isBranchOrder(resource.data) && resource.data.get('hasShop', true) == false
+          && (resource.data.get('payMethod', '') != 'wallet' || resource.data.paid == false
+            || resource.data.status == 'cancelled' || resource.data.get('refunded', false) == true));
     }
 
     // Ví tiền của khách: chủ quán nạp (khoản thu gắn tên khách); khách chỉ được trừ tiền khi đặt đơn bằng ví
@@ -265,6 +315,8 @@ service cloud.firestore {
         && refundOrder(id).paid == true
         && refundOrder(id).status == 'pending'
         && refundOrder(id).get('refunded', false) == false
+        // đơn chỉ có món chi nhánh: chi nhánh tự hoàn tiền cho khách, không cộng vào ví của quán
+        && refundOrder(id).get('hasShop', true) != false
         && refundOrderAfter(id).status == 'cancelled'
         && refundOrderAfter(id).refunded == true;
     }
