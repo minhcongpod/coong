@@ -608,3 +608,15 @@ button.a-card:active{transform:scale(.97)}
 .tg-sel svg{right:16px}
 .tg-list{display:flex;flex-direction:column;gap:10px;padding:12px;font-size:14px;color:#fff}
 .tg-hint{color:var(--mute);font-size:13px;line-height:1.4}
+
+/* Quản lý chi nhánh theo Figma 578-3668 */
+.b-form .a-body{gap:8px}
+.b-card{flex:none;display:flex;flex-direction:column;gap:12px;padding:16px 24px;border-radius:32px;background:var(--s10);color:#fff}
+.b-card hr{border:0;border-top:1px solid rgba(255,255,255,.1);margin:0}
+.b-line{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700;line-height:normal}
+.b-line>span{flex:none;white-space:nowrap}
+.b-line input{flex:1;min-width:0;background:none;border:0;outline:0;padding:0;font:inherit;color:#fff;text-align:right;caret-color:#fff}
+.b-line input:disabled{color:var(--mute)}
+.b-line input::placeholder{color:var(--mute)}
+.b-link{text-align:left;font-size:14px;font-weight:700;line-height:normal;color:rgba(255,255,255,.5);word-break:break-all;padding:0}
+.b-head{flex:none;margin:12px 0 0;font-size:18px;font-weight:700;line-height:normal;color:#fff}

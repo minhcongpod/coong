@@ -38,7 +38,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
-    ['i-s-user', 'Quản lý chi nhánh', 'branches'],
+    ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
@@ -63,7 +63,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
         )}
         {rows.map(([i, t, k]) => (
           <button key={k} className="s-item" onClick={() => setPage(k)}>
-            <Sym id={i} size={20} />
+            <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
             <b>{t}</b>
             <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
           </button>
