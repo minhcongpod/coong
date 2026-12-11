@@ -1,0 +1,21 @@
+name: Sao lưu dữ liệu hằng ngày
+
+on:
+  schedule:
+    - cron: '0 17 * * *' # 0h giờ Việt Nam (UTC+7)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cài firebase-admin
+        run: npm install --no-save --no-package-lock firebase-admin@13
+      - name: Sao lưu và dọn bản cũ hơn 7 ngày
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COONG_59EDE }}
+        run: node scripts/daily-backup.mjs
