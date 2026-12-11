@@ -13,16 +13,33 @@ import {
 
 const nowIso = () => new Date().toISOString();
 
-// Đăng nhập ẩn danh một lần; mọi hàm bên dưới chờ uid này
-const uidReady = new Promise((resolve, reject) => {
+// Đăng nhập ẩn danh một lần; mọi hàm bên dưới chờ uid này.
+// Nếu lần đầu lỗi mạng thì KHÔNG nhớ lỗi mãi (trước đây promise bị reject vĩnh viễn nên khách phải tải lại trang): lần gọi sau thử lại.
+let uidPromise = null;
+const startAuth = () => new Promise((resolve, reject) => {
   const unsub = onAuthStateChanged(auth, (user) => {
     if (user) { unsub(); resolve(user.uid); return; }
-    signInAnonymously(auth).catch(reject);
-  });
+    signInAnonymously(auth).catch((e) => { unsub(); reject(e); });
+  }, (e) => { unsub(); reject(e); });
 });
+const getUid = () => {
+  if (!uidPromise) uidPromise = startAuth().catch((e) => { uidPromise = null; throw e; });
+  return uidPromise;
+};
+getUid().catch(() => {}); // khởi động sớm
+
+// Thử lại vài lần khi mạng chập chờn (unavailable / offline / hết thời gian)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isNetErr = (e) => e && (['unavailable', 'deadline-exceeded', 'network-request-failed'].some((c) => String(e.code || '').includes(c)) || /offline/i.test(e.message || ''));
+const retry = async (fn, tries = 3) => {
+  for (let i = 0; ; i++) {
+    try { return await fn(); }
+    catch (e) { if (i >= tries - 1 || !isNetErr(e)) throw e; await sleep(800 * (i + 1)); }
+  }
+};
 
 // Thiết bị này đang mở khóa cho SĐT nào (null nếu chưa); chỉ lấy bản máy chủ đã chấp nhận
-const currentDevice = () => uidReady.then((uid) => new Promise((resolve, reject) => {
+const currentDevice = () => getUid().then((uid) => new Promise((resolve, reject) => {
   const unsub = watchDevice(uid, (d) => { unsub(); resolve(d); }, (e) => { unsub(); reject(e); });
 }));
 
@@ -33,7 +50,7 @@ window.CoongQR = { vietQR, qrMatrix };
 window.CoongFX = { fireworks };
 
 window.CoongAPI = {
-  ready: uidReady,
+  ready: getUid(),
 
   /** SĐT đã mở khóa trên máy này, kèm hồ sơ; null nếu cần đăng nhập */
   async session() {
@@ -44,11 +61,11 @@ window.CoongAPI = {
   },
 
   // phải đăng nhập ẩn danh xong mới đọc được hồ sơ (luật: get cần signedIn)
-  lookup: async (phone) => { await uidReady; return getUser(phone); },
+  lookup: (phone) => retry(async () => { await getUid(); return getUser(phone); }),
 
   /** Mở khóa bằng PIN. Trả về false nếu PIN sai. */
   async signIn(phone, pin) {
-    const uid = await uidReady;
+    const uid = await getUid();
     if (await currentDevice()) await lockDevice(uid);
     try { await unlockDevice(uid, phone, pin); return true; }
     catch (e) { if (isWrongPin(e)) return false; throw e; }
@@ -56,7 +73,7 @@ window.CoongAPI = {
 
   /** Khách mới: tạo tài khoản, PIN và mở khóa thiết bị trong một lần ghi */
   async register(phone, name, pin) {
-    const uid = await uidReady;
+    const uid = await getUid();
     if (await currentDevice()) await lockDevice(uid);
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', phone), { name, role: 'customer' });
@@ -66,14 +83,14 @@ window.CoongAPI = {
     tgToAdmin(`📣 Khách mới: ${name} · ${phone}`, null); // không kèm link
   },
 
-  async signOut() { await lockDevice(await uidReady); },
+  async signOut() { await lockDevice(await getUid()); },
 
   setPin,
   rename: updateUserName,
 
   /** Quên PIN: tự đặt PIN mới bằng SĐT + tên đặt hàng rồi đăng nhập luôn. Trả về false nếu tên không khớp. */
   async resetPin(phone, name, pin) {
-    const uid = await uidReady;
+    const uid = await getUid();
     if (await currentDevice()) await lockDevice(uid);
     try { await resetPinByName(uid, phone, name, pin); return true; }
     catch (e) { if (isWrongPin(e)) return false; throw e; }
