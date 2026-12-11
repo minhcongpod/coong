@@ -482,18 +482,17 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 #detail[data-id=camcha] .opts{left:28.5px}
 #detail[data-id=camcha] .opt[data-k=tag]{margin-bottom:13px}
 #detail[data-id=camcha] .opt[data-k=sweet]{margin-top:16px}
-#detail[data-id=camcha] .back,#detail[data-id=camcha] .cartbtn{color:#495708;box-sizing:border-box;border:1px solid #fff}
-#detail[data-id=camcha] .dadd{color:#fff;box-sizing:border-box;border:1px solid #fff}
-#detail[data-id=camcha] .dadd::before{display:none}
+#detail[data-id=camcha] .back,#detail[data-id=camcha] .cartbtn{color:#495708;box-sizing:border-box;border:1px solid rgba(255,255,255,.3)}
+#detail[data-id=camcha] .dadd{color:#fff}
 #detail[data-id=camcha] .chip{width:40px;height:40px;border:1px solid rgba(255,255,255,.3);box-sizing:border-box;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 #detail[data-id=camcha] .chip.on{border-color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
 #detail[data-id=camcha] .chip.wide{width:auto;padding:0 11.75px}
 #detail[data-id=camcha] .chip.wide[data-v="1"]{padding:0 10px}
 #detail[data-id=camcha] .qty span{color:#fff}
-#detail[data-id=camcha] .spin{background-size:100% 100%;filter:none;animation:none}
+#detail[data-id=camcha] .spin{--glow:transparent;--glow0:transparent}
 .opt[data-k=tag] span{display:inline-block;background:#fff;color:#96b114;font-size:12px;font-weight:700;line-height:15px;padding:4px 8px;border-radius:100px}
 .opt[data-k=milk]>div{flex-direction:column;align-items:flex-start}
-.card[data-id=camcha] .cup img{filter:none;animation:none}
+.card[data-id=camcha] .cup img{--glow:transparent;--glow0:transparent}
 /* Cacao (Noel, theo Figma): thẻ đỏ có ảnh tuyết, viền vàng nhạt, nút + đỏ viền vàng, ruy-băng SEASONAL và đống tuyết dưới ly */
 .card[data-id=cacao]{--t:#fff;--ib:rgba(255,255,255,.2);--ic:#fff}
 .card[data-id=cacao] .surf{border-radius:32px;overflow:hidden}
@@ -954,7 +953,7 @@ const DRINKS = [
    cardShade:'linear-gradient(0deg,rgba(172,11,11,0) 56.036%,rgba(172,11,11,.9) 93.103%),linear-gradient(-90deg,rgba(172,11,11,.8) 1.0549%,rgba(172,11,11,0) 13.984% 73.103%,rgba(172,11,11,.8) 94.586%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.2) 71.138%,#8e0000 100.89%)',
    bgShade:'radial-gradient(ellipse 50% 50% at 50% 50%,rgba(58,0,16,0) 60%,rgba(58,0,16,.264) 100%),linear-gradient(0deg,rgba(172,11,11,0) 73.09%,rgba(172,11,11,.72) 100%),linear-gradient(-90deg,rgba(172,11,11,0) 51.759%,rgba(172,11,11,.64) 67.335%,rgba(172,11,11,.8) 100%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.64) 71.138%,rgba(172,11,11,.8) 100.89%)'},
   /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Thanh trùng / Yến mạch) và Ngọt 100 / 50 */
-  {id:'camcha', name:'Camcha', price:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:199.1/310, spinH:310, spinX:271, detailImg:'camcha-detail', cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
+  {id:'camcha', name:'Camcha', price:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
    card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'url(/camcha-bg.webp) center/cover no-repeat #748d00'},
 ];
 /* Cacao: nền thẻ và nền chi tiết cùng một ảnh, chỉ khác khung cắt và lớp phủ đỏ */
@@ -995,7 +994,7 @@ let Z = 10;   /* stacking order for screens opened on top of each other */
 /* preload the drink photos so the detail screen is ready */
 DRINKS.forEach(d => { const i = new Image(); i.src = d.id + '.webp'; if (i.decode) i.decode().catch(() => {}); });
 if (DRINKS.some(d => d.xmas)) { const i = new Image(); i.src = '/cacao-bg.webp'; }
-['/camcha-card.webp', '/camcha-bg.webp', '/camcha-detail.webp'].forEach(u => { const i = new Image(); i.src = u; });
+['/camcha-card.webp', '/camcha-bg.webp'].forEach(u => { const i = new Image(); i.src = u; });
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 /* ---------- stage scaling ---------- */
@@ -1215,7 +1214,7 @@ function centerDetail(){
   const tb = 46 + 19 + o.offsetHeight;
   if (DRINKS[cur].tag) {   /* Camcha theo Figma: khối tên + nhãn + option cao 317px, cốc lệch xuống 7px */
     const T = Math.round(c - 17 - 158.5);
-    t.style.top = T + 'px'; o.style.top = (T + 60) + 'px'; spin.style.top = (T + 7) + 'px'; return;
+    t.style.top = T + 'px'; o.style.top = (T + 60) + 'px'; spin.style.top = Math.round(T + 7 + (310 - DRINKS[cur].spinH)/2) + 'px'; return;
   }
   t.style.top = Math.round(c - tb/2) + 'px'; o.style.top = Math.round(c - tb/2 + 65) + 'px';
   spin.style.top = Math.round(c - (DRINKS[cur].spinH || 310)/2) + 'px';
