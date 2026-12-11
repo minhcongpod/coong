@@ -35,7 +35,8 @@ const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao', camcha: 
 const shortOf = (name) => SHORT[kindOf(name)] || name;
 const THUMB = { den: '/den.webp', nau: '/nau.webp', bac: '/bac.webp', cacao: '/cacao.webp', camcha: '/camcha.webp' };
 
-export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {} }) {
+// branch: chủ chi nhánh đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví, không ghi sổ quán)
+export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {}, branch }) {
   // quán bật Hết hàng hoặc đang ngoài giờ mở cửa: 3 món hiện Hết hàng, không mở được món
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
@@ -54,7 +55,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const [sheet, setSheet] = useState(-1); // dòng đang chỉnh trong giỏ
   const homeRef = useRef(null);
   const [wallets, setWallets] = useState({}); // số dư ví tiền của từng khách
-  useEffect(() => watchWallets(setWallets, () => {}), []);
+  useEffect(() => (branch ? undefined : watchWallets(setWallets, () => {})), [branch]);
   const bal = customer ? wallets[customer.phone] || 0 : 0;
 
   const items = menu
@@ -101,12 +102,12 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
       status: 'completed',
       paid: pay !== 'debt',
       payMethod: pay,
-      byShop: true, // chủ quán đặt hộ khách: đơn chưa thanh toán không trừ Ví của quán
+      ...(branch ? { byBranch: branch.slug } : { byShop: true }), // chủ quán đặt hộ khách: đơn chưa thanh toán không trừ Ví của quán
     };
     if (pay !== 'debt') { order.paymentStatus = 'confirmed'; order.paidAt = new Date().toISOString(); }
     try {
       const made = await createOrder(order);
-      if (pay !== 'debt' && pay !== 'wallet') await recordPaidOrder({ ...order, id: made.id }, `#${String(made.no).padStart(4, '0')}`).catch(() => {});
+      if (!branch && pay !== 'debt' && pay !== 'wallet') await recordPaidOrder({ ...order, id: made.id }, `#${String(made.no).padStart(4, '0')}`).catch(() => {});
       // cả 3 cách thanh toán đều sang màn Đặt hàng thành công
       setPage({ done: { id: made.id, no: made.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
       setLines([]); setPay('debt'); setNote(''); setCustomer(null); setSheet(-1);
@@ -120,7 +121,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   }
   if (page && page.edit) {
     const done = (u) => { setCustomer((c) => (c && c.phone === page.edit.phone ? (u ? { ...c, ...u } : null) : c)); setPage('pick'); };
-    return <EditCustomerForm customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} />;
+    return <EditCustomerForm customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
   }
   if (page === 'pick') {
     return (
@@ -163,7 +164,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
           <span className="m"><Icon n="right" size={24} /></span>
         </button>
         <div className="o-methods" role="radiogroup">
-          {[...METHODS, ['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']].map(([k, label, sym]) => (
+          {[...METHODS, ...(branch ? [] : [['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']])].map(([k, label, sym]) => (
             <button key={k} className={`o-method ${pay === k ? 'on' : ''}`} role="radio" aria-checked={pay === k} onClick={() => setPay(k)}>
               <Sym id={sym} size={24} />
               <span className="grow">{label}</span>

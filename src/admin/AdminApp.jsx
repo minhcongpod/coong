@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
+import { getSetup, getBranch, watchBranch, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
 import HistoryTab, { tellCustomer } from './HistoryTab.jsx';
 import WalletTab from './WalletTab.jsx';
 import SettingsTab from './SettingsTab.jsx';
+import BranchWallet from './BranchWallet.jsx';
+import { RESERVED_SLUGS } from './Branches.jsx';
 import { LOGO_PATH } from './logo.js';
 
 const FW = 390, FH = 700;
@@ -45,6 +47,13 @@ function Device({ children }) {
   );
 }
 
+// /admin/{slug}: trang riêng của chủ chi nhánh ngoài (các đường dẫn như /admin/order, /admin/wallet vẫn là link của chủ quán)
+const pathSlug = () => {
+  if (!/^\/admin\//.test(window.location.pathname)) return '';
+  const seg = window.location.pathname.replace(/^\/admin\/?/, '').split('/').filter(Boolean)[0] || '';
+  return seg && !RESERVED_SLUGS.includes(seg) ? seg : '';
+};
+
 export default function AdminApp() {
   return <Device><UIProvider><Gate /></UIProvider></Device>;
 }
@@ -68,6 +77,8 @@ function Gate() {
   const [uid, setUid] = useState(null);
   const [adminPhone, setAdminPhone] = useState(null);
   const [device, setDevice] = useState(undefined);
+  const slug = useRef(pathSlug()).current;
+  const [branch, setBranch] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +88,13 @@ function Gate() {
         return;
       }
       try {
+        if (slug) {
+          const b = await getBranch(slug);
+          if (cancelled) return;
+          if (!b) { setErrorText('Không tìm thấy chi nhánh'); return setStage('error'); }
+          setBranch(b); setUid(user.uid); setAdminPhone(b.ownerPhone);
+          return;
+        }
         const setup = await getSetup();
         if (cancelled) return;
         if (!setup) { setErrorText('Quán chưa được thiết lập'); return setStage('error'); }
@@ -113,11 +131,11 @@ function Gate() {
       </Center>
     );
   }
-  if (stage === 'locked') return <Login onLogin={login} />;
-  return <Shell adminPhone={adminPhone} onLogout={() => lockDevice(uid)} />;
+  if (stage === 'locked') return <Login onLogin={login} title={branch ? branch.name : ''} />;
+  return <Shell adminPhone={adminPhone} branch={branch} onLogout={() => lockDevice(uid)} />;
 }
 
-function Login({ onLogin }) {
+function Login({ onLogin, title }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -144,7 +162,7 @@ function Login({ onLogin }) {
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="a-title">Chào Coong</h1>
+          <h1 className="a-title">{title || 'Chào Coong'}</h1>
           <p className="a-sub">Nhập mã PIN nào!</p>
         </div>
         <div key={errN} className={errN ? 'a-shake' : ''} style={{ display: 'flex', gap: 8, position: 'relative' }} onClick={() => document.getElementById('a-pin').focus()}>
@@ -170,7 +188,7 @@ const NavIcon = ({ k }) => <Sym id={TAB_SYM[k]} size={32} />;
 
 const NAV = [['history', 'Đơn hàng'], ['order', 'Menu'], ['wallet', 'Ví tiền'], ['settings', 'Cài đặt']];
 
-export function Shell({ adminPhone, onLogout }) {
+export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const { toast } = useUI();
   const [tab, setTabState] = useState('history'); // nhập PIN xong vào thẳng tab Đơn hàng
   const [leaving, setLeaving] = useState(null);
@@ -219,11 +237,13 @@ export function Shell({ adminPhone, onLogout }) {
   const [txs, setTxs] = useState([]);
 
   const [shop, setShop] = useState({});
+  // chủ chi nhánh: hồ sơ chi nhánh theo thời gian thực (Hết hàng, tên)
+  const [branch, setBranchLive] = useState(branch0);
   const got = useRef({ menu: false, shop: false, seeded: false });
   // thêm món Cacao vào menu thật một lần (khi đã tải xong menu và cấu hình quán)
   useEffect(() => {
     const g = got.current;
-    if (!g.menu || !g.shop || g.seeded || shop.cacaoSeeded) return;
+    if (branch || !g.menu || !g.shop || g.seeded || shop.cacaoSeeded) return;
     g.seeded = true;
     if (menu.some((m) => /ca ?cao/i.test(m.name || ''))) return;
     seedCacao().catch(() => { g.seeded = false; });
@@ -232,7 +252,7 @@ export function Shell({ adminPhone, onLogout }) {
   const camchaSeeding = useRef(false);
   useEffect(() => {
     const g = got.current;
-    if (!g.menu || !g.shop || camchaSeeding.current || shop.camchaSeeded) return;
+    if (branch || !g.menu || !g.shop || camchaSeeding.current || shop.camchaSeeded) return;
     camchaSeeding.current = true;
     if (menu.some((m) => /cam ?cha|matcha/i.test(m.name || ''))) return;
     seedCamcha().catch(() => { camchaSeeding.current = false; });
@@ -240,14 +260,14 @@ export function Shell({ adminPhone, onLogout }) {
   // Camcha đã thêm lúc còn một giá 29.000: đổi sang Thanh trùng 25.000 / Yến mạch 29.000 (một lần)
   const camchaFix = useRef(false);
   useEffect(() => {
-    if (camchaFix.current || !got.current.menu) return;
+    if (branch || camchaFix.current || !got.current.menu) return;
     const ex = menu.find((m) => /cam ?cha|matcha/i.test(m.name || ''));
     if (ex && ex.price === 29000 && typeof ex.oatPrice !== 'number') { camchaFix.current = true; saveMenuItem({ id: ex.id, price: 25000, oatPrice: 29000 }).catch(() => { camchaFix.current = false; }); }
   }, [menu]);
   // một lần: đưa khoản thu của đơn đã xác nhận về ngày tạo đơn (khoản cũ ghi theo ngày xác nhận)
   const migrating = useRef(false);
   useEffect(() => {
-    if (migrating.current || !got.current.shop || shop.payDateMigrated || !orders || !orders.length || !txs.length) return;
+    if (branch || migrating.current || !got.current.shop || shop.payDateMigrated || !orders || !orders.length || !txs.length) return;
     migrating.current = true;
     migratePayDates(orders, txs).then((n) => { if (n) toast(`Đã chuyển ${n} khoản thu về ngày tạo đơn`, true); }).catch(() => { migrating.current = false; });
   }, [orders, txs, shop]);
@@ -300,7 +320,14 @@ export function Shell({ adminPhone, onLogout }) {
 
   useEffect(() => {
     const fail = (e) => toast(errText(e));
-    const subs = [
+    const subs = branch0 ? [
+      // chủ chi nhánh: chỉ đơn có món của chi nhánh, không có sổ thu chi của quán
+      watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
+      watchBranchOrders(branch0.slug, setOrders, fail),
+      watchUsers(setUsers, fail),
+      watchShop((s) => { got.current.shop = true; setShop(s); }, fail),
+      watchBranch(branch0.slug, (b) => b && setBranchLive(b), fail),
+    ] : [
       watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
       watchOrders(null, true, setOrders, fail),
       watchUsers(setUsers, fail),
@@ -310,10 +337,10 @@ export function Shell({ adminPhone, onLogout }) {
     return () => subs.forEach((u) => u && u());
   }, [toast]);
 
-  const pending = (orders || []).filter((o) => o.status === 'pending').length;
-  const claims = claimGroups(orders || []).length;
+  const pending = branch ? 0 : (orders || []).filter((o) => o.status === 'pending').length;
+  const claims = branch ? 0 : claimGroups(orders || []).length;
   // Link từ Telegram: /admin/order/#1234, /admin/wallet, /admin/menu/bac, /admin/account (?pay=SĐT mở trang chưa thanh toán của khách)
-  const deep = useRef((() => {
+  const deep = useRef(branch0 ? null : (() => {
     const seg = window.location.pathname.replace(/^\/(admin|quanly)/, '').split('/').filter(Boolean);
     return { a: seg[0] || '', b: seg[1] || '', h: decodeURIComponent(window.location.hash.slice(1)), pay: new URLSearchParams(window.location.search).get('pay'), ok: new URLSearchParams(window.location.search).get('xacnhan') === '1' };
   })());
@@ -341,20 +368,30 @@ export function Shell({ adminPhone, onLogout }) {
   const openClaim = (phone) => { setNotif(false); setPayFocus({ phone, n: Date.now() }); setTab('wallet'); };
   // tên khách luôn theo hồ sơ hiện tại, không theo tên lúc đặt đơn
   // tên khách lấy theo tài khoản hiện tại; khách đã bị xoá thì hiện số điện thoại đặt hàng
-  const named = useMemo(() => (orders || []).map((o) => {
+  // chi nhánh: mỗi đơn chỉ giữ phần món của chi nhánh (số tiền cũng chỉ tính phần đó)
+  const mineIds = useMemo(() => (branch ? new Set(menu.filter((m) => m.branch === branch.slug).map((m) => m.id)) : null), [menu, branch]);
+  const mineNames = useMemo(() => (branch ? new Set(menu.filter((m) => m.branch === branch.slug).map((m) => m.name)) : null), [menu, branch]);
+  const scoped = useMemo(() => {
+    if (!branch || orders === null) return orders;
+    return orders.map((o) => {
+      const items = (o.items || []).filter((x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name)));
+      return { ...o, items, totalAmount: items.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0) };
+    }).filter((o) => o.items.length);
+  }, [orders, branch, mineIds, mineNames]);
+  const named = useMemo(() => (scoped || []).map((o) => {
     if (!users) return o;
     const u = users[o.customerPhone];
     if (!u) return { ...o, customerName: phoneText(o.customerPhone) || o.customerName };
     return u.name && u.name !== o.customerName ? { ...o, customerName: u.name } : o;
-  }), [orders, users]);
-  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: pending + claims, onBell: () => setNotif(true), onPay: openClaim };
+  }), [scoped, users]);
+  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: branch ? () => setTab('history') : () => setNotif(true), onPay: openClaim, branch };
 
   return (
     <>
       {veil && <Splash out={ready} />}
       <div className="a-tab" ref={(e) => { panes.current.order = e; }} hidden={tab !== 'order' && leaving !== 'order'}><OrderTab {...data} dive={dive} onTrack={(id) => { setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
       <div className="a-tab" ref={(e) => { panes.current.history = e; }} hidden={tab !== 'history' && leaving !== 'history'}><HistoryTab {...data} track={track} onClose={() => { const t = backTo.current; backTo.current = null; if (t) { setTab(t); return true; } return false; }} onGoOrder={() => setTab('order')} /></div>
-      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}><WalletTab {...data} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
+      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}>{branch ? <BranchWallet {...data} branch={branch} /> : <WalletTab {...data} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} />}</div>
       <div className="a-tab" ref={(e) => { panes.current.settings = e; }} hidden={tab !== 'settings' && leaving !== 'settings'}><SettingsTab {...data} adminPhone={adminPhone} onLogout={onLogout} /></div>
       {notif && (
         <div className="a-tab a-over">
@@ -365,7 +402,7 @@ export function Shell({ adminPhone, onLogout }) {
         {NAV.map(([k, label]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => { backTo.current = null; setTab(k); }} aria-label={label} title={label}>
             <NavIcon k={k} />
-            {k === 'history' && pending > 0 && <span key={pending} className="a-badge pop">{pending}</span>}
+            {k === 'history' && (branch ? data.unread : pending) > 0 && <span key={branch ? data.unread : pending} className="a-badge pop">{branch ? data.unread : pending}</span>}
           </button>
         ))}
       </nav>
