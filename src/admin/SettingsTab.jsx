@@ -113,7 +113,7 @@ function MenuList({ menu, shop, onBack, onOpen }) {
         return (
           <div key={m.id} className="s-dishcard" role="button" tabIndex={0} onClick={() => onOpen(m)}>
             <span className="s-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
-            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}{kind && shop.startDrink === kind && <em className="s-first">Hiện đầu tiên</em>}</b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
+            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}{kind && shop.startDrink === kind && <em className="s-first">Ưu tiên</em>}</b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
             <span className="s-ctl">
               <Toggle on={on} onChange={(v) => flip(m, v)} label={`${m.name} còn hàng`} />
               <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
@@ -163,7 +163,7 @@ function EditDish({ dish, shop, onBack }) {
       {milk && <Row label="Giá yến mạch"><input type="tel" inputMode="numeric" placeholder="0" value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} aria-label="Giá sữa yến mạch" /></Row>}
       {!milk && <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>}
       <div className="s-row"><span>Còn hàng</span><Toggle on={on} onChange={setOn} label="Còn hàng" /></div>
-      {dkind && <div className="s-row"><span>Hiện đầu tiên ở trang chủ</span><Toggle on={first} onChange={setFirst} label="Hiện đầu tiên ở trang chủ" /></div>}
+      {dkind && <div className="s-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div>}
     </Page>
   );
 }
