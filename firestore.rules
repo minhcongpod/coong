@@ -231,6 +231,16 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && (request.resource.data.status in ['brewing', 'completed']
             || (request.resource.data.status == 'cancelled' && resource.data.paid == false)))
+        // Đơn chỉ có món chi nhánh: chủ chi nhánh huỷ đơn đã thanh toán kèm hoàn tiền vào ví khách (ví ghi refund = đơn này cùng lần ghi)
+        || (isBranchOrder(resource.data)
+          && resource.data.get('hasShop', true) == false
+          && resource.data.paid == true
+          && resource.data.get('refunded', false) == false
+          && resource.data.status != 'cancelled'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.refunded == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'refunded', 'refundAmount', 'refundedAt'])
+          && getAfter(/databases/$(database)/documents/wallets/$(resource.data.customerPhone)).data.refund == orderId)
         // Đơn chỉ có món của chi nhánh (hasShop false): chủ chi nhánh tự xác nhận / bỏ xác nhận thanh toán (không đụng ví khách)
         || (isBranchOrder(resource.data)
           && resource.data.get('hasShop', true) == false
@@ -253,7 +263,11 @@ service cloud.firestore {
           && resource.data.paid == false
           && request.resource.data.paymentStatus == 'awaiting'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus']));
-      allow delete: if isAdmin();
+      allow delete: if isAdmin()
+        // chủ chi nhánh xoá đơn chỉ có món của mình (đơn trả bằng ví thì phải đã huỷ/hoàn trước)
+        || (isBranchOrder(resource.data) && resource.data.get('hasShop', true) == false
+          && (resource.data.get('payMethod', '') != 'wallet' || resource.data.paid == false
+            || resource.data.status == 'cancelled' || resource.data.get('refunded', false) == true));
     }
 
     // Ví tiền của khách: chủ quán nạp (khoản thu gắn tên khách); khách chỉ được trừ tiền khi đặt đơn bằng ví
@@ -274,9 +288,26 @@ service cloud.firestore {
         && refundOrderAfter(id).status == 'cancelled'
         && refundOrderAfter(id).refunded == true;
     }
+    function branchRefund(phone, id) {
+      return isBranch() && id is string
+        && refundOrder(id).customerPhone == phone
+        && isBranchOrder(refundOrder(id))
+        && refundOrder(id).get('hasShop', true) == false
+        && refundOrder(id).paid == true
+        && refundOrder(id).get('refunded', false) == false
+        && refundOrderAfter(id).status == 'cancelled'
+        && refundOrderAfter(id).refunded == true;
+    }
     match /wallets/{phone} {
       allow read: if isOwner(phone) || isAdmin();
       allow write: if isAdmin();
+      // Chủ chi nhánh hoàn tiền khi huỷ đơn đã thanh toán chỉ có món của chi nhánh: cộng đúng số tiền đơn, một lần
+      allow create: if branchRefund(phone, request.resource.data.refund)
+        && request.resource.data.keys().hasOnly(['balance', 'refund'])
+        && request.resource.data.balance == refundOrder(request.resource.data.refund).totalAmount;
+      allow update: if branchRefund(phone, request.resource.data.refund)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'refund'])
+        && request.resource.data.balance - resource.data.balance == refundOrder(request.resource.data.refund).totalAmount;
       allow create: if isOwner(phone)
         && request.resource.data.keys().hasOnly(['balance', 'refund'])
         && validRefund(phone, request.resource.data.refund)

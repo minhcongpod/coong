@@ -375,3 +375,9 @@ export const deleteBranchTx = (slug, id) => deleteDoc(doc(db, 'branches', slug, 
 // Chủ chi nhánh xác nhận / bỏ xác nhận thanh toán đơn chỉ có món của chi nhánh (không ghi vào sổ thu chi của quán)
 export const markPaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: nowIso(), claimConfirmed: o.paymentStatus === 'awaiting' });
 export const markUnpaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: false, paymentStatus: null, paidAt: null, claimConfirmed: false });
+// Chủ chi nhánh xoá đơn chỉ có món của chi nhánh (không đụng sổ thu chi của quán). Đơn đã trả bằng ví mà chưa hoàn
+// thì phải huỷ trước (huỷ sẽ hoàn tiền vào ví khách).
+export const deleteOrderBranch = async (o) => {
+  if (walletPaid(o) && o.status !== 'cancelled' && !o.refunded) throw new Error('Huỷ đơn trước để hoàn tiền vào ví khách');
+  await deleteDoc(doc(db, 'orders', o.id));
+};
