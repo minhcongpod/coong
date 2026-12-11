@@ -1089,7 +1089,9 @@ const cards = DRINKS.map((d,i) => {
 });
 
 /* lúc mới mở app, món theo mùa (Cacao) nằm chính giữa; không có thì món thứ hai như cũ */
-const START = Math.max(0, DRINKS.findIndex(d => d.xmas)) || 1;
+let savedStart = ''; try { savedStart = localStorage.getItem('coong-start') || ''; } catch (e) {}
+const START0 = Math.max(0, DRINKS.findIndex(d => d.xmas)) || 1;
+const START = Math.max(0, DRINKS.findIndex(d => d.id === savedStart)) || (DRINKS.some(d => d.id === savedStart) ? 0 : START0);
 let pos = START, target = START, vel = 0, raf = 0;
 const CARD_S = 1;
 const MID_W = 300, SIDE_W = 250, SIDE_STEP = MID_W/2 + 10 + SIDE_W/2;   /* 270px-wide artwork shown 300px in the middle and 250px beside it, 10px gap */
@@ -1200,6 +1202,18 @@ $('#lastClose').addEventListener('click', () => {
 /* ---------- detail state ---------- */
 const detail = $('#detail'), spin = $('#spin');
 let cur = START, qty = 1, frame = 0, cart = 0;
+/* chủ quán chọn món ưu tiên (meta/shop.startDrink): đổi vị trí khi khách chưa lướt hay mở món nào; lần mở sau nhớ sẵn ở localStorage */
+let shownStart = START;
+function applyStartDrink(){
+  const id = shop.startDrink || '';
+  try { id ? localStorage.setItem('coong-start', id) : localStorage.removeItem('coong-start'); } catch (e) {}
+  let i = DRINKS.findIndex(d => d.id === id);
+  if (i < 0) i = START0;
+  if (i === shownStart) return;
+  if (cur !== shownStart || Math.round(pos) !== shownStart) return;
+  shownStart = i;
+  cancelAnimationFrame(raf); vel = 0; pos = target = cur = i; layout(); if (!RM) idle();
+}
 const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
 /* giá gốc theo loại sữa: Camcha thanh trùng = price, yến mạch = oat */
 const baseOf = (d, o) => (d.milk && o.milk && d.oat) ? d.oat : d.price;
@@ -1215,7 +1229,7 @@ function centerDetail(){
   const tb = 46 + 19 + o.offsetHeight;
   if (DRINKS[cur].tag) {   /* Camcha theo Figma: khối tên + nhãn + option cao 317px, cốc lệch xuống 7px */
     const T = Math.round(c - 17 - 158.5 - 6);
-    t.style.top = T + 'px'; o.style.top = (T + 60) + 'px'; spin.style.top = Math.round(T + 19 + (310 - DRINKS[cur].spinH)/2) + 'px'; return;
+    t.style.top = T + 'px'; o.style.top = (T + 60) + 'px'; spin.style.top = Math.round(T + 39 + (310 - DRINKS[cur].spinH)/2) + 'px'; return;
   }
   t.style.top = Math.round(c - tb/2) + 'px'; o.style.top = Math.round(c - tb/2 + 65) + 'px';
   spin.style.top = Math.round(c - (DRINKS[cur].spinH || 310)/2) + 'px';
@@ -2536,7 +2550,7 @@ function startSession(s){
     stopMenu = a.watchMenu(applyMenu, () => {});
     if (stopWallet) stopWallet(); stopWallet = a.watchWallet(s.phone, b => { walletBal = b; renderWallet(); }, () => {});
     /* theme do admin chọn (meta/shop.theme) áp dụng cho mọi app khách */
-    if (stopShop) stopShop(); stopShop = a.watchShop(s2 => { shop = s2 || {}; if (shop.theme && shop.theme !== document.documentElement.dataset.theme) setTheme(shop.theme); applyMenu(lastMenu); }, () => {});
+    if (stopShop) stopShop(); stopShop = a.watchShop(s2 => { shop = s2 || {}; applyStartDrink(); if (shop.theme && shop.theme !== document.documentElement.dataset.theme) setTheme(shop.theme); applyMenu(lastMenu); }, () => {});
   });
 }
 function endSession(){

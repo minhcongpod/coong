@@ -29,8 +29,8 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'hours') return <Hours shop={shop} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
-  if (page === 'menu') return <MenuList menu={mine} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
-  if (page && page.dish) return <EditDish dish={page.dish} onBack={() => setPage('menu')} />;
+  if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
+  if (page && page.dish) return <EditDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
 
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
@@ -112,7 +112,7 @@ function SoldText({ value }) {
   );
 }
 
-function MenuList({ menu, onBack, onOpen }) {
+function MenuList({ menu, shop, onBack, onOpen }) {
   const { toast } = useUI();
   const flip = async (m, v) => { try { await saveMenuItem({ id: m.id, active: v }); } catch (e) { toast(errText(e)); } };
   return (
@@ -123,7 +123,7 @@ function MenuList({ menu, onBack, onOpen }) {
         return (
           <div key={m.id} className="s-dishcard" role="button" tabIndex={0} onClick={() => onOpen(m)}>
             <span className="s-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
-            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}</b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
+            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="s-dtitle">{kind && shop.startDrink === kind && <svg className="s-first" viewBox="0 0 24 24" width="18" height="18" aria-label="Ưu tiên"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>}<span className="a-ell">{m.name}</span></b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
             <span className="s-ctl">
               <Toggle on={on} onChange={(v) => flip(m, v)} label={`${m.name} còn hàng`} />
               <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
@@ -138,7 +138,7 @@ function MenuList({ menu, onBack, onOpen }) {
 
 const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
 
-function EditDish({ dish, onBack }) {
+function EditDish({ dish, shop, branch, onBack }) {
   const { toast } = useUI();
   const isNew = !dish.id;
   const [name, setName] = useState(dish.name || '');
@@ -147,6 +147,8 @@ function EditDish({ dish, onBack }) {
   const [oat, setOat] = useState(typeof dish.oatPrice === 'number' ? String(dish.oatPrice) : (milk ? '29000' : ''));
   const [upsize, setUpsize] = useState(String(typeof dish.upsize === 'number' ? dish.upsize : XL_EXTRA));
   const [on, setOn] = useState(dish.active !== false);
+  const dkind = dish.id ? kindOfItem(dish) : '';
+  const [first, setFirst] = useState(!!dkind && shop.startDrink === dkind);
 
   const save = async () => {
     const p = Number(price);
@@ -155,6 +157,7 @@ function EditDish({ dish, onBack }) {
     try {
       const kind = dish.id ? kindOfItem(dish) : '';
       await saveMenuItem({ id: dish.id, name: name.trim(), ...(kind ? { kind } : {}), price: p, ...(milk ? { oatPrice: Number(oat) || p } : {}), upsize: Number(upsize) || 0, active: on, ...(isNew ? { cost: 0 } : {}) });
+      if (dkind && first !== (shop.startDrink === dkind)) await saveShop({ startDrink: first ? dkind : null });
       toast('Đã lưu', true); onBack();
     } catch (e) { toast(errText(e)); }
   };
@@ -170,6 +173,7 @@ function EditDish({ dish, onBack }) {
       {milk && <Row label="Giá yến mạch"><input type="tel" inputMode="numeric" placeholder="0" value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} aria-label="Giá sữa yến mạch" /></Row>}
       {!milk && <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>}
       <div className="s-row"><span>Còn hàng</span><Toggle on={on} onChange={setOn} label="Còn hàng" /></div>
+      {dkind && !branch && <div className="s-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div>}
     </Page>
   );
 }

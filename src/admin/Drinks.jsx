@@ -102,9 +102,11 @@ const MID_W = 300, SIDE_W = 250; // thẻ giữa 300px, thẻ bên 250px (hình 
 const N_SIDE = MID_W / 2 + 10 + SIDE_W / 2; // 10px khe
 
 // ---------------- Trang chủ: 3 thẻ, kéo ngang, 3 chấm ----------------
-export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, onCart, onBell, onOpen, sold, soldText }, ref) {
+export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, onCart, onBell, onOpen, sold, soldText, startId }, ref) {
   const N = items.length;
-  const START = Math.max(0, items.findIndex((it) => it.meta.xmas)) || Math.min(1, Math.max(0, N - 1));   /* món theo mùa (Cacao) nằm giữa khi mở app */
+  const dflt = Math.max(0, items.findIndex((it) => it.meta.xmas)) || Math.min(1, Math.max(0, N - 1));
+  const pick = startId ? items.findIndex((it) => it.id === startId) : -1;
+  const START = pick >= 0 ? pick : dflt;   /* món chủ quán đặt ưu tiên, không có thì món theo mùa */   /* món theo mùa (Cacao) nằm giữa khi mở app */
   const openRef = useRef(onOpen); openRef.current = onOpen;
   const carRef = useRef(null), dotsRef = useRef(null), cards = useRef([]);
   const partsRef = useRef({});
