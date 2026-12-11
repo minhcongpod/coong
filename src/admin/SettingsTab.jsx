@@ -453,7 +453,7 @@ function Backup({ adminPhone, onBack }) {
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
-              <b className="a-t">{fmtBk(bk.createdAt)}</b>
+              <b className="a-t">{fmtBk(bk.createdAt)}{bk.auto ? ' · tự động' : ''}</b>
               <span className="a-s">{bk.orders} đơn · {bk.transactions} thu chi · {bk.customers} khách · {bk.menu} món</span>
             </button>
           ))}
@@ -467,7 +467,7 @@ function Backup({ adminPhone, onBack }) {
     <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>
-          Lưu đơn hàng, thu chi, khách hàng, menu và giờ mở cửa ngay trên Firebase, không cần tải file về. Không gồm mã PIN và token Telegram. Nên sao lưu mỗi tuần.
+          Lưu đơn hàng, thu chi, khách hàng, menu và giờ mở cửa ngay trên Firebase, không cần tải file về. Không gồm mã PIN và token Telegram. Mỗi ngày lúc 0h hệ thống tự sao lưu và giữ 7 ngày gần nhất; bạn vẫn có thể sao lưu thủ công bất cứ lúc nào.
         </p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
