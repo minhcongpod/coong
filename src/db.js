@@ -98,6 +98,14 @@ export const seedCacao = async () => {
   await batch.commit();
 };
 
+// Món Camcha (matcha): thêm vào menu thật một lần duy nhất (id cố định 'camcha', cờ meta/shop.camchaSeeded), như Cacao.
+export const seedCamcha = async () => {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'menu', 'camcha'), { name: 'Camcha', price: 29000, cost: 0, upsize: 0, active: true });
+  batch.set(doc(db, 'meta', 'shop'), { camchaSeeded: true }, { merge: true });
+  await batch.commit();
+};
+
 export const seedMenu = async (items) => {
   const batch = writeBatch(db);
   items.forEach(({ id, ...item }) => batch.set(doc(collection(db, 'menu')), item));

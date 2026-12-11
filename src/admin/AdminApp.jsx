@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, migratePayDates } from '../db';
+import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -227,6 +227,15 @@ export function Shell({ adminPhone, onLogout }) {
     g.seeded = true;
     if (menu.some((m) => /ca ?cao/i.test(m.name || ''))) return;
     seedCacao().catch(() => { g.seeded = false; });
+  }, [menu, shop]);
+  // thêm món Camcha vào menu thật một lần, giống Cacao
+  const camchaSeeding = useRef(false);
+  useEffect(() => {
+    const g = got.current;
+    if (!g.menu || !g.shop || camchaSeeding.current || shop.camchaSeeded) return;
+    camchaSeeding.current = true;
+    if (menu.some((m) => /cam ?cha|matcha/i.test(m.name || ''))) return;
+    seedCamcha().catch(() => { camchaSeeding.current = false; });
   }, [menu, shop]);
   // một lần: đưa khoản thu của đơn đã xác nhận về ngày tạo đơn (khoản cũ ghi theo ngày xác nhận)
   const migrating = useRef(false);
