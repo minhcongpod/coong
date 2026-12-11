@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { watchBranches, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
 import { APP_URL } from '../telegram';
+import { PayFields, cleanPay } from './BranchPay.jsx';
 import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText } from './ui.jsx';
 
 // Quản lý chi nhánh: chủ quán ngoài gửi món lên app bán. Mỗi chi nhánh có trang riêng coongcafe.web.app/admin/{slug},
@@ -42,6 +43,7 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
   const isNew = !branch;
   const [name, setName] = useState(branch ? branch.name : '');
   const slug = branch ? branch.slug : slugify(name);
+  const [pay, setPay] = useState(branch ? branch.pay || {} : {});
   const [pinSet, setPinSet] = useState(branch ? branch.pinSet !== false : false);
   const [picked, setPicked] = useState(() => menu.filter((m) => branch && m.branch === branch.slug).map((m) => m.id));
   const [error, setError] = useState('');
@@ -60,8 +62,8 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
     }
     setBusy(true);
     try {
-      if (isNew) await createBranch({ slug, name: name.trim(), menuIds: picked });
-      else await updateBranch(branch, { name: name.trim(), menuIds: picked, allMenu: menu });
+      if (isNew) await createBranch({ slug, name: name.trim(), menuIds: picked, pay: cleanPay(pay) });
+      else await updateBranch(branch, { name: name.trim(), menuIds: picked, allMenu: menu, pay: cleanPay(pay) });
       toast(isNew ? 'Đã tạo. Gửi link cho chủ chi nhánh để tự tạo PIN' : 'Đã lưu', true); onBack();
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
@@ -94,6 +96,8 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
             : <small>Chưa tạo PIN</small>}
         </div>
       )}
+      <h2 className="b-head">Thanh toán chuyển khoản</h2>
+      <PayFields value={pay} onChange={setPay} />
       <h2 className="b-head">Menu chi nhánh</h2>
       {menu.map((m) => {
         const other = m.branch && (!branch || m.branch !== branch.slug) ? m.branch : null;

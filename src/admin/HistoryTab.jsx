@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid } from '../db';
+import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid } from '../db';
 
 // Chủ chi nhánh chỉ tự xác nhận thanh toán đơn chỉ có món của chi nhánh (không có món của quán)
 const payable = (o, branch) => !branch || o.hasShop === false;
 const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })));
 const unpayOf = (o, branch) => (branch ? markUnpaidBranch(o) : markUnpaid(o));
-// Huỷ đơn: quán và chủ chi nhánh (với đơn chỉ có món chi nhánh) huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả;
-// đơn có cả món của quán thì chủ chi nhánh chỉ huỷ được khi chưa thanh toán
-const cancelOf = (o, branch) => (payable(o, branch) ? cancelOrderRefund(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
+// Huỷ đơn: quán huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả. Chủ chi nhánh (đơn chỉ có món chi nhánh) huỷ đơn đã trả thì
+// ghi Đã hoàn và tự trả tiền trực tiếp cho khách, không qua ví của quán; đơn có cả món của quán chỉ huỷ được khi chưa thanh toán
+const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
+  : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
@@ -79,7 +80,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
@@ -204,7 +205,7 @@ function OrderDetail({ o, onBack, users, branch }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });

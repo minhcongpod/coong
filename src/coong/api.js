@@ -1,6 +1,6 @@
 // Cầu nối giữa giao diện Coong (index.html, JS thuần) và Firebase.
 // Giao diện gọi window.CoongAPI; mọi đọc/ghi đi qua src/db.js như app chủ quán.
-import { APP_URL, tgToAdmin, tgToCustomer, getTgCfg, peekTgCfg, itemsText, tgDebtText, getTgChat, setTgChat, clearTgChat, tgNewCode, tgDeepLink, tgWaitChat, tgFindChat, tgSetPending, tgClearPending, tgGetPending } from '../telegram';
+import { APP_URL, tgToAdmin, tgToBranch, tgToCustomer, getTgCfg, peekTgCfg, itemsText, tgDebtText, getTgChat, setTgChat, clearTgChat, tgNewCode, tgDeepLink, tgWaitChat, tgFindChat, tgSetPending, tgClearPending, tgGetPending } from '../telegram';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { doc, writeBatch, increment, runTransaction } from 'firebase/firestore';
 import { auth, db } from '../firebase';
@@ -8,7 +8,7 @@ import { vietQR, qrMatrix } from './qr';
 import { fireworks } from './fireworks';
 import {
   getUser, watchDevice, unlockDevice, lockDevice, watchMenu, watchOrders, watchShop,
-  createOrder, updateOrder, watchWallet, updateUserName, setPin, resetPinByName,
+  createOrder, updateOrder, watchWallet, updateUserName, setPin, resetPinByName, branchesOfItems, hasShopItems, getBranch,
 } from '../db';
 
 const nowIso = () => new Date().toISOString();
@@ -107,33 +107,44 @@ window.CoongAPI = {
     const ref = await createOrder(order);
     const its = itemsText(order.items);
     const wl = order.payMethod === 'wallet' ? ' (đã trả bằng ví tiền)' : '';
-    tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/?xacnhan=1#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
+    // đơn chỉ có món chi nhánh (giỏ đã tách theo bên bán): báo cho chủ chi nhánh, không báo quán
+    const brs = branchesOfItems(order.items);
+    if (brs.length && !hasShopItems(order.items)) tgToBranch(brs[0], `📣 ${order.customerName} đã đặt ${its}.`, `${APP_URL}/admin/${brs[0]}`, 'Xác nhận ngay');
+    else tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/?xacnhan=1#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
     tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
     return { id: ref.id, no: ref.no };
   },
   /** Khách tự huỷ đơn đang chờ. Đơn đã thanh toán (ví, hoặc chuyển khoản/tiền mặt quán đã xác nhận) được hoàn đủ vào ví,
-   * trong một transaction + cờ refunded nên không hoàn hai lần. Trả về số tiền đã hoàn. */
+   * trong một transaction + cờ refunded nên không hoàn hai lần. Đơn chỉ có món chi nhánh: không cộng ví của quán,
+   * chi nhánh tự hoàn tiền trực tiếp. Trả về { back: số tiền đã hoàn vào ví, direct: số tiền chi nhánh sẽ hoàn }. */
   cancelOrder: async (id, info) => {
-    const refunded = await runTransaction(db, async (tx) => {
+    let branch = '';
+    const r = await runTransaction(db, async (tx) => {
       const ref = doc(db, 'orders', id), snap = await tx.get(ref);
       if (!snap.exists()) throw new Error('order/missing');
       const o = snap.data(), amount = o.totalAmount || 0;
       if (o.status !== 'pending') { const e = new Error('order/started'); e.code = 'permission-denied'; throw e; }
-      if (!o.paid || o.refunded || !(amount > 0)) { tx.update(ref, { status: 'cancelled' }); return 0; }
+      branch = o.hasShop === false && o.branches && o.branches[0] ? o.branches[0] : '';
+      if (!o.paid || o.refunded || !(amount > 0)) { tx.update(ref, { status: 'cancelled' }); return { back: 0, direct: 0 }; }
+      if (branch) { tx.update(ref, { status: 'cancelled', refunded: true }); return { back: 0, direct: amount }; }
       const wref = doc(db, 'wallets', o.customerPhone), w = await tx.get(wref);
       tx.update(ref, { status: 'cancelled', refunded: true });
       if (w.exists()) tx.update(wref, { balance: (w.data().balance || 0) + amount, refund: id });
       else tx.set(wref, { balance: amount, refund: id });
-      return amount;
+      return { back: amount, direct: 0 };
     });
-    // khách tự huỷ: Telegram không nhắn lại cho khách, chỉ báo quán
-    if (info) tgToAdmin(`❌ ${info.name} đã hủy đơn ${info.items || info.code}.${refunded ? ` Đã hoàn ${refunded.toLocaleString('vi-VN')}đ vào ví của khách.` : ''}`, `${APP_URL}/admin/order/${info.code}`);
-    return refunded;
+    // khách tự huỷ: Telegram không nhắn lại cho khách, chỉ báo quán (hoặc chủ chi nhánh)
+    if (info && branch) tgToBranch(branch, `❌ ${info.name} đã hủy đơn ${info.items || info.code}.${r.direct ? ` Đơn đã trả ${r.direct.toLocaleString('vi-VN')}đ, nhớ hoàn tiền trực tiếp cho khách.` : ''}`);
+    else if (info) tgToAdmin(`❌ ${info.name} đã hủy đơn ${info.items || info.code}.${r.back ? ` Đã hoàn ${r.back.toLocaleString('vi-VN')}đ vào ví của khách.` : ''}`, `${APP_URL}/admin/order/${info.code}`);
+    return r;
   },
   claimPaid: async (ids, info) => {
     await Promise.all(ids.map((id) => updateOrder(id, { paymentStatus: 'awaiting' })));
-    if (info) tgToAdmin(`📣 ${info.name} báo đã thanh toán ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/wallet${info.phone ? `?pay=${info.phone}` : ''}`, 'Xác nhận ngay');
+    if (info && info.branch) tgToBranch(info.branch, `📣 ${info.name} báo đã chuyển khoản ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/${info.branch}`, 'Xác nhận ngay');
+    else if (info) tgToAdmin(`📣 ${info.name} báo đã thanh toán ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/wallet${info.phone ? `?pay=${info.phone}` : ''}`, 'Xác nhận ngay');
   },
+  /** Tên chi nhánh và thông tin chuyển khoản của chi nhánh ({ name, pay: { qr, name, acc } | null }) */
+  branchPay: (slug) => retry(async () => { await getUid(); const b = await getBranch(slug); return b ? { name: b.name, pay: b.pay || null } : null; }),
 
   /** Telegram: quán đã cài bot chưa, và khách này đã gắn Telegram chưa (nếu khách đã bấm Start mà app bị tạm dừng giữa chừng thì gắn nốt) */
   async tgState(phone) {

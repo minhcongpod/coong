@@ -185,6 +185,9 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if isAdmin();
       allow write: if isAdmin();
+      // chủ chi nhánh tự cài chuyển khoản (pay: QR, tên, số TK) và Telegram nhận thông báo (tgChat) của chi nhánh mình
+      allow update: if isBranch() && myBranch() == slug
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay', 'tgChat']);
       // chủ chi nhánh tạo PIN lần đầu: chỉ được bật pinSet, cùng lần ghi với PIN mới và thiết bị của mình
       allow update: if signedIn() && resource.data.get('pinSet', true) == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinSet', 'pinAt'])
@@ -195,6 +198,13 @@ service cloud.firestore {
       // Sổ thu chi riêng của chi nhánh, tách hẳn khỏi sổ của quán
       match /tx/{id} {
         allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+      }
+      // sao lưu riêng của chi nhánh
+      match /backups/{id} {
+        allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+        match /parts/{part} {
+          allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+        }
       }
     }
 
@@ -251,7 +261,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && (request.resource.data.status in ['brewing', 'completed']
             || (request.resource.data.status == 'cancelled' && resource.data.paid == false)))
-        // Đơn chỉ có món chi nhánh: chủ chi nhánh huỷ đơn đã thanh toán kèm hoàn tiền vào ví khách (ví ghi refund = đơn này cùng lần ghi)
+        // Đơn chỉ có món chi nhánh: chủ chi nhánh huỷ đơn đã thanh toán, ghi Đã hoàn và tự trả tiền cho khách (không qua ví của quán)
         || (isBranchOrder(resource.data)
           && resource.data.get('hasShop', true) == false
           && resource.data.paid == true
@@ -259,8 +269,8 @@ service cloud.firestore {
           && resource.data.status != 'cancelled'
           && request.resource.data.status == 'cancelled'
           && request.resource.data.refunded == true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'refunded', 'refundAmount', 'refundedAt'])
-          && getAfter(/databases/$(database)/documents/wallets/$(resource.data.customerPhone)).data.refund == orderId)
+          && request.resource.data.refundMethod == 'direct'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'refunded', 'refundAmount', 'refundedAt', 'refundMethod']))
         // Đơn chỉ có món của chi nhánh (hasShop false): chủ chi nhánh tự xác nhận / bỏ xác nhận thanh toán (không đụng ví khách)
         || (isBranchOrder(resource.data)
           && resource.data.get('hasShop', true) == false
@@ -305,29 +315,14 @@ service cloud.firestore {
         && refundOrder(id).paid == true
         && refundOrder(id).status == 'pending'
         && refundOrder(id).get('refunded', false) == false
-        && refundOrderAfter(id).status == 'cancelled'
-        && refundOrderAfter(id).refunded == true;
-    }
-    function branchRefund(phone, id) {
-      return isBranch() && id is string
-        && refundOrder(id).customerPhone == phone
-        && isBranchOrder(refundOrder(id))
-        && refundOrder(id).get('hasShop', true) == false
-        && refundOrder(id).paid == true
-        && refundOrder(id).get('refunded', false) == false
+        // đơn chỉ có món chi nhánh: chi nhánh tự hoàn tiền cho khách, không cộng vào ví của quán
+        && refundOrder(id).get('hasShop', true) != false
         && refundOrderAfter(id).status == 'cancelled'
         && refundOrderAfter(id).refunded == true;
     }
     match /wallets/{phone} {
       allow read: if isOwner(phone) || isAdmin();
       allow write: if isAdmin();
-      // Chủ chi nhánh hoàn tiền khi huỷ đơn đã thanh toán chỉ có món của chi nhánh: cộng đúng số tiền đơn, một lần
-      allow create: if branchRefund(phone, request.resource.data.refund)
-        && request.resource.data.keys().hasOnly(['balance', 'refund'])
-        && request.resource.data.balance == refundOrder(request.resource.data.refund).totalAmount;
-      allow update: if branchRefund(phone, request.resource.data.refund)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance', 'refund'])
-        && request.resource.data.balance - resource.data.balance == refundOrder(request.resource.data.refund).totalAmount;
       allow create: if isOwner(phone)
         && request.resource.data.keys().hasOnly(['balance', 'refund'])
         && validRefund(phone, request.resource.data.refund)
