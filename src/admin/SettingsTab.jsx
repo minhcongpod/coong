@@ -113,7 +113,7 @@ function MenuList({ menu, shop, onBack, onOpen }) {
         return (
           <div key={m.id} className="s-dishcard" role="button" tabIndex={0} onClick={() => onOpen(m)}>
             <span className="s-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
-            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}{kind && shop.startDrink === kind && <svg className="s-first" viewBox="0 0 24 24" width="18" height="18" aria-label="Ưu tiên"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>}</b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
+            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="s-title">{kind && shop.startDrink === kind && <svg className="s-first" viewBox="0 0 24 24" width="18" height="18" aria-label="Ưu tiên"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>}<span className="a-ell">{m.name}</span></b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
             <span className="s-ctl">
               <Toggle on={on} onChange={(v) => flip(m, v)} label={`${m.name} còn hàng`} />
               <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
