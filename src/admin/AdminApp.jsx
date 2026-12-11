@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, migratePayDates } from '../db';
+import { getSetup, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -237,6 +237,13 @@ export function Shell({ adminPhone, onLogout }) {
     if (menu.some((m) => /cam ?cha|matcha/i.test(m.name || ''))) return;
     seedCamcha().catch(() => { camchaSeeding.current = false; });
   }, [menu, shop]);
+  // Camcha đã thêm lúc còn một giá 29.000: đổi sang Thanh trùng 25.000 / Yến mạch 29.000 (một lần)
+  const camchaFix = useRef(false);
+  useEffect(() => {
+    if (camchaFix.current || !got.current.menu) return;
+    const ex = menu.find((m) => /cam ?cha|matcha/i.test(m.name || ''));
+    if (ex && ex.price === 29000 && typeof ex.oatPrice !== 'number') { camchaFix.current = true; saveMenuItem({ id: ex.id, price: 25000, oatPrice: 29000 }).catch(() => { camchaFix.current = false; }); }
+  }, [menu]);
   // một lần: đưa khoản thu của đơn đã xác nhận về ngày tạo đơn (khoản cũ ghi theo ngày xác nhận)
   const migrating = useRef(false);
   useEffect(() => {

@@ -24,8 +24,8 @@ const optText = (l) => {
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
-const unitOf = (l) => l.price + (l.o.upsize ? l.extra : 0);
-const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, extra: extraOf(m), qty, o: { ...o } });
+const unitOf = (l) => (l.kind === 'camcha' && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0);
+const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), qty, o: { ...o } });
 const mergeLines = (ls) => ls.reduce((acc, l) => {
   const j = acc.findIndex((x) => sameLine(x, l));
   if (j < 0) acc.push(l); else acc[j] = { ...acc[j], qty: Math.min(99, acc[j].qty + l.qty) };

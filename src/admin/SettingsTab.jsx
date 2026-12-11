@@ -113,7 +113,7 @@ function MenuList({ menu, onBack, onOpen }) {
         return (
           <div key={m.id} className="s-dishcard" role="button" tabIndex={0} onClick={() => onOpen(m)}>
             <span className="s-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
-            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}</b><small>{fmt(m.price)}</small></span>
+            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="a-ell">{m.name}</b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
             <span className="s-ctl">
               <Toggle on={on} onChange={(v) => flip(m, v)} label={`${m.name} còn hàng`} />
               <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
@@ -132,7 +132,9 @@ function EditDish({ dish, onBack }) {
   const { toast } = useUI();
   const isNew = !dish.id;
   const [name, setName] = useState(dish.name || '');
+  const milk = kindOfItem(dish) === 'camcha';
   const [price, setPrice] = useState(dish.price ? String(dish.price) : '');
+  const [oat, setOat] = useState(typeof dish.oatPrice === 'number' ? String(dish.oatPrice) : (milk ? '29000' : ''));
   const [upsize, setUpsize] = useState(String(typeof dish.upsize === 'number' ? dish.upsize : XL_EXTRA));
   const [on, setOn] = useState(dish.active !== false);
 
@@ -142,7 +144,7 @@ function EditDish({ dish, onBack }) {
     if (!(p > 0)) return toast('Nhập giá bán');
     try {
       const kind = dish.id ? kindOfItem(dish) : '';
-      await saveMenuItem({ id: dish.id, name: name.trim(), ...(kind ? { kind } : {}), price: p, upsize: Number(upsize) || 0, active: on, ...(isNew ? { cost: 0 } : {}) });
+      await saveMenuItem({ id: dish.id, name: name.trim(), ...(kind ? { kind } : {}), price: p, ...(milk ? { oatPrice: Number(oat) || p } : {}), upsize: Number(upsize) || 0, active: on, ...(isNew ? { cost: 0 } : {}) });
       toast('Đã lưu', true); onBack();
     } catch (e) { toast(errText(e)); }
   };
@@ -154,8 +156,9 @@ function EditDish({ dish, onBack }) {
       )}
     >
       <Row label="Tên món"><input type="text" placeholder="Tên món" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} aria-label="Tên món" /></Row>
-      <Row label="Giá bán"><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} aria-label="Giá bán" /></Row>
-      <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>
+      <Row label={milk ? 'Giá thanh trùng' : 'Giá bán'}><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} aria-label="Giá bán" /></Row>
+      {milk && <Row label="Giá yến mạch"><input type="tel" inputMode="numeric" placeholder="0" value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} aria-label="Giá sữa yến mạch" /></Row>}
+      {!milk && <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>}
       <div className="s-row"><span>Còn hàng</span><Toggle on={on} onChange={setOn} label="Còn hàng" /></div>
     </Page>
   );

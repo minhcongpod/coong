@@ -351,7 +351,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const [o, setO] = useState({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 });
   const [qty, setQty] = useState(1);
   const qtyN = useRef(1), busy = useRef(true), adding = useRef(false);
-  const unit = m.price + (o.upsize ? extra : 0);
+  const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0);
   const made = useRef([]);
   const idxRef = useRef(index); idxRef.current = index;
   const closeRef = useRef(null), switchRef = useRef(null), skipBump = useRef(false);

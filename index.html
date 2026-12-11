@@ -952,7 +952,7 @@ const DRINKS = [
    cardShade:'linear-gradient(0deg,rgba(172,11,11,0) 56.036%,rgba(172,11,11,.9) 93.103%),linear-gradient(-90deg,rgba(172,11,11,.8) 1.0549%,rgba(172,11,11,0) 13.984% 73.103%,rgba(172,11,11,.8) 94.586%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.2) 71.138%,#8e0000 100.89%)',
    bgShade:'radial-gradient(ellipse 50% 50% at 50% 50%,rgba(58,0,16,0) 60%,rgba(58,0,16,.264) 100%),linear-gradient(0deg,rgba(172,11,11,0) 73.09%,rgba(172,11,11,.72) 100%),linear-gradient(-90deg,rgba(172,11,11,0) 51.759%,rgba(172,11,11,.64) 67.335%,rgba(172,11,11,.8) 100%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.64) 71.138%,rgba(172,11,11,.8) 100.89%)'},
   /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Thanh trùng / Yến mạch) và Ngọt 100 / 50 */
-  {id:'camcha', name:'Camcha', price:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
+  {id:'camcha', name:'Camcha', price:25000, oat:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
    card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'url(/camcha-bg.webp) center/cover no-repeat #748d00'},
 ];
 /* Cacao: nền thẻ và nền chi tiết cùng một ảnh, chỉ khác khung cắt và lớp phủ đỏ */
@@ -975,7 +975,7 @@ function applyMenu(items){
     /* sold out: the owner switched every menu entry for this drink off */
     const all = items.filter(x => idOf(x) === d.id); d.out = !!(shop && shop.soldOut) || (all.length > 0 && !m); d.sold = closed || d.out;
     if (m && m.name && m.name !== d.name) { d.name = m.name; const c = cards[DRINKS.indexOf(d)]; if (c) { const h = $('h3', c); if (h) h.textContent = d.name; c.setAttribute('aria-label', 'Xem ' + d.name); } }
-    if (m) Object.assign(d, {price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})}); });
+    if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})}); });
   cards.forEach((c, i) => { const d = DRINKS[i]; c.classList.toggle('sold', !!d.sold); $('.pricebar b', c).textContent = soldLabel(d, closed) || fmt(d.price); });
   if (detail.style.visibility === 'visible') $('#dPrice').textContent = fmt(unit()*qty);
   syncBuy(); syncPay();
@@ -1201,7 +1201,9 @@ $('#lastClose').addEventListener('click', () => {
 const detail = $('#detail'), spin = $('#spin');
 let cur = START, qty = 1, frame = 0, cart = 0;
 const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
-const unit = () => DRINKS[cur].price + (opts.upsize ? DRINKS[cur].xl : 0);
+/* giá gốc theo loại sữa: Camcha thanh trùng = price, yến mạch = oat */
+const baseOf = (d, o) => (d.milk && o.milk && d.oat) ? d.oat : d.price;
+const unit = () => baseOf(DRINKS[cur], opts) + (opts.upsize ? DRINKS[cur].xl : 0);
 
 function sizeSpin(){
   const d = DRINKS[cur], h = d.spinH || 310, w = h*d.aspect;
@@ -1692,7 +1694,7 @@ function addToCart(id, q, u, o = O0){
 function cartTotal(){ return cartItems.reduce((n, x) => n + x.qty*x.unit, 0); }
 /* edit a cart line: size, sweetness, ice and quantity; an edit that matches another line merges into it */
 const eSheet = $('#eSheet'), E = {i:-1, o:null, qty:1};
-const lineUnit = (id, o) => drink(id).price + (o.upsize ? drink(id).xl : 0);
+const lineUnit = (id, o) => baseOf(drink(id), o) + (o.upsize ? drink(id).xl : 0);
 function eSync(){
   const it = cartItems[E.i]; if (!it) return;
   $$('.egroup', eSheet).forEach(g => { const k = g.dataset.k, v = k === 'upsize' || k === 'hot' || k === 'milk' ? (E.o[k] || 0) : (E.o[k] || 100);
@@ -1908,7 +1910,7 @@ const PAY = {cash:'Tiền mặt', bank:'Chuyển khoản', debt:'Ghi nợ', wall
 const ST = {wait:'Chờ xác nhận', brew:'Đang chế', done:'Hoàn thành', cancel:'Hủy'};
 const daysAgo = (n, h = 8, m = 30) => { const d = new Date(); d.setDate(d.getDate() - n); if (n) d.setHours(h, m); return d; };
 const O0 = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
-const line = (id, qty = 1, o = O0) => ({id, qty, unit:drink(id).price + (o.upsize ? drink(id).xl : 0), o:{...o}});
+const line = (id, qty = 1, o = O0) => ({id, qty, unit:baseOf(drink(id), o) + (o.upsize ? drink(id).xl : 0), o:{...o}});
 const STATUS = {pending:'wait', brewing:'brew', completed:'done', cancelled:'cancel'};
 /* order number counts up from 1234; older orders without one keep the id-based code */
 const shortCode = d => typeof d.no === 'number' ? String(d.no).padStart(4, '0') : d.id.slice(-6).toUpperCase();
