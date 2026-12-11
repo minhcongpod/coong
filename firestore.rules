@@ -23,6 +23,18 @@ service cloud.firestore {
       return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'admin';
     }
 
+    // Chủ chi nhánh ngoài: tài khoản role 'branch' gắn với một chi nhánh (users/{phone}.branch = slug)
+    function myBranch() {
+      return get(/databases/$(database)/documents/users/$(myPhone())).data.get('branch', '');
+    }
+    function isBranch() {
+      return hasDevice() && get(/databases/$(database)/documents/users/$(myPhone())).data.role == 'branch';
+    }
+    // Đơn có món của chi nhánh mình (đơn ghi sẵn danh sách chi nhánh ở trường branches)
+    function isBranchOrder(d) {
+      return isBranch() && 'branches' in d && myBranch() in d.branches;
+    }
+
     function isOwner(phone) {
       return hasDevice() && myPhone() == phone;
     }
@@ -102,15 +114,26 @@ service cloud.firestore {
     match /users/{phone} {
       // get một người cụ thể: để màn PIN chào đúng tên. list cả danh sách: chỉ chủ quán.
       allow get: if signedIn();
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isBranch();
       allow create: if request.resource.data.name is string
         && ((isAdmin() && request.resource.data.role == 'customer')
+          // admin tạo tài khoản chủ chi nhánh (kèm slug chi nhánh)
+          || (isAdmin() && request.resource.data.role == 'branch'
+            && request.resource.data.branch is string && request.resource.data.branch.size() > 0)
+          // chủ chi nhánh thêm khách mới (chỉ tên + role, PIN tạo cùng lần ghi)
+          || (isBranch() && request.resource.data.role == 'customer'
+            && request.resource.data.keys().hasOnly(['name', 'role'])
+            && request.resource.data.name.size() > 0)
           || (isBootstrap(phone) && request.resource.data.role == 'admin')
           || (request.resource.data.role == 'customer'
             && request.resource.data.keys().hasOnly(['name', 'role'])
             && request.resource.data.name.size() > 0
             && isSelfSignup(phone)));
       allow update: if (isAdmin() && request.resource.data.role == resource.data.role)
+        // chủ chi nhánh chỉ sửa tên khách, không đổi quyền, không xoá
+        || (isBranch() && resource.data.role == 'customer'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string && request.resource.data.name.size() > 0)
         || (isOwner(phone) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
           && request.resource.data.name is string && request.resource.data.name.size() > 0);
       allow delete: if isAdmin() && resource.data.role != 'admin';
@@ -118,7 +141,9 @@ service cloud.firestore {
 
     match /pins/{phone} {
       allow read: if false;
-      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone));
+      allow create: if validPin(request.resource.data.pin) && (isAdmin() || isBootstrap(phone) || isSelfSignup(phone)
+        || (isBranch() && !exists(/databases/$(database)/documents/users/$(phone))
+          && getAfter(/databases/$(database)/documents/users/$(phone)).data.role == 'customer'));
       allow update: if validPin(request.resource.data.pin) && (isAdmin() || isOwner(phone) || nameReset(phone));
       allow delete: if isAdmin();
     }
@@ -136,6 +161,21 @@ service cloud.firestore {
     match /menu/{itemId} {
       allow read: if hasDevice();
       allow write: if isAdmin();
+      // chủ chi nhánh chỉ sửa món admin đã cấp cho chi nhánh mình (trường branch), không thêm/xoá món
+      allow update: if isBranch() && resource.data.get('branch', '') == myBranch()
+        && request.resource.data.get('branch', '') == myBranch()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'oatPrice', 'upsize', 'active']);
+    }
+
+    // Chi nhánh: admin quản lý; ai đăng nhập cũng đọc được 1 chi nhánh (để trang /admin/{slug} biết SĐT chủ), chỉ admin xem danh sách
+    match /branches/{slug} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+      // Sổ thu chi riêng của chi nhánh, tách hẳn khỏi sổ của quán
+      match /tx/{id} {
+        allow read, write: if isAdmin() || (isBranch() && myBranch() == slug);
+      }
     }
 
     // Bộ đếm mã đơn: đơn đầu tiên là #1234, sau đó chỉ được tăng đúng 1 mỗi lần
@@ -158,9 +198,14 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow read: if isAdmin() || (hasDevice() && resource.data.customerPhone == myPhone());
+      allow read: if isAdmin() || (hasDevice() && resource.data.customerPhone == myPhone()) || isBranchOrder(resource.data);
       // Chủ quán đặt đơn hộ khách (gán số điện thoại của khách), có thể đã thanh toán ngay
       allow create: if (isAdmin() && request.resource.data.totalAmount is number && request.resource.data.customerPhone is string)
+        // Chủ chi nhánh đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví)
+        || (isBranch() && validNo()
+          && request.resource.data.totalAmount is number && request.resource.data.customerPhone is string
+          && request.resource.data.payMethod in ['debt', 'cash']
+          && request.resource.data.byBranch == myBranch())
         || (validNo() && hasDevice()
           && request.resource.data.customerPhone == myPhone()
           && request.resource.data.status == 'pending'
@@ -181,6 +226,11 @@ service cloud.firestore {
       // Chủ quán sửa mọi thứ; khách chỉ được tự hủy đơn đang chờ của mình,
       // hoặc báo "đã chuyển khoản" (paymentStatus 'awaiting') cho đơn chưa trả để quán xác nhận
       allow update: if isAdmin()
+        // Chủ chi nhánh đổi trạng thái đơn có món của mình; chỉ huỷ được đơn chưa thanh toán (không phải hoàn tiền)
+        || (isBranchOrder(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && (request.resource.data.status in ['brewing', 'completed']
+            || (request.resource.data.status == 'cancelled' && resource.data.paid == false)))
         || (isOwner(resource.data.customerPhone)
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'

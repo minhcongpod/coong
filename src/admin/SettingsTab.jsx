@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { saveMenuItem, saveShop } from '../db';
+import { saveMenuItem, saveShop, setBranchSoldOut } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
 import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan, THANKS_TPL, thanksText } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
+import Branches from './Branches.jsx';
 
 // Hàng nhập: nhãn bên trái, giá trị bên phải
 const Row = ({ label, children }) => (
@@ -12,42 +13,51 @@ const Row = ({ label, children }) => (
 );
 
 // Tab Cài đặt: quản lý khách hàng, quản lý menu, đăng xuất
-export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell }) {
+// branch: chủ chi nhánh ngoài đăng nhập (chỉ có Hết hàng, Quản lý khách hàng không xoá, Quản lý menu các món được cấp)
+export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell, branch }) {
   const [page, setPage] = useState(null); // customers | newCustomer | { customer } | menu | { dish }
   const { confirm, toast } = useUI();
   const customers = customersOf(users);
   const back = () => setPage(null);
 
-  if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat />;
+  const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
+  if (page === 'branches') return <Branches menu={menu} users={users} onBack={back} />;
+  if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!branch} />;
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
-  if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} />;
+  if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
   if (page === 'hours') return <Hours shop={shop} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
-  if (page === 'menu') return <MenuList menu={menu} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
+  if (page === 'menu') return <MenuList menu={mine} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
   if (page && page.dish) return <EditDish dish={page.dish} onBack={() => setPage('menu')} />;
 
-  const rows = [
+  const rows = branch ? [
+    ['i-s-user', 'Quản lý khách hàng', 'customers'],
+    ['i-s-cup', 'Quản lý menu', 'menu'],
+  ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-theme', 'Theme', 'theme'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
+    ['i-s-user', 'Quản lý chi nhánh', 'branches'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
   ];
-  const flipSold = async (v) => { try { await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
+  const soldOut = branch ? !!branch.soldOut : !!shop.soldOut;
+  // chi nhánh: Hết hàng chỉ tắt các món được cấp cho chi nhánh, không đụng tới món của quán
+  const flipSold = async (v) => { try { if (branch) await setBranchSoldOut(branch.slug, v, mine); else await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
   return (
     <>
-      <div className="w-head"><h1 className="a-title s-title">Cài đặt</h1><BellBtn n={unread} onClick={onBell} /></div>
+      <div className="w-head"><h1 className="a-title s-title">{branch ? branch.name : 'Cài đặt'}</h1><BellBtn n={unread} onClick={onBell} /></div>
       <div className="a-body s-list">
         <div className="s-soldcard">
           <div className="s-sold">
             <Sym id="i-s-soldout" size={20} />
             <b>Hết hàng</b>
-            <Toggle on={!!shop.soldOut} onChange={flipSold} label="Hết hàng" />
+            <Toggle on={soldOut} onChange={flipSold} label="Hết hàng" />
           </div>
-          <SoldText value={shop.soldText} />
+          {!branch && <SoldText value={shop.soldText} />}
         </div>
         {rows.map(([i, t, k]) => (
           <button key={k} className="s-item" onClick={() => setPage(k)}>

@@ -111,7 +111,7 @@ export function NewCustomer({ users, onBack, onCreated }) {
 }
 
 // Sửa khách: đổi tên đặt hàng hoặc xoá khách (số điện thoại là mã tài khoản nên không đổi)
-export function EditCustomerForm({ customer, onBack, onSaved, onDeleted }) {
+export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true }) {
   const { toast, confirm } = useUI();
   const [name, setName] = useState(customer.name);
   const [error, setError] = useState('');
@@ -136,7 +136,7 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted }) {
       className="s-pg s-form" title="Sửa khách hàng" onBack={onBack}
       footer={(
         <div style={{ display: 'flex', gap: 8 }}>
-          <Btn kind="danger" onClick={remove} disabled={busy}>Xoá khách</Btn>
+          {canDelete && <Btn kind="danger" onClick={remove} disabled={busy}>Xoá khách</Btn>}
           <Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>
         </div>
       )}

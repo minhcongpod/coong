@@ -60,7 +60,8 @@ const diffOpts = (o) => {
   }).filter(Boolean);
 };
 
-export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose }) {
+// branch: chủ chi nhánh ngoài xem — chỉ nhận đơn / hoàn thành / huỷ đơn chưa trả; không thu tiền, hoàn tiền, xoá đơn, nhắn Telegram
+export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch }) {
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState(null);
   const closeTimer = useRef(null);
@@ -69,7 +70,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r)).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' && !branch ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
@@ -80,7 +81,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   // nhấn giữ một đơn để xoá
   const press = useRef({ t: 0, fired: false });
   const startPress = (e, o) => {
-    if (e.target.closest('button')) return;
+    if (branch || e.target.closest('button')) return;
     const p = press.current; p.fired = false; clearTimeout(p.t);
     p.t = setTimeout(async () => {
       p.fired = true;
@@ -128,10 +129,10 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                 {diffOpts(o).map((t, i) => <span key={i} className="h-opt">Ghi chú: {t}</span>)}
                 {o.note && <span className="h-note a-ell">{o.note}</span>}
               </span>
-              {(o.status === 'pending' || o.status === 'brewing' || (o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
+              {(o.status === 'pending' || o.status === 'brewing' || (!branch && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
                 <span className="h-act" onClick={(e) => e.stopPropagation()}>
-                  {o.status === 'pending' && <button className="h-b r sq" onClick={() => cancel(o)} aria-label="Huỷ đơn"><Icon n="x" size={28} /></button>}
-                  {o.status !== 'completed' && o.payMethod !== 'wallet' && (
+                  {o.status === 'pending' && !(branch && o.paid) && <button className="h-b r sq" onClick={() => cancel(o)} aria-label="Huỷ đơn"><Icon n="x" size={28} /></button>}
+                  {!branch && o.status !== 'completed' && o.payMethod !== 'wallet' && (
                     <button className={`h-b sq ${paid ? 'yd' : 'y'}`} onClick={() => (paid ? undoPaid(o) : collectPay(o))} aria-label={paid ? 'Hoàn tác thanh toán' : 'Xác nhận thanh toán'}>
                       <Sym id={paid ? 'i-hourglass' : 'i-verified'} size={16} />
                     </button>
@@ -159,7 +160,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
         const away = onClose ? onClose() : false;
         if (away) closeTimer.current = setTimeout(() => setOpenId(null), 500);
         else setOpenId(null);
-      }} users={users} />}
+      }} users={users} branch={branch} />}
     </>
   );
 }
@@ -190,11 +191,11 @@ function FilterBar({ value, onChange }) {
   );
 }
 
-function OrderDetail({ o, onBack, users }) {
+function OrderDetail({ o, onBack, users, branch }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r)).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' && !branch ? cancelOrderRefund(o) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });
@@ -213,7 +214,7 @@ function OrderDetail({ o, onBack, users }) {
       toast(`Đã hoàn ${fmt(r)}đ vào ví khách`, true);
     } catch (e) { toast(errText(e)); }
   };
-  const viaWallet = o.payMethod === 'wallet'; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán
+  const viaWallet = o.payMethod === 'wallet' || !!branch; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
 
   const cancelled = o.status === 'cancelled';
   const steps = cancelled
@@ -239,7 +240,7 @@ function OrderDetail({ o, onBack, users }) {
     footer = (
       <div style={{ display: 'flex', gap: 10 }}>
         {viaWallet
-          ? <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" >Hủy đơn</Btn>
+          ? (branch && o.paid ? null : <Btn kind="danger" onClick={cancel} aria-label="Huỷ đơn" >Hủy đơn</Btn>)
           : <Btn kind="danger" className="xcancel" onClick={cancel} aria-label="Huỷ đơn" style={{ flex: 'none', width: 60, padding: 0 }}><Icon n="x" size={28} /></Btn>}
         {!viaWallet && payBtn(true)}
         <Btn onClick={() => run({ status: 'brewing' })}>Xác nhận</Btn>
@@ -256,7 +257,7 @@ function OrderDetail({ o, onBack, users }) {
       );
   } else if (o.status === 'completed' && !viaWallet) {
     footer = payBtn(false);
-  } else if (cancelled && !o.paid && !o.refunded && o.paymentStatus === 'awaiting') {
+  } else if (!branch && cancelled && !o.paid && !o.refunded && o.paymentStatus === 'awaiting') {
     footer = <Btn kind="yellow" onClick={confirmRefund}><Sym id="i-verified" size={20} />Xác nhận thanh toán</Btn>;
   }
 

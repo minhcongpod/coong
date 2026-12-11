@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, onSnapshot, query, where, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment,
+  collection, doc, getDoc, onSnapshot, query, where, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment, deleteField,
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -14,6 +14,11 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
+// branches/{slug}     { name, ownerPhone, soldOut?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
+// branches/{slug}/tx/{id} { type, amount, note, createdAt }       sổ thu chi riêng của chi nhánh (tách khỏi sổ quán)
+// users/{phone}       role 'branch' kèm branch: slug              tài khoản chủ chi nhánh (đăng nhập bằng PIN ở /admin/{slug})
+// menu/{id}.branch    slug chi nhánh được cấp món này (admin gán)
+// orders/{id}.branches  [slug]                     chi nhánh có món trong đơn (ghi lúc đặt đơn, để chủ chi nhánh chỉ thấy đơn của mình)
 
 const nowIso = () => new Date().toISOString();
 
@@ -61,8 +66,20 @@ export const watchShop = (cb, onError) =>
 
 export const saveShop = (patch) => setDoc(doc(db, 'meta', 'shop'), patch, { merge: true });
 
+// Món mới nhất đã tải (để gắn chi nhánh vào đơn lúc đặt)
+let menuCache = [];
 export const watchMenu = (cb, onError) =>
-  onSnapshot(collection(db, 'menu'), (snap) => cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))), onError);
+  onSnapshot(collection(db, 'menu'), (snap) => { menuCache = toList(snap); cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))); }, onError);
+
+// Chi nhánh có món trong đơn (theo trường branch của món trong menu)
+export const branchesOfItems = (items, menu = menuCache) => {
+  const by = new Map(menu.map((m) => [m.id, m.branch]));
+  return [...new Set((items || []).map((x) => by.get(x.menuId)).filter(Boolean))];
+};
+
+// Đơn có món của một chi nhánh
+export const watchBranchOrders = (slug, cb, onError) =>
+  onSnapshot(query(collection(db, 'orders'), where('branches', 'array-contains', slug)), (snap) => cb(toList(snap).sort(byNewest)), onError);
 
 export const watchOrders = (phone, isAdmin, cb, onError) => {
   const ref = collection(db, 'orders');
@@ -115,7 +132,9 @@ export const seedMenu = async (items) => {
 // --- Đơn hàng ---
 export const FIRST_ORDER_NO = 1234;
 // Mỗi đơn lấy số kế tiếp của bộ đếm trong cùng một giao dịch, nên hai đơn không trùng số
-const nextOrder = (order) => runTransaction(db, async (tx) => {
+const nextOrder = (order0) => runTransaction(db, async (tx) => {
+  const branches = branchesOfItems(order0.items);
+  const order = branches.length ? { ...order0, branches } : order0;
   const counter = doc(db, 'counters', 'orders');
   const snap = await tx.get(counter);
   const no = snap.exists() ? snap.data().n + 1 : FIRST_ORDER_NO;
@@ -292,3 +311,58 @@ export const migratePayDates = async (orders, txs) => {
   await setDoc(doc(db, 'meta', 'shop'), { payDateMigrated: true }, { merge: true });
   return fix.length;
 };
+
+
+// --- Chi nhánh (chủ quán ngoài) ---
+export const getBranch = async (slug) => {
+  const snap = await getDoc(doc(db, 'branches', slug));
+  return snap.exists() ? { slug, ...snap.data() } : null;
+};
+export const watchBranch = (slug, cb, onError) =>
+  onSnapshot(doc(db, 'branches', slug), (snap) => cb(snap.exists() ? { slug, ...snap.data() } : null), onError);
+export const watchBranches = (cb, onError) =>
+  onSnapshot(collection(db, 'branches'), (snap) => cb(toList(snap).map(({ id, ...b }) => ({ slug: id, ...b })).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'))), onError);
+
+// Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh, PIN và các món được cấp, trong một lần ghi
+export const createBranch = async ({ slug, name, ownerName, ownerPhone, pin, menuIds }) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'branches', slug), { name, ownerPhone, createdAt: nowIso() });
+  b.set(doc(db, 'users', ownerPhone), { name: ownerName || name, role: 'branch', branch: slug });
+  b.set(doc(db, 'pins', ownerPhone), { pin });
+  menuIds.forEach((id) => b.update(doc(db, 'menu', id), { branch: slug }));
+  await b.commit();
+};
+// Sửa chi nhánh: tên, tên chủ, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch), PIN mới nếu có
+export const updateBranch = async (br, { name, ownerName, pin, menuIds, allMenu }) => {
+  const b = writeBatch(db);
+  b.update(doc(db, 'branches', br.slug), { name });
+  b.update(doc(db, 'users', br.ownerPhone), { name: ownerName || name });
+  if (pin) b.set(doc(db, 'pins', br.ownerPhone), { pin });
+  allMenu.forEach((m) => {
+    const has = m.branch === br.slug, want = menuIds.includes(m.id);
+    if (want && !has) b.update(doc(db, 'menu', m.id), { branch: br.slug });
+    if (!want && has) b.update(doc(db, 'menu', m.id), { branch: deleteField() });
+  });
+  await b.commit();
+};
+export const deleteBranch = async (br, allMenu) => {
+  const b = writeBatch(db);
+  allMenu.filter((m) => m.branch === br.slug).forEach((m) => b.update(doc(db, 'menu', m.id), { branch: deleteField() }));
+  b.delete(doc(db, 'users', br.ownerPhone));
+  b.delete(doc(db, 'pins', br.ownerPhone));
+  b.delete(doc(db, 'branches', br.slug));
+  await b.commit();
+};
+// Hết hàng của chi nhánh: tắt/bật mọi món được cấp (app khách hiện Hết hàng khi món tắt)
+export const setBranchSoldOut = async (slug, soldOut, items) => {
+  const b = writeBatch(db);
+  b.update(doc(db, 'branches', slug), { soldOut });
+  items.forEach((m) => b.update(doc(db, 'menu', m.id), { active: !soldOut }));
+  await b.commit();
+};
+
+// Sổ thu chi riêng của chi nhánh
+export const watchBranchTx = (slug, cb, onError) =>
+  onSnapshot(collection(db, 'branches', slug, 'tx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
+export const addBranchTx = (slug, tx) => addDoc(collection(db, 'branches', slug, 'tx'), { ...tx, createdAt: nowIso() });
+export const deleteBranchTx = (slug, id) => deleteDoc(doc(db, 'branches', slug, 'tx', id));
