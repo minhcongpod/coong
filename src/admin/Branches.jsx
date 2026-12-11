@@ -91,7 +91,7 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
           <span>Mã PIN</span>
           {pinSet
             ? <button type="button" className="b-reset" onClick={resetPin}>Đặt lại</button>
-            : <small>Chủ chi nhánh chưa tạo</small>}
+            : <small>Chưa tạo PIN</small>}
         </div>
       )}
       <h2 className="b-head">Menu chi nhánh</h2>

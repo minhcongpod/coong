@@ -621,5 +621,5 @@ button.a-card:active{transform:scale(.97)}
 .b-link{text-align:left;font-size:14px;font-weight:700;line-height:normal;color:rgba(255,255,255,.5);word-break:break-all;padding:0}
 .b-head{flex:none;margin:12px 0 0;font-size:18px;font-weight:700;line-height:normal;color:#fff}
 .b-pin{flex-direction:row;align-items:center;justify-content:space-between;font-size:18px;font-weight:700;line-height:normal}
-.b-pin small{font-size:14px;font-weight:700;color:var(--mute)}
+.b-pin small{font-size:16px;font-weight:400;color:var(--mute)}
 .b-reset{color:var(--yellow);font-size:18px;font-weight:700;padding:0}
