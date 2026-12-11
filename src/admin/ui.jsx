@@ -49,6 +49,8 @@ export const kindOf = (name) => {
   const n = (name || '').toLowerCase();
   return n.includes('bạc') ? 'bac' : n.includes('đen') ? 'den' : n.includes('nâu') ? 'nau' : /ca ?cao/.test(n) ? 'cacao' : /cam ?cha|matcha/.test(n) ? 'camcha' : '';
 };
+// Món trong menu: ưu tiên kind lưu khi chủ quán đổi tên, không thì khớp theo tên
+export const kindOfItem = (m) => (m && m.kind) || kindOf(m && m.name);
 export const timeOf = (rec) => (rec.createdAt ? new Date(rec.createdAt) : null);
 export const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const dmy = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;

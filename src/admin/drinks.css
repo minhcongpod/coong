@@ -205,7 +205,7 @@ html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
 .dr .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#fff}
 .dr .card[data-id=camcha] .surf{border-radius:32px;overflow:hidden}
 .dr .card[data-id=camcha] .surf::before{content:"";position:absolute;inset:0;border-radius:inherit;border:.8px solid rgba(255,255,255,.2)}
-.dr .card[data-id=camcha] .cup{top:95.6px;height:235.3px}
+.dr .card[data-id=camcha] .cup{top:95.6px;height:227.3px}
 .dr .card[data-id=camcha] .top{left:17px;right:17px;top:17px;flex-direction:column;gap:2px}
 .dr .card[data-id=camcha] .top h3{line-height:normal}
 .dr .card[data-id=camcha] .row{gap:8px}
@@ -215,13 +215,22 @@ html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
 .dr .card[data-id=camcha] .pricebar::before{background:rgba(255,255,255,.3)}
 .dr .card[data-id=camcha] .pricebar b{color:#fff}
 .dr .card[data-id=camcha] .pricebar span{background:#495708;width:80px;height:52px;padding:0;justify-content:center}
-.dr-detail[data-id=camcha]{--bg1:#e9edb4;--bg2:#748d00;--fg:#000;--title:#495708;--btn:rgba(255,255,255,.3);--chip:rgba(242,236,196,.7);--chipT:#000;--xOn:#000;--valOn:#000;--bulge:rgba(116,141,0,.45);--round:rgba(73,87,8,.7);--price:rgba(116,141,0,.6);--priceT:#fff;--lblc:#000;--pm:#fff;--buy:#fff;--buyT:#495708;background:url(/camcha-bg.webp) 0 0/168.82% 100% no-repeat #748d00}
-.dr-detail[data-id=camcha] .opt label{color:#000;font-size:14px;font-weight:400}
-.dr-detail[data-id=camcha] .back,.dr-detail[data-id=camcha] .cartbtn,.dr-detail[data-id=camcha] .dadd{box-sizing:border-box;border:1px solid #fff}
-.dr-detail[data-id=camcha] .chip{width:40px;height:40px;border:1px solid rgba(255,255,255,.3);box-sizing:border-box}
-.dr-detail[data-id=camcha] .chip.on{border-color:#fff}
-.dr-detail[data-id=camcha] .chip.wide{width:auto;padding:0 12px}
-.dr-detail[data-id=camcha] .dtitle{font-size:38px}
-.dr-detail .opt[data-k=milk]{}.dr-detail .opt[data-k=milk]>div{flex-direction:column;align-items:flex-start}
-
+.dr-detail[data-id=camcha]{--bg1:#e9edb4;--bg2:#748d00;--fg:#495708;--title:#495708;--btn:rgba(255,255,255,.3);--chip:rgba(255,255,255,.3);--chipT:#000;--xOn:#000;--valOn:#000;--bulge:rgba(255,255,255,.3);--round:rgba(73,87,8,.8);--price:rgba(150,177,20,.6);--priceT:#fff;--lblc:#000;--pm:#fff;--buy:#fff;--buyT:#495708;background:url(/camcha-bg.webp) center/cover no-repeat #748d00}
+.dr-detail[data-id=camcha]::before{content:"";position:absolute;left:0;right:0;bottom:-1.5px;height:356px;pointer-events:none;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);-webkit-mask-image:linear-gradient(180deg,transparent,#000 45%);mask-image:linear-gradient(180deg,transparent,#000 45%)}
+.dr-detail[data-id=camcha] .opt label{color:#000;font-size:14px;font-weight:400;line-height:18px;margin-bottom:5px}
+.dr-detail[data-id=camcha] .dtitle{font-size:44px;line-height:56px;left:28.5px}
+.dr-detail[data-id=camcha] .opts{left:28.5px}
+.dr-detail[data-id=camcha] .opt[data-k=tag]{margin-bottom:13px}
+.dr-detail[data-id=camcha] .opt[data-k=sweet]{margin-top:16px}
+.dr-detail[data-id=camcha] .back,.dr-detail[data-id=camcha] .cartbtn{color:#495708;box-sizing:border-box;border:1px solid #fff}
+.dr-detail[data-id=camcha] .dadd{color:#fff;box-sizing:border-box;border:1px solid #fff}
+.dr-detail[data-id=camcha] .dadd::before{display:none}
+.dr-detail[data-id=camcha] .chip{width:40px;height:40px;border:1px solid rgba(255,255,255,.3);box-sizing:border-box;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.dr-detail[data-id=camcha] .chip.on{border-color:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+.dr-detail[data-id=camcha] .chip.wide{width:auto;padding:0 11.75px}
+.dr-detail[data-id=camcha] .chip.wide[data-v="1"]{padding:0 10px}
 .dr-detail[data-id=camcha] .qty span{color:#fff}
+.dr-detail[data-id=camcha] .spin{background-size:100% 100%;filter:none;animation:none}
+.dr-detail .opt[data-k=tag] span{display:inline-block;background:#fff;color:#96b114;font-size:12px;font-weight:700;line-height:15px;padding:4px 8px;border-radius:100px}
+.dr-detail .opt[data-k=milk]>div{flex-direction:column;align-items:flex-start}
+.dr .card[data-id=camcha] .cup img{filter:none;animation:none}

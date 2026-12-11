@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -25,7 +25,7 @@ const optText = (l) => {
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
 const unitOf = (l) => l.price + (l.o.upsize ? l.extra : 0);
-const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOf(m.name), price: m.price, extra: extraOf(m), qty, o: { ...o } });
+const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, extra: extraOf(m), qty, o: { ...o } });
 const mergeLines = (ls) => ls.reduce((acc, l) => {
   const j = acc.findIndex((x) => sameLine(x, l));
   if (j < 0) acc.push(l); else acc[j] = { ...acc[j], qty: Math.min(99, acc[j].qty + l.qty) };
@@ -56,13 +56,13 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const items = menu
     .filter((m) => m.active !== false)
     .sort((a, b) => {
-      const ia = ORDER.indexOf(kindOf(a.name)), ib = ORDER.indexOf(kindOf(b.name));
+      const ia = ORDER.indexOf(kindOfItem(a)), ib = ORDER.indexOf(kindOfItem(b));
       return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib);
     });
   // link /admin/menu/bac: mở thẳng món đó
   useEffect(() => {
     if (!dive || !items.length) return;
-    const i = items.findIndex((m) => kindOf(m.name) === dive.kind);
+    const i = items.findIndex((m) => kindOfItem(m) === dive.kind);
     if (i >= 0) setPage({ detail: i });
   }, [dive, menu]); // eslint-disable-line react-hooks/exhaustive-deps
   // món hết hàng: quán đang tạm hết/ngoài giờ mở cửa, hoặc món đã tắt trong menu
@@ -75,7 +75,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const setQty = (i, d) => setLines((ls) => ls.flatMap((l, k) => (k !== i ? [l] : l.qty + d > 0 ? [{ ...l, qty: Math.min(99, l.qty + d) }] : [])));
   const openCart = () => setPage('cart');
 
-  const drinkText = ['den', 'nau', 'bac', 'cacao', 'camcha'].map((k) => [k, lines.filter((l) => kindOf(l.name) === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k]}`).join(' / ') || `${count}`;
+  const drinkText = ['den', 'nau', 'bac', 'cacao', 'camcha'].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k]}`).join(' / ') || `${count}`;
 
   const place = async () => {
     if (!customer) return toast('Chọn khách');
@@ -86,7 +86,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
       customerPhone: customer.phone,
       customerName: customer.name,
       items: lines.map((l) => ({
-        menuId: l.menuId, name: l.name, price: unitOf(l), cost: 0, quantity: l.qty,
+        menuId: l.menuId, name: l.name, ...(l.kind ? { drink: l.kind } : {}), price: unitOf(l), cost: 0, quantity: l.qty,
         sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
         ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Thanh trùng' } : {}),
         ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
