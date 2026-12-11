@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, deleteOrder, confirmCancelledPaid } from '../db';
+import { updateOrder, cancelOrderRefund, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, confirmCancelledPaid } from '../db';
+
+// Chủ chi nhánh chỉ tự xác nhận thanh toán đơn chỉ có món của chi nhánh (không có món của quán)
+const payable = (o, branch) => !branch || o.hasShop === false;
+const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })));
+const unpayOf = (o, branch) => (branch ? markUnpaidBranch(o) : markUnpaid(o));
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
 
@@ -75,8 +80,8 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
   // nút thanh toán ngay trên card: xác nhận hoặc hoàn tác, giống nút ở chi tiết đơn
-  const collectPay = (o) => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = (o) => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collectPay = (o) => payOf(o, branch).catch((e) => toast(errText(e)));
+  const undoPaid = (o) => unpayOf(o, branch).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
 
   // nhấn giữ một đơn để xoá
   const press = useRef({ t: 0, fired: false });
@@ -129,10 +134,10 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                 {diffOpts(o).map((t, i) => <span key={i} className="h-opt">Ghi chú: {t}</span>)}
                 {o.note && <span className="h-note a-ell">{o.note}</span>}
               </span>
-              {(o.status === 'pending' || o.status === 'brewing' || (!branch && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
+              {(o.status === 'pending' || o.status === 'brewing' || (payable(o, branch) && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
                 <span className="h-act" onClick={(e) => e.stopPropagation()}>
                   {o.status === 'pending' && !(branch && o.paid) && <button className="h-b r sq" onClick={() => cancel(o)} aria-label="Huỷ đơn"><Icon n="x" size={28} /></button>}
-                  {!branch && o.status !== 'completed' && o.payMethod !== 'wallet' && (
+                  {payable(o, branch) && o.status !== 'completed' && o.payMethod !== 'wallet' && (
                     <button className={`h-b sq ${paid ? 'yd' : 'y'}`} onClick={() => (paid ? undoPaid(o) : collectPay(o))} aria-label={paid ? 'Hoàn tác thanh toán' : 'Xác nhận thanh toán'}>
                       <Sym id={paid ? 'i-hourglass' : 'i-verified'} size={16} />
                     </button>
@@ -203,8 +208,8 @@ function OrderDetail({ o, onBack, users, branch }) {
     }
   };
   // bấm là đổi luôn: xác nhận thanh toán (nút vàng đậm) hoặc hoàn tác (nút vàng mờ)
-  const collect = () => markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })).catch((e) => toast(errText(e)));
-  const undoPaid = () => markUnpaid(o).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
+  const collect = () => payOf(o, branch).catch((e) => toast(errText(e)));
+  const undoPaid = () => unpayOf(o, branch).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
   // đơn đã huỷ nhưng khách báo đã chuyển khoản và quán chưa xác nhận: xác nhận đã nhận tiền thì hoàn vào ví khách
   const confirmRefund = async () => {
     if (!(await confirm({ title: `Xác nhận đã nhận ${fmt(o.totalAmount)}đ và hoàn vào ví khách?`, ok: 'Xác nhận' }))) return;
@@ -214,7 +219,7 @@ function OrderDetail({ o, onBack, users, branch }) {
       toast(`Đã hoàn ${fmt(r)}đ vào ví khách`, true);
     } catch (e) { toast(errText(e)); }
   };
-  const viaWallet = o.payMethod === 'wallet' || !!branch; // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
+  const viaWallet = o.payMethod === 'wallet' || !payable(o, branch); // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
 
   const cancelled = o.status === 'cancelled';
   const steps = cancelled

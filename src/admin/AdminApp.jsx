@@ -337,8 +337,6 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     return () => subs.forEach((u) => u && u());
   }, [toast]);
 
-  const pending = branch ? 0 : (orders || []).filter((o) => o.status === 'pending').length;
-  const claims = branch ? 0 : claimGroups(orders || []).length;
   // Link từ Telegram: /admin/order/#1234, /admin/wallet, /admin/menu/bac, /admin/account (?pay=SĐT mở trang chưa thanh toán của khách)
   const deep = useRef(branch0 ? null : (() => {
     const seg = window.location.pathname.replace(/^\/(admin|quanly)/, '').split('/').filter(Boolean);
@@ -368,14 +366,19 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const openClaim = (phone) => { setNotif(false); setPayFocus({ phone, n: Date.now() }); setTab('wallet'); };
   // tên khách luôn theo hồ sơ hiện tại, không theo tên lúc đặt đơn
   // tên khách lấy theo tài khoản hiện tại; khách đã bị xoá thì hiện số điện thoại đặt hàng
-  // chi nhánh: mỗi đơn chỉ giữ phần món của chi nhánh (số tiền cũng chỉ tính phần đó)
-  const mineIds = useMemo(() => (branch ? new Set(menu.filter((m) => m.branch === branch.slug).map((m) => m.id)) : null), [menu, branch]);
-  const mineNames = useMemo(() => (branch ? new Set(menu.filter((m) => m.branch === branch.slug).map((m) => m.name)) : null), [menu, branch]);
+  // Tách đơn theo chủ: chi nhánh chỉ giữ phần món của mình; admin chỉ giữ phần món của quán
+  // (đơn có món chi nhánh mang trường branches; đơn cũ không có trường này là của quán, giữ nguyên).
+  // Số tiền của đơn cũng chỉ tính phần đó, nên Ví tiền / khoản thu của mỗi bên tách riêng.
+  const mineIds = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.id)), [menu, branch]);
+  const mineNames = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.name)), [menu, branch]);
   const scoped = useMemo(() => {
-    if (!branch || orders === null) return orders;
+    if (orders === null) return orders;
+    const inSet = (x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name));
     return orders.map((o) => {
-      const items = (o.items || []).filter((x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name)));
-      return { ...o, items, totalAmount: items.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0) };
+      if (!branch && !(o.branches && o.branches.length)) return o;
+      const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x)));
+      if (items.length === (o.items || []).length) return o;
+      return { ...o, items, fullAmount: o.totalAmount, totalAmount: items.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0) };
     }).filter((o) => o.items.length);
   }, [orders, branch, mineIds, mineNames]);
   const named = useMemo(() => (scoped || []).map((o) => {
@@ -384,6 +387,8 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     if (!u) return { ...o, customerName: phoneText(o.customerPhone) || o.customerName };
     return u.name && u.name !== o.customerName ? { ...o, customerName: u.name } : o;
   }), [scoped, users]);
+  const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
+  const claims = branch ? 0 : claimGroups(named).length;
   const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: branch ? () => setTab('history') : () => setNotif(true), onPay: openClaim, branch };
 
   return (

@@ -204,6 +204,14 @@ await t('chủ chi nhánh xác nhận đơn của mình', assertSucceeds(updateD
 await t('chủ chi nhánh huỷ đơn chưa trả', assertSucceeds(updateDoc(doc(brDb, 'orders/oBr'), { status: 'cancelled' })));
 await t('chủ chi nhánh không huỷ đơn đã trả (cần hoàn tiền)', assertFails(updateDoc(doc(brDb, 'orders/oBrPaid'), { status: 'cancelled' })));
 await t('chủ chi nhánh không đánh dấu đã thanh toán', assertFails(updateDoc(doc(brDb, 'orders/oBr'), { paid: true })));
+await env.withSecurityRulesDisabled(async (c) => {
+  await setDoc(doc(c.firestore(), 'orders/oBrOnly'), { customerPhone: A, items: [], totalAmount: 25000, status: 'completed', paid: false, payMethod: 'debt', branches: ['camcha'], hasShop: false, createdAt: 'x' });
+  await setDoc(doc(c.firestore(), 'orders/oMixed'), { customerPhone: A, items: [], totalAmount: 40000, status: 'completed', paid: false, payMethod: 'debt', branches: ['camcha'], hasShop: true, createdAt: 'x' });
+});
+await t('chủ chi nhánh xác nhận thanh toán đơn chỉ có món chi nhánh', assertSucceeds(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: true, paymentStatus: 'confirmed', paidAt: 'x', claimConfirmed: false })));
+await t('chủ chi nhánh bỏ xác nhận thanh toán', assertSucceeds(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: false, paymentStatus: null, paidAt: null })));
+await t('chủ chi nhánh không xác nhận thanh toán đơn có món của quán', assertFails(updateDoc(doc(brDb, 'orders/oMixed'), { paid: true })));
+await t('chủ chi nhánh không đổi tiền đơn khi xác nhận', assertFails(updateDoc(doc(brDb, 'orders/oBrOnly'), { paid: true, totalAmount: 1 })));
 await t('chủ chi nhánh không sửa đơn của quán', assertFails(updateDoc(doc(brDb, 'orders/oShop'), { status: 'brewing' })));
 await t('chủ chi nhánh không xoá đơn', assertFails(deleteDoc(doc(brDb, 'orders/oBr'))));
 await t('chủ chi nhánh đặt hộ khách (ghi nợ)', assertSucceeds(addDoc(collection(brDb, 'orders'), { customerPhone: A, totalAmount: 25000, status: 'completed', paid: false, payMethod: 'debt', byBranch: 'camcha', branches: ['camcha'], items: [] })));

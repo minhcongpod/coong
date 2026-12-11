@@ -71,6 +71,10 @@ let menuCache = [];
 export const watchMenu = (cb, onError) =>
   onSnapshot(collection(db, 'menu'), (snap) => { menuCache = toList(snap); cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))); }, onError);
 
+const hasShopItems = (items, menu = menuCache) => {
+  const by = new Map(menu.map((m) => [m.id, m.branch]));
+  return (items || []).some((x) => !by.get(x.menuId));
+};
 // Chi nhánh có món trong đơn (theo trường branch của món trong menu)
 export const branchesOfItems = (items, menu = menuCache) => {
   const by = new Map(menu.map((m) => [m.id, m.branch]));
@@ -134,7 +138,8 @@ export const FIRST_ORDER_NO = 1234;
 // Mỗi đơn lấy số kế tiếp của bộ đếm trong cùng một giao dịch, nên hai đơn không trùng số
 const nextOrder = (order0) => runTransaction(db, async (tx) => {
   const branches = branchesOfItems(order0.items);
-  const order = branches.length ? { ...order0, branches } : order0;
+  // hasShop: đơn có món của quán; đơn chỉ có món chi nhánh (hasShop false) thì chủ chi nhánh tự xác nhận thanh toán
+  const order = branches.length ? { ...order0, branches, hasShop: hasShopItems(order0.items) } : order0;
   const counter = doc(db, 'counters', 'orders');
   const snap = await tx.get(counter);
   const no = snap.exists() ? snap.data().n + 1 : FIRST_ORDER_NO;
@@ -161,7 +166,7 @@ export const createOrder = async (order) => {
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)
 export const deleteOrder = async (id, o) => {
   const b = writeBatch(db);
-  if (o && walletPaid(o) && o.status !== 'cancelled' && !o.refunded) b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.totalAmount || 0) }, { merge: true });
+  if (o && walletPaid(o) && o.status !== 'cancelled' && !o.refunded) b.set(doc(db, 'wallets', o.customerPhone), { balance: increment(o.fullAmount ?? o.totalAmount ?? 0) }, { merge: true });
   b.delete(doc(db, 'orders', id));
   b.delete(doc(db, 'transactions', 'pay_' + id));
   await b.commit();
@@ -366,3 +371,7 @@ export const watchBranchTx = (slug, cb, onError) =>
   onSnapshot(collection(db, 'branches', slug, 'tx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
 export const addBranchTx = (slug, tx) => addDoc(collection(db, 'branches', slug, 'tx'), { ...tx, createdAt: nowIso() });
 export const deleteBranchTx = (slug, id) => deleteDoc(doc(db, 'branches', slug, 'tx', id));
+
+// Chủ chi nhánh xác nhận / bỏ xác nhận thanh toán đơn chỉ có món của chi nhánh (không ghi vào sổ thu chi của quán)
+export const markPaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: true, paymentStatus: 'confirmed', paidAt: nowIso(), claimConfirmed: o.paymentStatus === 'awaiting' });
+export const markUnpaidBranch = (o) => updateDoc(doc(db, 'orders', o.id), { paid: false, paymentStatus: null, paidAt: null, claimConfirmed: false });

@@ -231,6 +231,12 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && (request.resource.data.status in ['brewing', 'completed']
             || (request.resource.data.status == 'cancelled' && resource.data.paid == false)))
+        // Đơn chỉ có món của chi nhánh (hasShop false): chủ chi nhánh tự xác nhận / bỏ xác nhận thanh toán (không đụng ví khách)
+        || (isBranchOrder(resource.data)
+          && resource.data.get('hasShop', true) == false
+          && resource.data.get('payMethod', '') != 'wallet'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'paymentStatus', 'paidAt', 'claimConfirmed'])
+          && request.resource.data.paid is bool)
         || (isOwner(resource.data.customerPhone)
           && resource.data.status == 'pending'
           && request.resource.data.status == 'cancelled'
