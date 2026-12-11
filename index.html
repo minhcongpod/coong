@@ -1200,6 +1200,16 @@ $('#lastClose').addEventListener('click', () => {
 /* ---------- detail state ---------- */
 const detail = $('#detail'), spin = $('#spin');
 let cur = START, qty = 1, frame = 0, cart = 0;
+/* chủ quán chọn món hiện đầu tiên (meta/shop.startDrink): chỉ áp lúc mới mở app, khi khách chưa lướt hay mở món nào */
+let startDone = false;
+function applyStartDrink(){
+  if (startDone || !shop.startDrink) return;
+  const i = DRINKS.findIndex(d => d.id === shop.startDrink);
+  if (i < 0) return;
+  startDone = true;
+  if (i === START || cur !== START || Math.round(pos) !== START) return;
+  cancelAnimationFrame(raf); vel = 0; pos = target = cur = i; layout(); if (!RM) idle();
+}
 const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
 /* giá gốc theo loại sữa: Camcha thanh trùng = price, yến mạch = oat */
 const baseOf = (d, o) => (d.milk && o.milk && d.oat) ? d.oat : d.price;
@@ -2536,7 +2546,7 @@ function startSession(s){
     stopMenu = a.watchMenu(applyMenu, () => {});
     if (stopWallet) stopWallet(); stopWallet = a.watchWallet(s.phone, b => { walletBal = b; renderWallet(); }, () => {});
     /* theme do admin chọn (meta/shop.theme) áp dụng cho mọi app khách */
-    if (stopShop) stopShop(); stopShop = a.watchShop(s2 => { shop = s2 || {}; if (shop.theme && shop.theme !== document.documentElement.dataset.theme) setTheme(shop.theme); applyMenu(lastMenu); }, () => {});
+    if (stopShop) stopShop(); stopShop = a.watchShop(s2 => { shop = s2 || {}; applyStartDrink(); if (shop.theme && shop.theme !== document.documentElement.dataset.theme) setTheme(shop.theme); applyMenu(lastMenu); }, () => {});
   });
 }
 function endSession(){
