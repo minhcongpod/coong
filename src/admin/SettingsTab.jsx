@@ -51,14 +51,16 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     <>
       <div className="w-head"><h1 className="a-title s-title">{branch ? branch.name : 'Cài đặt'}</h1><BellBtn n={unread} onClick={onBell} /></div>
       <div className="a-body s-list">
+{!branch && (
         <div className="s-soldcard">
           <div className="s-sold">
             <Sym id="i-s-soldout" size={20} />
             <b>Hết hàng</b>
             <Toggle on={soldOut} onChange={flipSold} label="Hết hàng" />
           </div>
-          {!branch && <SoldText value={shop.soldText} />}
+          <SoldText value={shop.soldText} />
         </div>
+        )}
         {rows.map(([i, t, k]) => (
           <button key={k} className="s-item" onClick={() => setPage(k)}>
             <Sym id={i} size={20} />
