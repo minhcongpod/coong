@@ -42,6 +42,7 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
   const { toast, confirm } = useUI();
   const isNew = !branch;
   const [name, setName] = useState(branch ? branch.name : '');
+  const [phone, setPhone] = useState(branch ? branch.phone || '' : '');
   const slug = branch ? branch.slug : slugify(name);
   const [pay, setPay] = useState(branch ? branch.pay || {} : {});
   const [pinSet, setPinSet] = useState(branch ? branch.pinSet !== false : false);
@@ -54,6 +55,8 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
   const nameOf = (s) => (branches.find((b) => b.slug === s) || {}).name || s;
 
   const save = async () => {
+    const ph = phone.replace(/\D/g, '');
+    if (ph.length < 9 || ph.length > 11) return setError('Nhập số điện thoại của chi nhánh.');
     if (!name.trim()) return setError('Nhập tên chi nhánh.');
     if (isNew) {
       if (!SLUG_RE.test(slug) || slug.length < 2) return setError('Tên chi nhánh cần ít nhất 2 chữ hoặc số.');
@@ -62,8 +65,8 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
     }
     setBusy(true);
     try {
-      if (isNew) await createBranch({ slug, name: name.trim(), menuIds: picked, pay: cleanPay(pay) });
-      else await updateBranch(branch, { name: name.trim(), menuIds: picked, allMenu: menu, pay: cleanPay(pay) });
+      if (isNew) await createBranch({ slug, name: name.trim(), phone: ph, menuIds: picked, pay: cleanPay(pay) });
+      else await updateBranch(branch, { name: name.trim(), phone: ph, menuIds: picked, allMenu: menu, pay: cleanPay(pay) });
       toast(isNew ? 'Đã tạo. Gửi link cho chủ chi nhánh để tự tạo PIN' : 'Đã lưu', true); onBack();
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
@@ -83,6 +86,9 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
     <Page className="s-pg s-form b-form" title={isNew ? 'Chi nhánh mới' : 'Sửa chi nhánh'} onBack={onBack}
       footer={<div style={{ display: 'flex', gap: 8 }}>{!isNew && <Btn kind="danger" onClick={remove} disabled={busy}>Xóa chi nhánh</Btn>}<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn></div>}>
       <div className="b-card">
+        <label className="b-line"><span>Số điện thoại</span>
+          <input type="tel" inputMode="numeric" placeholder="0901234567" value={phone} maxLength={13} aria-label="Số điện thoại chi nhánh" onChange={(e) => { setPhone(e.target.value); setError(''); }} /></label>
+        <hr />
         <label className="b-line"><span>Tên chi nhánh</span>
           <input type="text" placeholder="Camcha" value={name} maxLength={30} aria-label="Tên chi nhánh" onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
         <hr />
@@ -96,7 +102,6 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
             : <small>Chưa tạo PIN</small>}
         </div>
       )}
-      <h2 className="b-head">Thanh toán chuyển khoản</h2>
       <PayFields value={pay} onChange={setPay} />
       <h2 className="b-head">Menu chi nhánh</h2>
       {menu.map((m) => {
