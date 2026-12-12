@@ -179,7 +179,7 @@ export function BranchBackup({ branch, onBack }) {
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
-              <b className="a-t">{fmtBk(bk.createdAt)}</b>
+              <b className="a-t">{fmtBk(bk.createdAt)}{bk.auto ? ' · tự động' : ''}</b>
               <span className="a-s">{bk.orders} đơn · {bk.transactions} thu chi · {bk.menu} món</span>
             </button>
           ))}
@@ -191,6 +191,7 @@ export function BranchBackup({ branch, onBack }) {
   return (
     <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
+        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>Tự động mỗi ngày, tối đa 7 ngày.</p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
       </div>
