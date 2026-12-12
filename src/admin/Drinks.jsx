@@ -13,7 +13,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAn
 
 export const META = {
   // Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50
-  camcha: { name: 'Camcha', sweet: true, cafe: false, milk: true, plain: true, aspect: 632 / 872, spinH: 275, spinX: 280, cupLeft: 79.6, tag: 'MADE BY TRANG', stops: [[0, '#748d00']], edge: 0, card: 'url(/camcha-card.webp) center/cover no-repeat #748d00', bg: 'linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)), url(/camcha-bg.webp) center/cover no-repeat #748d00' },
+  camcha: { name: 'Camcha', sweet: true, cafe: false, milk: true, plain: true, aspect: 632 / 872, spinH: 275, spinX: 280, cupLeft: 79.6, tag: 'MADE BY TRANG', stops: [[0, '#748d00']], edge: 0, card: 'url(/camcha-card.webp) center/cover no-repeat #748d00', bg: 'url(/camcha-bg.webp) center/cover no-repeat #748d00' },
   bac: { name: 'Bạc', sweet: true, cafe: true, aspect: 512 / 901, rec: true, stops: [[0, '#e2e2e2'], [0.5739, '#d9d0b7']], edge: 0.35, card: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)', bg: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)' },
   den: { name: 'Đen', sweet: false, cafe: false, aspect: 512 / 792, stops: [[0, '#484848'], [0.5739, '#1e1e1e']], edge: 0.12, card: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)', bg: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)' },
   nau: { name: 'Nâu', sweet: true, cafe: false, aspect: 512 / 797, stops: [[0, '#fed9ae'], [0.574, '#ffc077']], edge: 0.35, card: 'linear-gradient(180deg,#fed9ae 0%,#ffc077 57.4%)', bg: 'linear-gradient(180deg,#fed3a1,#ffc077)' },

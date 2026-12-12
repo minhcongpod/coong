@@ -957,7 +957,7 @@ const DRINKS = [
    bgShade:'radial-gradient(ellipse 50% 50% at 50% 50%,rgba(58,0,16,0) 60%,rgba(58,0,16,.264) 100%),linear-gradient(0deg,rgba(172,11,11,0) 73.09%,rgba(172,11,11,.72) 100%),linear-gradient(-90deg,rgba(172,11,11,0) 51.759%,rgba(172,11,11,.64) 67.335%,rgba(172,11,11,.8) 100%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.64) 71.138%,rgba(172,11,11,.8) 100.89%)'},
   /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50 */
   {id:'camcha', name:'Camcha', price:25000, oat:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
-   card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)), url(/camcha-bg.webp) center/cover no-repeat #748d00'},
+   card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'url(/camcha-bg.webp) center/cover no-repeat #748d00'},
 ];
 /* Cacao: nền thẻ và nền chi tiết cùng một ảnh, chỉ khác khung cắt và lớp phủ đỏ */
 DRINKS.forEach(d => { if (d.xmas) { d.card = `${d.cardShade},${d.photo} ${d.posCard} no-repeat #ac0b0b`; d.bg = `${d.bgShade},${d.photo} ${d.posDet} no-repeat #ac0b0b`; } });
