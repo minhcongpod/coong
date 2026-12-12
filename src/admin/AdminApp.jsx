@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
 import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
-import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
+import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText, setCustomMenu } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
 import HistoryTab, { tellCustomer } from './HistoryTab.jsx';
 import WalletTab from './WalletTab.jsx';
@@ -349,13 +349,13 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const fail = (e) => toast(errText(e));
     const subs = branch0 ? [
       // đối tác: chỉ đơn có món của đối tác, không có sổ thu chi của quán
-      watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
+      watchMenu((m) => { got.current.menu = true; setCustomMenu(m); setMenu(m); }, fail),
       watchBranchOrders(branch0.slug, setOrders, fail),
       watchUsers(setUsers, fail),
       watchShop((s) => { got.current.shop = true; setShop(s); }, fail),
       watchBranch(branch0.slug, (b) => b && setBranchLive(b), fail),
     ] : [
-      watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
+      watchMenu((m) => { got.current.menu = true; setCustomMenu(m); setMenu(m); }, fail),
       watchOrders(null, true, setOrders, fail),
       watchUsers(setUsers, fail),
       watchTransactions(setTxs, fail),

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import NewDish from './NewDish.jsx';
 import { BranchInfoPage, ShopInfoPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
 import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
-import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, cupOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
 import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan, THANKS_TPL, thanksText } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import Branches from './Branches.jsx';
@@ -35,7 +36,9 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={shopBack} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
-  if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
+  if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} onAdd={branch ? null : () => setPage('newDish')} />;
+  if (page === 'newDish') return <NewDish shop={shop} onBack={() => setPage('menu')} />;
+  if (page && page.dish && page.dish.look && !branch) return <NewDish dish={page.dish} shop={shop} onBack={() => setPage('menu')} />;
   if (page && page.dish) return <EditDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
 
   const item = ([i, t, k]) => (
@@ -136,18 +139,18 @@ function SoldText({ value }) {
   );
 }
 
-function MenuList({ menu, shop, onBack, onOpen }) {
+function MenuList({ menu, shop, onBack, onOpen, onAdd }) {
   const { toast } = useUI();
   const flip = async (m, v) => { try { await saveMenuItem({ id: m.id, active: v }); } catch (e) { toast(errText(e)); } };
   return (
-    <Page className="s-pg" title="Menu" onBack={onBack}>
+    <Page className="s-pg" title="Quản lý menu" onBack={onBack} footer={onAdd && <Btn onClick={onAdd}><Sym id="i-s-plus" size={20} />Thêm món mới</Btn>}>
       {menu.map((m) => {
         const on = m.active !== false;
         const kind = kindOfItem(m);
         return (
           <div key={m.id} className="s-dishcard" role="button" tabIndex={0} onClick={() => onOpen(m)}>
-            <span className="s-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
-            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="s-dtitle">{kind && shop.startDrink === kind && <svg className="s-first" viewBox="0 0 24 24" width="18" height="18" aria-label="Ưu tiên"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>}<span className="a-ell">{m.name}</span></b><small>{kind === 'camcha' && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
+            <span className="s-thumb">{cupOf(kind) ? <img src={cupOf(kind)} alt="" /> : <Sym id="i-s-cup" size={20} />}</span>
+            <span className="s-name" style={{ opacity: on ? 1 : 0.5 }}><b className="s-dtitle">{kind && shop.startDrink === kind && <svg className="s-first" viewBox="0 0 24 24" width="18" height="18" aria-label="Ưu tiên"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>}<span className="a-ell">{m.name}</span></b><small>{(kind === 'camcha' || (m.opts && m.opts.milk)) && typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price)}</small></span>
             <span className="s-ctl">
               <Toggle on={on} onChange={(v) => flip(m, v)} label={`${m.name} còn hàng`} />
               <span className="s-chev"><Sym id="i-s-right" size={20} /></span>

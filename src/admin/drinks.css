@@ -232,3 +232,9 @@ html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
 .dr-detail .opt[data-k=tag] span{display:inline-block;background:#fff;color:#96b114;font-size:12px;font-weight:700;line-height:15px;padding:4px 8px;border-radius:100px}
 .dr-detail .opt[data-k=milk]>div{flex-direction:column;align-items:flex-start}
 .dr .card[data-id=camcha] .cup img{--glow:transparent;--glow0:transparent}
+
+/* món chủ quán tự thêm: màu chữ, nền chi tiết lấy từ biến đặt ngay trên phần tử */
+.dr .card[data-custom] .pricebar b{color:var(--pb)}
+.dr .card[data-custom] .surf{border-radius:32px;overflow:hidden}
+.dr-detail[data-custom]{background:var(--dbg)}
+.dr-detail[data-custom] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}

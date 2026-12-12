@@ -1,0 +1,200 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { saveMenuItem, saveShop, deleteMenuItem, watchBranches } from '../db';
+import { Sym, Page, Btn, Toggle, Seg, fmt, blobOf, useUI, errText } from './ui.jsx';
+import { GRADS } from './Drinks.jsx';
+
+// Thêm món mới / sửa món tự thêm (theo Figma "Thêm món mới"): một trang, thẻ xem trước ở trên cùng.
+// Ảnh cốc và ảnh nền thu nhỏ ngay trên máy rồi lưu thẳng vào menu/{id} (data URL), không cần kho ảnh riêng.
+
+const CUP_H = 900, CUP_W = 600, BG_W = 1000, BG_H = 1700;
+const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
+const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+// xuất ảnh: thử WebP (Safari cũ trả về PNG), giảm chất lượng/kích thước cho tới khi đủ nhẹ
+function exportCanvas(c, type, max) {
+  let q = 0.86, url = c.toDataURL(type, q);
+  while (url.length > max && q > 0.4) { q -= 0.12; url = c.toDataURL(type, q); }
+  return url;
+}
+function shrink(c, max, alpha) {
+  let url = exportCanvas(c, 'image/webp', max);
+  if (!url.startsWith('data:image/webp')) url = alpha ? c.toDataURL('image/png') : exportCanvas(c, 'image/jpeg', max);
+  let cur = c;
+  while (url.length > max && cur.width > 200) {   // PNG quá nặng: thu nhỏ dần
+    const n = document.createElement('canvas'); n.width = Math.round(cur.width * 0.8); n.height = Math.round(cur.height * 0.8);
+    n.getContext('2d').drawImage(cur, 0, 0, n.width, n.height); cur = n;
+    url = exportCanvas(cur, 'image/webp', max); if (!url.startsWith('data:image/webp')) url = alpha ? cur.toDataURL('image/png') : exportCanvas(cur, 'image/jpeg', max);
+  }
+  return url;
+}
+// ảnh cốc: cắt sát phần trong suốt quanh cốc, đưa về tối đa 600 × 900
+async function makeCup(file) {
+  const img = await loadImg(file), w0 = img.naturalWidth, h0 = img.naturalHeight;
+  const a = document.createElement('canvas'); a.width = w0; a.height = h0; const x = a.getContext('2d'); x.drawImage(img, 0, 0);
+  let l = w0, t = h0, r = -1, b = -1;
+  try {
+    const d = x.getImageData(0, 0, w0, h0).data;
+    for (let y = 0; y < h0; y += 2) for (let xx = 0; xx < w0; xx += 2) if (d[(y * w0 + xx) * 4 + 3] > 12) { if (xx < l) l = xx; if (xx > r) r = xx; if (y < t) t = y; if (y > b) b = y; }
+  } catch (e) { /* ảnh không đọc được điểm ảnh: giữ nguyên */ }
+  if (r < 0) { l = 0; t = 0; r = w0 - 1; b = h0 - 1; }
+  const cw = r - l + 1, ch = b - t + 1, k = Math.min(1, CUP_H / ch, CUP_W / cw);
+  const c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(ch * k);
+  c.getContext('2d').drawImage(a, l, t, cw, ch, 0, 0, c.width, c.height);
+  return { cup: shrink(c, 330000, true), aspect: c.width / c.height };
+}
+const lum = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+const hex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+const avg = (ctx, x, y, w, h) => { const d = ctx.getImageData(x, y, w, h).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; } const n = d.length / 4; return s.map((v) => v / n); };
+// ảnh nền: cắt kiểu "cover" về 1000 × 1700; lấy màu dự phòng ở mép dưới và chọn chữ sáng/tối theo độ sáng nửa trên
+async function makeBg(file) {
+  const img = await loadImg(file), c = document.createElement('canvas'); c.width = BG_W; c.height = BG_H;
+  const x = c.getContext('2d'), k = Math.max(BG_W / img.naturalWidth, BG_H / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  x.drawImage(img, (BG_W - w) / 2, (BG_H - h) / 2, w, h);
+  const base = hex(avg(x, 0, BG_H - 40, BG_W, 40)), top = avg(x, 0, 0, BG_W, BG_H / 2);
+  return { photo: shrink(c, 420000, false), base, text: lum(top) > 0.62 ? 'dark' : 'light' };
+}
+const toneOf = (top) => (lum([1, 3, 5].map((i) => parseInt(top.slice(i, i + 2), 16))) > 0.62 ? 'dark' : 'light');
+
+export default function NewDish({ dish, shop, onBack }) {
+  const { toast, confirm } = useUI();
+  const edit = !!(dish && dish.id);
+  const L0 = (dish && dish.look) || {}, O = (dish && dish.opts) || { size: true, hot: true, sweet: true, milk: false };
+  const [name, setName] = useState(dish ? dish.name || '' : '');
+  const [price, setPrice] = useState(dish && dish.price ? String(dish.price) : '');
+  const [upsize, setUpsize] = useState(dish && typeof dish.upsize === 'number' ? String(dish.upsize) : '5000');
+  const [oat, setOat] = useState(dish && typeof dish.oatPrice === 'number' ? String(dish.oatPrice) : '');
+  const [opts, setOpts] = useState(O);
+  const [look, setLook] = useState({ top: L0.top || GRADS[0][0], bottom: L0.bottom || GRADS[0][1], cup: L0.cup || '', aspect: L0.aspect || 2 / 3, photo: L0.photo || '', base: L0.base || '', text: L0.text || 'light' });
+  const [owner, setOwner] = useState((dish && dish.branch) || '');
+  const [first, setFirst] = useState(edit && shop.startDrink === dish.kind);
+  const [branches, setBranches] = useState([]);
+  const [sheet, setSheet] = useState(''); // 'cup' | 'bg'
+  const [busy, setBusy] = useState('');
+  const cupIn = useRef(null), bgIn = useRef(null);
+  useEffect(() => watchBranches(setBranches, () => {}), []);
+
+  const bg = look.photo ? `url(${blobOf(look.photo)}) center/cover no-repeat ${look.base || look.bottom}` : `linear-gradient(180deg,${look.top} 0%,${look.bottom} 57.4%)`;
+  const fg = look.text === 'dark' ? '#000' : '#fff';
+  const pickCup = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    setBusy('cup'); try { const r = await makeCup(f); setLook((l) => ({ ...l, ...r })); setSheet(''); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
+  };
+  const pickBg = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    setBusy('bg'); try { const r = await makeBg(f); setLook((l) => ({ ...l, ...r })); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
+  };
+  const setGrad = ([top, bottom]) => setLook((l) => ({ ...l, top, bottom, photo: '', base: '', text: toneOf(top) }));
+  const opt = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
+
+  const save = async () => {
+    const p = Number(price);
+    if (!name.trim()) return toast('Nhập tên món');
+    if (!(p > 0)) return toast('Nhập giá bán');
+    if (!look.cup) { setSheet('cup'); return toast('Thêm ảnh cốc'); }
+    const kind = edit ? dish.kind : `m${Date.now().toString(36)}`;
+    const data = {
+      name: name.trim(), kind, price: p, upsize: opts.size ? Number(upsize) || 0 : 0,
+      ...(opts.milk ? { oatPrice: Number(oat) || p } : {}),
+      branch: owner || '',
+      opts: { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk },
+      look: { cup: look.cup, aspect: look.aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}), v: Date.now() },
+      ...(edit ? {} : { cost: 0 }),
+    };
+    setBusy('save');
+    try {
+      await saveMenuItem(edit ? { id: dish.id, ...data } : data);
+      if (first !== (shop.startDrink === kind)) await saveShop({ startDrink: first ? kind : null });
+      toast(edit ? 'Đã lưu' : 'Đã thêm món', true); onBack();
+    } catch (er) { toast(errText(er)); setBusy(''); }
+  };
+  const remove = async () => {
+    if (!(await confirm({ title: `Xoá món ${dish.name}?`, msg: 'Món sẽ biến mất khỏi menu của khách.', ok: 'Xoá món', danger: true }))) return;
+    try { await deleteMenuItem(dish.id); if (shop.startDrink === dish.kind) await saveShop({ startDrink: null }); toast('Đã xoá món', true); onBack(); } catch (er) { toast(errText(er)); }
+  };
+
+  return (
+    <>
+      <Page
+        className="s-pg nd-pg" title={edit ? 'Sửa món' : 'Món mới'} onBack={onBack}
+        footer={edit
+          ? <div className="nd-foot"><Btn kind="danger" onClick={remove}>Xoá món</Btn><Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang lưu…' : 'Lưu lại'}</Btn></div>
+          : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang thêm…' : 'Thêm món'}</Btn>}
+      >
+        <div className="nd-hero" style={{ background: bg, color: fg }}>
+          <div className="nd-info">
+            <div><b>{name.trim() || 'Tên món'}</b><small>{price ? fmt(Number(price)) : '0'}</small></div>
+            <div className="nd-acts">
+              <button type="button" onClick={() => setSheet('cup')}><Sym id="i-s-cup" size={16} />Ảnh cốc</button>
+              <button type="button" onClick={() => setSheet('bg')}><Sym id="i-s-theme" size={16} />Nền</button>
+            </div>
+          </div>
+          {look.cup ? <img className="nd-cup" src={blobOf(look.cup)} alt="" /> : <button type="button" className="nd-cup nd-add" onClick={() => setSheet('cup')} aria-label="Thêm ảnh cốc"><Sym id="i-plus" size={28} /></button>}
+        </div>
+
+        <div className="nd-group">
+          <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="nd-row"><span>Giá</span><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} /></label>
+          {opts.size && <label className="nd-row"><span>Upsize</span><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? '+' + fmt(Number(upsize)) : ''} onChange={(e) => setUpsize(digits(e.target.value))} /></label>}
+          {opts.milk && <label className="nd-row"><span>Giá yến mạch</span><input type="tel" inputMode="numeric" placeholder={price ? fmt(Number(price)) : '0'} value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} /></label>}
+        </div>
+
+        <div className="nd-sec">
+          <h4>Lựa chọn</h4>
+          <div className="nd-group">
+            <div className="nd-row"><span>Size L / XL</span><Toggle on={!!opts.size} onChange={opt('size')} label="Size L / XL" /></div>
+            <div className="nd-row"><span>Nóng / Lạnh</span><Toggle on={!!opts.hot} onChange={opt('hot')} label="Nóng / Lạnh" /></div>
+            <div className="nd-row"><span>Ngọt 100 / 50</span><Toggle on={!!opts.sweet} onChange={opt('sweet')} label="Độ ngọt" /></div>
+            <div className="nd-row"><span>Sữa tươi / Yến mạch</span><Toggle on={!!opts.milk} onChange={opt('milk')} label="Sữa" /></div>
+          </div>
+        </div>
+
+        {branches.length > 0 && (
+          <div className="nd-sec">
+            <h4>Món của</h4>
+            <Seg items={[['', 'Coong'], ...branches.map((b) => [b.slug, b.name || b.slug])]} value={owner} onChange={setOwner} scroll={branches.length > 1} />
+          </div>
+        )}
+
+        <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>
+      </Page>
+
+      <input ref={cupIn} type="file" accept="image/png,image/webp,image/*" hidden onChange={pickCup} />
+      <input ref={bgIn} type="file" accept="image/*" hidden onChange={pickBg} />
+      {sheet && (
+        <div className="nd-dim" onClick={() => setSheet('')}>
+          <div className="nd-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <i className="nd-grab" />
+            {sheet === 'cup' ? (
+              <>
+                <h3>Ảnh cốc</h3>
+                <div className="nd-pv nd-cuppv">
+                  {look.cup ? <img src={blobOf(look.cup)} alt="" /> : <Sym id="i-s-cup" size={56} />}
+                  <button type="button" className="nd-pill" onClick={() => cupIn.current.click()} disabled={!!busy}>{busy === 'cup' ? 'Đang xử lý…' : look.cup ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
+                </div>
+                <p className="nd-note">Ảnh cốc 600 × 900 px · PNG/WebP nền trong suốt</p>
+              </>
+            ) : (
+              <>
+                <h3>Nền</h3>
+                <Seg items={[['grad', 'Màu'], ['photo', 'Ảnh']]} value={look.photo || sheet === 'bg-photo' ? 'photo' : 'grad'} onChange={(v) => (v === 'grad' ? setGrad([look.top, look.bottom]) : setSheet('bg-photo'))} />
+                {look.photo || sheet === 'bg-photo' ? (
+                  <>
+                    <div className="nd-pv nd-bgpv" style={look.photo ? { background: `url(${blobOf(look.photo)}) center/cover no-repeat` } : undefined}>
+                      {!look.photo && <Sym id="i-s-theme" size={48} />}
+                      <button type="button" className="nd-pill" onClick={() => bgIn.current.click()} disabled={!!busy}>{busy === 'bg' ? 'Đang xử lý…' : look.photo ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
+                    </div>
+                    <p className="nd-note">Ảnh dọc 1000 × 1700 px · JPG/WebP, dưới 400 KB</p>
+                  </>
+                ) : (
+                  <div className="nd-grads">
+                    {GRADS.map((g) => <button type="button" key={g[0]} className={look.top === g[0] && !look.photo ? 'on' : ''} style={{ background: `linear-gradient(180deg,${g[0]},${g[1]})` }} onClick={() => setGrad(g)} aria-label="Màu nền" />)}
+                  </div>
+                )}
+              </>
+            )}
+            <Btn onClick={() => setSheet('')}>Xong</Btn>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
