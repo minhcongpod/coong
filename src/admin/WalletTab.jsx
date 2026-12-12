@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, saveBranchTx, deleteBranchTx } from '../db';
+import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
@@ -88,6 +88,7 @@ export const txLines = (t) => {
   const cat = txCat(t), note = txNote(t);
   if (t.walletPhone) { const nm = t.walletName || 'Khách', w = t.type === 'income' ? 'Nạp ví' : `Chuyển tiền cho ${nm}`; return [nm, note ? `${w} · ${note}` : w]; }
   if (t.type === 'income') return [note || 'Khoản thu', ''];
+  if (cat === 'Khoản chi') return [note || 'Khoản chi', '']; // khoản chi của chi nhánh: không có nhóm, hiện nội dung như khoản thu
   return [cat, note];
 };
 // Nhóm theo ngày: Hôm nay, Hôm qua, còn lại dd/m/yyyy
@@ -284,7 +285,8 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   );
 }
 
-function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
+// branch: trang của chủ chi nhánh (chỉ đơn có món chi nhánh); chi nhánh chỉ tự xác nhận được đơn không có món của quán
+export function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen, branch }) {
   const { toast, confirm } = useUI();
   const nWait = orders.filter((o) => o.paymentStatus === 'awaiting').length;
   const [tab, setTab] = useState(nWait ? 'wait' : orders.length || !confirmed.length ? 'due' : 'done');
@@ -304,7 +306,18 @@ function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
   }, [shown, done]);
   const total = groups.reduce((n, g) => n + g.total, 0);
 
+  const mineOf = (g) => g.orders.filter((o) => o.hasShop === false);
   const collect = async (g) => {
+    if (branch) {
+      const mine = mineOf(g), sum = mine.reduce((n, o) => n + (o.totalAmount || 0), 0);
+      if (!mine.length) return toast('Đơn có món của quán, quán sẽ xác nhận');
+      if (!(await confirm({ title: `Thu đủ ${fmt(sum)}?`, ok: 'Đã thu' }))) return;
+      try {
+        await Promise.all(mine.map((o) => markPaidBranch(o)));
+        toast(mine.length < g.orders.length ? `Đã thu ${mine.length} đơn. Đơn có món của quán do quán xác nhận` : `Đã thu của ${g.name}`, true);
+      } catch (e) { toast(errText(e)); }
+      return;
+    }
     if (!(await confirm({ title: `Thu đủ ${fmt(g.total)}?`, ok: 'Đã thu' }))) return;
     try {
       await Promise.all(g.orders.map((o) => markPaid(o, orderCode(o))));
@@ -316,10 +329,13 @@ function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen }) {
   };
 
   const notReceived = async (g) => {
-    if (!(await confirm({ title: `Chưa nhận được ${fmt(g.total)} của ${g.name}?`, ok: 'Chưa nhận' }))) return;
+    const list = branch ? mineOf(g) : g.orders;
+    if (!list.length) return toast('Đơn có món của quán, quán sẽ xác nhận');
+    const sum = list.reduce((n, o) => n + (o.totalAmount || 0), 0);
+    if (!(await confirm({ title: `Chưa nhận được ${fmt(sum)} của ${g.name}?`, ok: 'Chưa nhận' }))) return;
     try {
-      await Promise.all(g.orders.map((o) => updateOrder(o.id, { paymentStatus: null })));
-      toast(`Đã chuyển ${g.orders.length} đơn về chưa thanh toán`, true);
+      await Promise.all(list.map((o) => updateOrder(o.id, { paymentStatus: null })));
+      toast(`Đã chuyển ${list.length} đơn về chưa thanh toán`, true);
     } catch (e) { toast(errText(e)); }
   };
 
@@ -363,7 +379,7 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
   const [type, setType] = useState(edit ? edit.type : initial);
   const [amount, setAmount] = useState(edit ? String(edit.amount || '') : '');
   const [cat, setCat] = useState(edit && edit.type === 'expense' && !edit.walletPhone ? (EXPENSE_CATS.includes(c0) ? c0 : 'Khác') : EXPENSE_CATS[0]);
-  const [note, setNote] = useState(edit ? txNote(edit) || (edit.type === 'expense' && !edit.walletPhone && !EXPENSE_CATS.includes(c0) ? c0 : '') : '');
+  const [note, setNote] = useState(edit ? txNote(edit) || (edit.type === 'expense' && !edit.walletPhone && (branch ? c0 !== 'Khoản chi' : !EXPENSE_CATS.includes(c0)) ? c0 : '') : '');
   const [skip, setSkip] = useState(edit ? !!edit.excludeRevenue : false); // không tính vào doanh thu
   const [busy, setBusy] = useState(false);
   const day0 = ymd(edit && edit.createdAt ? new Date(edit.createdAt) : new Date());
@@ -376,10 +392,12 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
   const save = async () => {
     const n = Number(amount);
     if (!(n > 0)) return toast('Nhập số tiền');
-    if (!wallet && (type === 'income' || cat === 'Khác') && !note.trim()) return toast('Nhập ghi chú');
+    // chi nhánh: không có nhóm chi (Cafe, Sữa...), chỉ nhập nội dung như khoản thu
+    const free = !!branch;
+    if (!wallet && (type === 'income' || cat === 'Khác' || free) && !note.trim()) return toast('Nhập ghi chú');
     setBusy(true);
-    const label = wallet ? (type === 'income' ? 'Nạp ví' : 'Chuyển ví') : type === 'income' ? 'Khoản thu' : cat;
-    const text = type === 'income' || cat === 'Khác' || wallet ? note.trim() : '';
+    const label = wallet ? (type === 'income' ? 'Nạp ví' : 'Chuyển ví') : type === 'income' ? 'Khoản thu' : free ? 'Khoản chi' : cat;
+    const text = type === 'income' || cat === 'Khác' || wallet || free ? note.trim() : '';
     const data = { type, amount: n, description: `[${label}] ${text}`.trim(), excludeRevenue: skip || wallet };
     if (wallet) { data.walletPhone = cust; data.walletName = custName; }
     // Ngày đã đổi (hoặc khoản mới chọn ngày khác hôm nay): ghi createdAt = ngày chọn, giữ giờ hiện tại/giờ cũ
@@ -431,7 +449,7 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
       <button type="button" className="w-chk" role="checkbox" aria-checked={skip || wallet} disabled={wallet} onClick={() => setSkip(!skip)}>
         <i className={skip || wallet ? 'on' : ''}>{(skip || wallet) && <Icon n="check" size={16} />}</i>{type === 'expense' ? 'Không tính vào chi phí' : 'Không tính vào doanh thu'}
       </button>
-      {type === 'expense' && !wallet && (
+      {type === 'expense' && !wallet && !branch && (
         <div className="a-chips wrap w-chips">{EXPENSE_CATS.map((c) => <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{c}</Chip>)}</div>
       )}
       {/* Chi: ô ghi chú chỉ hiện khi chọn Khác. Thu: ô Lý do */}
@@ -448,7 +466,7 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
         <span className="m"><Icon n="right" size={24} /></span>
         <input type="date" className="w-dateinp" aria-label="Ngày" value={day} max="2100-12-31" onChange={(e) => e.target.value && setDay(e.target.value)} />
       </label>
-      {(type === 'income' || cat === 'Khác' || wallet) && (
+      {(type === 'income' || cat === 'Khác' || wallet || branch) && (
         <label className="a-card w-notecard">
           <textarea
             className="w-note" rows={2} value={note} placeholder="Nhập nội dung" aria-label="Nội dung"

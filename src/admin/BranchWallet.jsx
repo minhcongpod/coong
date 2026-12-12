@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { watchBranchTx } from '../db';
 import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
-import { AddTx, txLines, groupLabel } from './WalletTab.jsx';
+import { AddTx, Unpaid, txLines, groupLabel } from './WalletTab.jsx';
 
 // Ví tiền của chi nhánh: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
 // - Ví = tiền các đơn có món chi nhánh đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
@@ -39,6 +39,11 @@ export default function BranchWallet({ orders, branch, onOpenOrder }) {
   const unpaid = live.filter((o) => !o.paid);
   const debt = unpaid.reduce((n, o) => n + (o.totalAmount || 0), 0);
   const waitN = unpaid.filter((o) => o.paymentStatus === 'awaiting').length;
+  // Đã xác nhận: đơn khách báo đã chuyển khoản rồi được xác nhận, 30 ngày gần đây (giống trang của chủ quán)
+  const confirmed = useMemo(() => {
+    const from = Date.now() - 30 * 86400000;
+    return live.filter((o) => o.paid && o.paidAt && o.claimConfirmed && new Date(o.paidAt).getTime() >= from);
+  }, [live]);
   // Lịch sử: khoản tự ghi + đơn đã thanh toán (khoản thu, không sửa được) + đơn chưa thanh toán (thẻ vàng)
   const paidRows = useMemo(() => live.filter((o) => o.paid).map((o) => ({ id: 'paid_' + o.id, order: true, type: 'income', name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [live]);
   const pendRows = useMemo(() => unpaid.map((o) => ({ id: 'unpaid_' + o.id, pending: true, name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [unpaid]);
@@ -48,6 +53,7 @@ export default function BranchWallet({ orders, branch, onOpenOrder }) {
     ...(filter === 'expense' ? [] : pendRows),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
+  if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
   const now = new Date();
@@ -81,13 +87,14 @@ export default function BranchWallet({ orders, branch, onOpenOrder }) {
               <span><span className="a-s" style={{ display: 'block' }}>Số cốc</span><b className="w-val g">{stats.cups}</b></span>
             </div>
           </div>
-          {unpaid.length > 0 && (
-            <div className="a-card w-unpaid" style={{ cursor: 'default' }}>
+          {(unpaid.length > 0 || confirmed.length > 0) && (
+            <button className="a-card w-unpaid" onClick={() => setPage('unpaid')} aria-label="Xem trạng thái thanh toán">
               <span style={{ textAlign: 'left' }}>
                 <span className="a-ic" style={{ gap: 8 }}><Sym id="i-hourglass" size={20} /><b className="w-rev y">{fmt(debt)}</b></span>
-                <span className="a-s" style={{ display: 'block' }}>Chưa thanh toán: {unpaid.length - waitN}・Chờ xác nhận: {waitN}</span>
+                <span className="a-s" style={{ display: 'block' }}>{unpaid.length ? `Chưa thanh toán: ${unpaid.length - waitN}・Chờ xác nhận: ${waitN}` : `Đã xác nhận: ${confirmed.length} đơn`}</span>
               </span>
-            </div>
+              <Icon n="right" size={20} />
+            </button>
           )}
         </div>
         <div className="w-sticky"><Seg items={[['all', 'Tất cả'], ['income', 'Thu'], ['expense', 'Chi']]} value={filter} onChange={setFilter} /></div>
