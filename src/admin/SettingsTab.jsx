@@ -20,22 +20,43 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const { confirm, toast } = useUI();
   const customers = customersOf(users);
   const back = () => setPage(null);
+  const shopBack = branch ? back : () => setPage('shop'); // quán: các mục trong Quản lý quán quay về trang đó
 
   const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
   if (page === 'branches') return <Branches menu={menu} users={users} adminPhone={adminPhone} onBack={back} />;
   if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!branch} />;
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
-  if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
-  if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={back} />;
+  if (page === 'theme') return <ThemePage shop={shop} onBack={shopBack} />;
+  if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={shopBack} />;
   if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
   if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
-  if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={back} />;
+  if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={shopBack} />;
   if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
-  if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
+  if (page === 'telegram') return <Telegram onBack={shopBack} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
   if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} />;
   if (page && page.dish) return <EditDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
+
+  const item = ([i, t, k]) => (
+    <button key={k} className="s-item" onClick={() => setPage(k)}>
+      <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
+      <b>{t}</b>
+      <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
+    </button>
+  );
+  if (!branch && page === 'shop') return (
+    <Page className="s-pg" title="Quản lý quán" onBack={back}>
+      <div className="s-list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {[
+          ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
+          ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
+          ['i-s-theme', 'Theme', 'theme'],
+          ['i-s-bell', 'Thông báo Telegram', 'telegram'],
+        ].map(item)}
+      </div>
+    </Page>
+  );
 
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
@@ -47,12 +68,9 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
+    ['i-tab-gear', 'Quản lý quán', 'shop'],
     ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
-    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
-    ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
-    ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
-    ['i-s-theme', 'Theme', 'theme'],
   ];
   const soldOut = branch ? !!branch.soldOut : !!shop.soldOut;
   // chi nhánh: Hết hàng chỉ tắt các món được cấp cho chi nhánh, không đụng tới món của quán
@@ -71,13 +89,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
           <SoldText value={shop.soldText} />
         </div>
         )}
-        {rows.map(([i, t, k]) => (
-          <button key={k} className="s-item" onClick={() => setPage(k)}>
-            <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
-            <b>{t}</b>
-            <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
-          </button>
-        ))}
+        {rows.map(item)}
         <button className="s-logout" onClick={async () => (await confirm({ title: 'Đăng xuất?', msg: 'Bạn sẽ cần nhập lại mã PIN để vào.', ok: 'Đăng xuất', danger: true })) && onLogout()}>Đăng xuất</button>
       </div>
     </>

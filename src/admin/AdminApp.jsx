@@ -239,7 +239,7 @@ function Login({ onLogin, title, create, onBack }) {
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="a-title">{title || 'Chào Coong'}</h1>
+          <h1 className="a-title">{title ? `Chào ${title}` : 'Chào Coong'}</h1>
           <p className="a-sub">{create ? (first ? 'Nhập lại mã PIN' : 'Tạo mã PIN để đăng nhập') : 'Nhập mã PIN nào!'}</p>
         </div>
         <div key={errN} className={errN ? 'a-shake' : ''} style={{ display: 'flex', gap: 8, position: 'relative' }} onClick={() => document.getElementById('a-pin').focus()}>
