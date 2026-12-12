@@ -286,9 +286,8 @@ export function BranchBackup({ branch, onBack }) {
     );
   }
   return (
-    <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
+    <Page className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
-        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>Tự động mỗi ngày, tối đa 7 ngày.</p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
       </div>
