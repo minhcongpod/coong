@@ -39,7 +39,7 @@ export function PayFields({ value, onChange }) {
         <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
           {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <span>+ QR</span>}
         </button>
-        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải ảnh QR từ app ngân hàng'}</small>
+        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải mã QR Code'}</small>
           {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
       </div>
@@ -68,7 +68,7 @@ export function BranchPayPage({ branch, onBack }) {
     try { await saveBranchPay(branch.slug, cleanPay(pay)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <PayFields value={pay} onChange={setPay} />
     </Page>
@@ -105,7 +105,7 @@ export function ShopPayPage({ shop, onBack }) {
     try { await saveShop({ pay: p || deleteField() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub={pay.qr === autoQr ? 'Mã QR mặc định, khách quét tự điền số tiền' : 'Khách trả món của quán sẽ thấy QR này'} onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <PayFields value={pay} onChange={setPay} />
     </Page>
