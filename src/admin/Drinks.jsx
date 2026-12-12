@@ -13,7 +13,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAn
 
 export const META = {
   // Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50
-  camcha: { name: 'Camcha', sweet: true, cafe: false, milk: true, plain: true, aspect: 632 / 872, spinH: 275, spinX: 280, cupLeft: 79.6, tag: 'MADE BY TRANG', stops: [[0, '#748d00']], edge: 0, card: 'url(/camcha-card.webp) center/cover no-repeat #748d00', bg: 'url(/camcha-bg.webp) center/cover no-repeat #748d00' },
+  camcha: { name: 'Camcha', sweet: true, cafe: false, milk: true, plain: true, aspect: 632 / 872, spinH: 275, spinX: 280, cupLeft: 79.6, tag: 'MADE BY TRANG', stops: [[0, '#748d00']], edge: 0, photos:{card:'/camcha-card.webp', det:'/camcha-bg.webp', ratio:1000/1693, base:'#748d00'},  card: 'url(/camcha-card.webp) center/cover no-repeat #748d00', bg: 'url(/camcha-bg.webp) center/cover no-repeat #748d00' },
   bac: { name: 'Bạc', sweet: true, cafe: true, aspect: 512 / 901, rec: true, stops: [[0, '#e2e2e2'], [0.5739, '#d9d0b7']], edge: 0.35, card: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)', bg: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)' },
   den: { name: 'Đen', sweet: false, cafe: false, aspect: 512 / 792, stops: [[0, '#484848'], [0.5739, '#1e1e1e']], edge: 0.12, card: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)', bg: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)' },
   nau: { name: 'Nâu', sweet: true, cafe: false, aspect: 512 / 797, stops: [[0, '#fed9ae'], [0.574, '#ffc077']], edge: 0.35, card: 'linear-gradient(180deg,#fed9ae 0%,#ffc077 57.4%)', bg: 'linear-gradient(180deg,#fed3a1,#ffc077)' },
@@ -38,7 +38,26 @@ function revealKF(r, s, rad0, rad1) {
   const c = (rad) => `inset(${r.top - s.top}px ${s.right - r.right}px ${s.bottom - r.bottom}px ${r.left - s.left}px round ${rad}px)`;
   return [{ clipPath: c(rad0) }, { clipPath: `inset(0px 0px 0px 0px round ${rad1}px)` }];
 }
+/* Camcha: ảnh thẻ và ảnh chi tiết là cùng một bức ảnh (ảnh thẻ chỉ sáng hơn). Làm như Cacao: khung lộ dần bằng clip-path,
+   ảnh di chuyển giữa hai khung "cover" và luôn giữ đúng tỉ lệ, hai ảnh chồng khít nhau rồi chuyển dần, nên không méo, không đổi nền đột ngột */
+function photoVeil(d, closing, cardR, sr, rad0, rad1){
+  const P = d.photos, R = P.ratio;
+  const cov = r => { let w = r.width, h = w/R; if (h < r.height) { h = r.height; w = h*R; } return {l:r.left - sr.left + (r.width - w)/2, t:r.top - sr.top + (r.height - h)/2, w, h}; };
+  const cb = cov(cardR), db = cov(sr);
+  const tf = b => `translate(${b.l}px,${b.t}px) scale(${b.w/db.w})`;
+  return {
+    html: `<div class="vclip" style="position:absolute;inset:0;background:${P.base}"><div class="vph" style="position:absolute;left:0;top:0;width:${db.w}px;height:${db.h}px;transform-origin:0 0;transform:${tf(closing ? db : cb)}"><div style="position:absolute;inset:0;background:url(${P.det}) 0 0/100% 100% no-repeat"></div><div class="vpc" style="position:absolute;inset:0;background:url(${P.card}) 0 0/100% 100% no-repeat;opacity:${closing ? 0 : 1}"></div></div></div>`,
+    play(veil, D){
+      const o = {duration: closing ? D : D*0.9, easing:EASE_MORPH, fill:'both'}, rv = a => closing ? a.slice().reverse() : a;
+      const clip = veil.querySelector('.vclip').animate(rv(revealKF(cardR, sr, rad0, rad1)), o);
+      veil.querySelector('.vph').animate(rv([{transform:tf(cb)},{transform:tf(db)}]), o);
+      veil.querySelector('.vpc').animate(rv([{opacity:1},{opacity:1, offset:.15},{opacity:0}]), {duration:o.duration, easing:'ease-in-out', fill:'both'});
+      return clip;
+    }
+  };
+}
 function makeVeil(d, closing, cardR, sr, rad) {
+  if (d.photos) return photoVeil(d, closing, cardR, sr, rad, 0);
   if (!d.xmas) {
     return {
       html: `<div style="position:absolute;inset:0;background:${d.card}"></div><div class="vb" style="position:absolute;inset:0;background:${d.bg};opacity:${closing ? 1 : 0}"></div>`,
@@ -464,7 +483,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const D = T(720);
     home.restore(index, D);
     // Cacao: tấm nền mờ dần ở cuối để lộ thẻ thật phía dưới, không đổi lớp đột ngột
-    if (d.xmas) veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: D, easing: 'linear', fill: 'forwards' });
+    if (d.xmas || d.photos) veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: D, easing: 'linear', fill: 'forwards' });
     const veilA = vm.play(veil, D);
     const midT = `translate(${(from.left + to.left) / 2}px,${Math.min(from.top, to.top) - 24 * Sc}px) scale(${((sx + 1) / 2) * 1.04})`;
     if (item.known) fly.animate([{ transform: fromT }, { transform: midT, offset: 0.5 }, { transform: toT }], { duration: D, easing: 'cubic-bezier(.65,0,.25,1)', fill: 'forwards' });
