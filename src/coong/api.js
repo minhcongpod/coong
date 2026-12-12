@@ -144,7 +144,7 @@ window.CoongAPI = {
     else if (info) tgToAdmin(`📣 ${info.name} báo đã thanh toán ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/wallet${info.phone ? `?pay=${info.phone}` : ''}`, 'Xác nhận ngay');
   },
   /** Tên chi nhánh và thông tin chuyển khoản của chi nhánh ({ name, pay: { qr, name, acc } | null }) */
-  branchPay: (slug) => retry(async () => { await getUid(); const b = await getBranch(slug); return b ? { name: b.name, pay: b.pay || null } : null; }),
+  branchPay: (slug) => retry(async () => { await getUid(); const b = await getBranch(slug); return b ? { name: b.name, pay: b.pay || null, openAt: b.openAt || '', closeAt: b.closeAt || '', days: Array.isArray(b.days) ? b.days : null } : null; }),
 
   /** Telegram: quán đã cài bot chưa, và khách này đã gắn Telegram chưa (nếu khách đã bấm Start mà app bị tạm dừng giữa chừng thì gắn nốt) */
   async tgState(phone) {

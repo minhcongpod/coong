@@ -364,6 +364,7 @@ export const updateBranch = async (br, { name, menuIds, allMenu, pay }) => {
   await b.commit();
 };
 // Chuyển khoản riêng của chi nhánh { qr (ảnh data URL), name, acc }: khách trả món chi nhánh thì thấy QR này, tiền vào thẳng chi nhánh
+export const saveBranchHours = (slug, h) => updateDoc(doc(db, 'branches', slug), h);
 export const saveBranchPay = (slug, pay) => updateDoc(doc(db, 'branches', slug), { pay: pay || deleteField() });
 // Telegram nhận thông báo đơn của chi nhánh (cùng bot của quán)
 export const setBranchTg = (slug, chatId) => updateDoc(doc(db, 'branches', slug), { tgChat: chatId ? String(chatId) : deleteField() });

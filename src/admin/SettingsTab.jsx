@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BranchPayPage, ShopPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
-import { saveMenuItem, saveShop, setBranchSoldOut } from '../db';
+import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
@@ -27,7 +27,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
-  if (page === 'hours') return <Hours shop={shop} onBack={back} />;
+  if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={back} />;
   if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
   if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
   if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={back} />;
@@ -41,6 +41,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
+    ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'tg'],
     ['i-s-save', 'Sao lưu dữ liệu', 'bk'],
   ] : [
@@ -205,15 +206,18 @@ function TimeRow({ label, value, onChange }) {
 }
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
-function Hours({ shop, onBack }) {
+// branch: giờ của chi nhánh (branches/{slug}), chỉ áp cho món của chi nhánh trong app khách
+function Hours({ shop, branch, onBack }) {
   const { toast } = useUI();
+  if (branch) shop = branch;
   const [openAt, setOpenAt] = useState(shop.openAt || '');
   const [closeAt, setCloseAt] = useState(shop.closeAt || '');
   const [days, setDays] = useState(Array.isArray(shop.days) ? shop.days : DAYS.map((d) => d[0]));
   const flip = (k) => setDays((ds) => (ds.includes(k) ? ds.filter((x) => x !== k) : [...ds, k]));
   const save = async () => {
     if (!!openAt !== !!closeAt) return toast('Nhập đủ giờ mở và giờ đóng');
-    try { await saveShop({ openAt, closeAt, days: [...days].sort() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
+    const h = { openAt, closeAt, days: [...days].sort() };
+    try { await (branch ? saveBranchHours(branch.slug, h) : saveShop(h)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
   };
   return (
     <Page className="s-pg s-hours" title="Giờ đóng mở cửa" onBack={onBack} footer={<Btn onClick={save}>Lưu lại</Btn>}>
