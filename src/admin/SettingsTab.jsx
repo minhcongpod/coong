@@ -193,7 +193,7 @@ function EditDish({ dish, shop, branch, onBack }) {
       )}
     >
       <Row label="Tên món"><input type="text" placeholder="Tên món" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} aria-label="Tên món" /></Row>
-      <Row label={milk ? 'Giá thanh trùng' : 'Giá bán'}><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} aria-label="Giá bán" /></Row>
+      <Row label={milk ? 'Giá sữa tươi' : 'Giá bán'}><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} aria-label="Giá bán" /></Row>
       {milk && <Row label="Giá yến mạch"><input type="tel" inputMode="numeric" placeholder="0" value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} aria-label="Giá sữa yến mạch" /></Row>}
       {!milk && <Row label="Upsize"><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? fmt(Number(upsize)) : '0'} onChange={(e) => setUpsize(digits(e.target.value))} aria-label="Phụ thu Upsize" /></Row>}
       <div className="s-row"><span>Còn hàng</span><Toggle on={on} onChange={setOn} label="Còn hàng" /></div>

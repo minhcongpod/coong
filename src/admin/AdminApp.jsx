@@ -284,7 +284,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     if (menu.some((m) => /cam ?cha|matcha/i.test(m.name || ''))) return;
     seedCamcha().catch(() => { camchaSeeding.current = false; });
   }, [menu, shop]);
-  // Camcha đã thêm lúc còn một giá 29.000: đổi sang Thanh trùng 25.000 / Yến mạch 29.000 (một lần)
+  // Camcha đã thêm lúc còn một giá 29.000: đổi sang Sữa tươi 25.000 / Yến mạch 29.000 (một lần)
   const camchaFix = useRef(false);
   useEffect(() => {
     if (branch || camchaFix.current || !got.current.menu) return;

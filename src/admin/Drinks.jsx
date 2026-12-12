@@ -12,7 +12,7 @@ const GLOW = 'rgba(255,255,255,.5)';
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 export const META = {
-  // Camcha (matcha): không chọn size/nóng; chọn Sữa (Thanh trùng / Yến mạch) và Ngọt 100 / 50
+  // Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50
   camcha: { name: 'Camcha', sweet: true, cafe: false, milk: true, plain: true, aspect: 632 / 872, spinH: 275, spinX: 280, cupLeft: 79.6, tag: 'MADE BY TRANG', stops: [[0, '#748d00']], edge: 0, card: 'url(/camcha-card.webp) center/cover no-repeat #748d00', bg: 'linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)), url(/camcha-bg.webp) center/cover no-repeat #748d00' },
   bac: { name: 'Bạc', sweet: true, cafe: true, aspect: 512 / 901, rec: true, stops: [[0, '#e2e2e2'], [0.5739, '#d9d0b7']], edge: 0.35, card: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)', bg: 'linear-gradient(0deg,#d9d0b7 42.61%,#e2e2e2 100%)' },
   den: { name: 'Đen', sweet: false, cafe: false, aspect: 512 / 792, stops: [[0, '#484848'], [0.5739, '#1e1e1e']], edge: 0.12, card: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)', bg: 'linear-gradient(0deg,#1e1e1e 42.61%,#484848 100%)' },
@@ -369,7 +369,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   useLayoutEffect(() => {
     const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts'), c = (76 + st.offsetHeight - 207) / 2;
     const tb = 46 + 19 + op.offsetHeight;
-    if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = T + 'px'; op.style.top = (T + 60) + 'px'; spin.current.style.top = Math.round(T + 19 + (310 - d.spinH) / 2) + 'px'; return; }
+    if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = (T - 16) + 'px'; op.style.top = (T + 60 - 16) + 'px'; spin.current.style.top = Math.round(T + 39 + (310 - d.spinH) / 2) + 'px'; return; }   /* như app khách: khối tên + nhãn + option lên 16px, cốc xuống 20px */
     t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
   }, [k, m.id, d.sweet, d.cafe]);
 
@@ -588,7 +588,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
           {d.tag && <div className="opt" data-a="left" data-k="tag"><span>{d.tag}</span></div>}
           {!f.milk && <div className="opt" data-a="left" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={40} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={40} />, true)}</div></div>}
           {!f.milk && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
-          {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Thanh trùng', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
+          {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Sữa tươi', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
           {(f.sweet || k === 'den') && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
         </div>
