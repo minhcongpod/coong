@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid } from '../db';
 
-// Chủ chi nhánh chỉ tự xác nhận thanh toán đơn chỉ có món của chi nhánh (không có món của quán)
+// Đối tác chỉ tự xác nhận thanh toán đơn chỉ có món của đối tác (không có món của quán)
 const payable = (o, branch) => !branch || o.hasShop === false;
 const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })));
 const unpayOf = (o, branch) => (branch ? markUnpaidBranch(o) : markUnpaid(o));
-// Huỷ đơn: quán huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả. Chủ chi nhánh (đơn chỉ có món chi nhánh) huỷ đơn đã trả thì
+// Huỷ đơn: quán huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả. Đối tác (đơn chỉ có món đối tác) huỷ đơn đã trả thì
 // ghi Đã hoàn và tự trả tiền trực tiếp cho khách, không qua ví của quán; đơn có cả món của quán chỉ huỷ được khi chưa thanh toán
 const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
@@ -70,7 +70,7 @@ const diffOpts = (o) => {
   }).filter(Boolean);
 };
 
-// branch: chủ chi nhánh ngoài xem — chỉ nhận đơn / hoàn thành / huỷ đơn chưa trả; không thu tiền, hoàn tiền, xoá đơn, nhắn Telegram
+// branch: đối tác ngoài xem — chỉ nhận đơn / hoàn thành / huỷ đơn chưa trả; không thu tiền, hoàn tiền, xoá đơn, nhắn Telegram
 export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch }) {
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState(null);
@@ -138,7 +138,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                 </span>
                 {diffOpts(o).map((t, i) => <span key={i} className="h-opt">Ghi chú: {t}</span>)}
                 {o.note && <span className="h-note a-ell">{o.note}</span>}
-                {/* chi nhánh huỷ đơn đã chuyển khoản: nhắc tự hoàn tiền cho khách, nằm luôn dưới card */}
+                {/* đối tác huỷ đơn đã chuyển khoản: nhắc tự hoàn tiền cho khách, nằm luôn dưới card */}
                 {o.status === 'cancelled' && o.refundMethod === 'direct' && <span className="h-refund">Đã huỷ! Nhớ hoàn {fmt(o.refundAmount || o.totalAmount || 0)}đ trực tiếp cho khách nhé</span>}
               </span>
               {(o.status === 'pending' || o.status === 'brewing' || (payable(o, branch) && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
@@ -226,7 +226,7 @@ function OrderDetail({ o, onBack, users, branch }) {
       toast(`Đã hoàn ${fmt(r)}đ vào ví khách`, true);
     } catch (e) { toast(errText(e)); }
   };
-  const viaWallet = o.payMethod === 'wallet' || !payable(o, branch); // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; chủ chi nhánh không thu tiền trong app
+  const viaWallet = o.payMethod === 'wallet' || !payable(o, branch); // trả bằng ví: tiền đã trừ từ ví nên không có nút xác nhận thanh toán; đối tác không thu tiền trong app
 
   const cancelled = o.status === 'cancelled';
   const steps = cancelled

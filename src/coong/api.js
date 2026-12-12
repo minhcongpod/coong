@@ -107,7 +107,7 @@ window.CoongAPI = {
     const ref = await createOrder(order);
     const its = itemsText(order.items);
     const wl = order.payMethod === 'wallet' ? ' (đã trả bằng ví tiền)' : '';
-    // đơn chỉ có món chi nhánh (giỏ đã tách theo bên bán): báo cho chủ chi nhánh, không báo quán
+    // đơn chỉ có món đối tác (giỏ đã tách theo bên bán): báo cho đối tác, không báo quán
     const brs = branchesOfItems(order.items);
     if (brs.length && !hasShopItems(order.items)) tgToBranch(brs[0], `📣 ${order.customerName} đã đặt ${its}.`, `${APP_URL}/admin/${brs[0]}`, 'Xác nhận ngay');
     else tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/?xacnhan=1#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
@@ -115,8 +115,8 @@ window.CoongAPI = {
     return { id: ref.id, no: ref.no };
   },
   /** Khách tự huỷ đơn đang chờ. Đơn đã thanh toán (ví, hoặc chuyển khoản/tiền mặt quán đã xác nhận) được hoàn đủ vào ví,
-   * trong một transaction + cờ refunded nên không hoàn hai lần. Đơn chỉ có món chi nhánh: không cộng ví của quán,
-   * chi nhánh tự hoàn tiền trực tiếp. Trả về { back: số tiền đã hoàn vào ví, direct: số tiền chi nhánh sẽ hoàn }. */
+   * trong một transaction + cờ refunded nên không hoàn hai lần. Đơn chỉ có món đối tác: không cộng ví của quán,
+   * đối tác tự hoàn tiền trực tiếp. Trả về { back: số tiền đã hoàn vào ví, direct: số tiền đối tác sẽ hoàn }. */
   cancelOrder: async (id, info) => {
     let branch = '';
     const r = await runTransaction(db, async (tx) => {
@@ -133,7 +133,7 @@ window.CoongAPI = {
       else tx.set(wref, { balance: amount, refund: id });
       return { back: amount, direct: 0 };
     });
-    // khách tự huỷ: Telegram không nhắn lại cho khách, chỉ báo quán (hoặc chủ chi nhánh)
+    // khách tự huỷ: Telegram không nhắn lại cho khách, chỉ báo quán (hoặc đối tác)
     if (info && branch) tgToBranch(branch, `❌ ${info.name} đã hủy đơn ${info.items || info.code}.${r.direct ? ` Đơn đã trả ${r.direct.toLocaleString('vi-VN')}đ, nhớ hoàn tiền trực tiếp cho khách.` : ''}`);
     else if (info) tgToAdmin(`❌ ${info.name} đã hủy đơn ${info.items || info.code}.${r.back ? ` Đã hoàn ${r.back.toLocaleString('vi-VN')}đ vào ví của khách.` : ''}`, `${APP_URL}/admin/order/${info.code}`);
     return r;
@@ -143,7 +143,7 @@ window.CoongAPI = {
     if (info && info.branch) tgToBranch(info.branch, `📣 ${info.name} báo đã chuyển khoản ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/${info.branch}`, 'Xác nhận ngay');
     else if (info) tgToAdmin(`📣 ${info.name} báo đã thanh toán ${info.total.toLocaleString('vi-VN')}đ.`, `${APP_URL}/admin/wallet${info.phone ? `?pay=${info.phone}` : ''}`, 'Xác nhận ngay');
   },
-  /** Tên chi nhánh và thông tin chuyển khoản của chi nhánh ({ name, pay: { qr, name, acc } | null }) */
+  /** Tên đối tác và thông tin chuyển khoản của đối tác ({ name, pay: { qr, name, acc } | null }) */
   branchPay: (slug) => retry(async () => { await getUid(); const b = await getBranch(slug); return b ? { name: b.name, pay: b.pay || null, openAt: b.openAt || '', closeAt: b.closeAt || '', days: Array.isArray(b.days) ? b.days : null } : null; }),
 
   /** Telegram: quán đã cài bot chưa, và khách này đã gắn Telegram chưa (nếu khách đã bấm Start mà app bị tạm dừng giữa chừng thì gắn nốt) */

@@ -1821,7 +1821,7 @@ $('#cClose').addEventListener('click', closeCart);
 let paying = false;
 /* the shop can pause orders (sold out) or keep opening hours; both are set in the owner app */
 let shop = {};
-/* tên, chuyển khoản và giờ đóng mở cửa của chi nhánh; đọc lại sau 2 phút để giờ chi nhánh vừa đổi có hiệu lực */
+/* tên, chuyển khoản và giờ đóng mở cửa của đối tác; đọc lại sau 2 phút để giờ đối tác vừa đổi có hiệu lực */
 const brInfo = {}, brAt = {}, brWait = {};
 const loadBranch = async slug => {
   if (!slug) return null;
@@ -1834,7 +1834,7 @@ const loadBranch = async slug => {
 /* opening hours pass while the app stays open: re-check every 30s so the cards flip to Hết hàng on time */
 setInterval(() => { if (lastMenu.length) applyMenu(lastMenu); }, 30000);
 const toMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1]*60 + +m[2] : null; };
-/* giờ đóng mở cửa (openAt, closeAt, days) của quán hoặc của một chi nhánh */
+/* giờ đóng mở cửa (openAt, closeAt, days) của quán hoặc của một đối tác */
 function hoursClosed(h, who){
   if (Array.isArray(h.days) && !h.days.includes(new Date().getDay())) return `Chưa nhận đơn, hôm nay ${who} nghỉ.`;
   const a = toMin(h.openAt), z = toMin(h.closeAt);
@@ -1847,10 +1847,10 @@ function shopClosed(){
   if (shop.soldOut) return 'Chưa nhận đơn, quán tạm hết hàng.';
   return hoursClosed(shop, 'quán');
 }
-/* món của chi nhánh theo giờ của chi nhánh; chưa đọc được thông tin thì coi như đang mở và đọc ngay */
+/* món của đối tác theo giờ của đối tác; chưa đọc được thông tin thì coi như đang mở và đọc ngay */
 function branchClosed(slug){
   if (!(slug in brInfo) || Date.now() - brAt[slug] > 120000) { if (!brWait[slug]) loadBranch(slug).then(() => { if (lastMenu.length) applyMenu(lastMenu); }); }
-  const b = brInfo[slug]; return b ? hoursClosed(b, b.name || 'chi nhánh') : '';
+  const b = brInfo[slug]; return b ? hoursClosed(b, b.name || 'đối tác') : '';
 }
 /* giỏ hàng: kiểm tra giờ của từng bên bán có món trong giỏ */
 function cartClosed(){
@@ -2040,7 +2040,7 @@ let walletBal = null;
 function renderWallet(){
   $('#aWalN').textContent = fmt(walletBal || 0);
   $('span', $('#mWallet')).textContent = `Ví tiền: ${fmt(walletBal || 0)}`;
-  /* ví là của quán: giỏ có món chi nhánh thì không trả bằng ví */
+  /* ví là của quán: giỏ có món đối tác thì không trả bằng ví */
   const noWal = typeof cartHasBranch === 'function' && cartHasBranch();
   $('#mWallet').hidden = !(walletBal > 0) || noWal;
   if ((walletBal > 0 && !noWal) || payM !== 'wallet') return;
@@ -2057,10 +2057,10 @@ const duesEl = $('#dues');
 const dueOrders = () => orders.filter(o => !o.paid && !o.claimed && o.status !== 'cancel');
 const waitOrders = () => orders.filter(o => !o.paid && o.claimed && o.status !== 'cancel');
 const sumOf = l => l.reduce((n, o) => n + oTotal(o), 0);
-/* chi nhánh (chủ quán ngoài bán món qua app): món có branch thuộc chi nhánh đó, còn lại của quán ('') */
+/* đối tác (chủ quán ngoài bán món qua app): món có branch thuộc đối tác đó, còn lại của quán ('') */
 const ownerOf = x => drink(x.id).branch || '';
 const cartHasBranch = () => typeof cartItems !== 'undefined' && cartItems.some(x => ownerOf(x));
-/* gom theo bên bán: [{owner, list}] — quán trước, rồi từng chi nhánh */
+/* gom theo bên bán: [{owner, list}] — quán trước, rồi từng đối tác */
 const byOwner = (list, key) => { const g = []; list.forEach(x => { const k = key(x); const f = g.find(y => y.owner === k); if (f) f.list.push(x); else g.push({owner:k, list:[x]}); }); return g.sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0)); };
 const canBank = b => !!(b && b.pay && (b.pay.qr || b.pay.acc));
 function renderAccount(){
@@ -2113,12 +2113,12 @@ function renderDues(keep){
   else { const e = document.createElement('div'); e.className = 'dempty'; e.textContent = dTab === 'done' ? 'Chưa có đơn nào được xác nhận' : dTab === 'wait' ? 'Không có đơn chờ xác nhận' : 'Không còn đơn chưa thanh toán'; body.appendChild(e); }
 }
 $$('#dTabs button').forEach(b => b.addEventListener('click', () => { dTab = b.dataset.t; renderDues(true); $('#dBody').scrollTop = 0; }));
-/* gửi "đã chuyển khoản" cho từng bên bán (quán / chi nhánh), mỗi bên tự xác nhận */
+/* gửi "đã chuyển khoản" cho từng bên bán (quán / đối tác), mỗi bên tự xác nhận */
 async function claimParts(parts){
   try {
     const a = await api();
     await Promise.all(parts.map(p => a.claimPaid(p.list.map(o => o.id), {name:session.name, phone:session.phone, n:p.list.length, total:sumOf(p.list), branch:p.owner})));
-    toast(parts.some(p => !p.owner) ? 'Đã gửi, chờ quán xác nhận' : 'Đã gửi, chờ chi nhánh xác nhận', 'bank');
+    toast(parts.some(p => !p.owner) ? 'Đã gửi, chờ quán xác nhận' : 'Đã gửi, chờ đối tác xác nhận', 'bank');
   } catch (e) { toast('Chưa gửi được, thử lại nhé'); }
 }
 const partsOf = list => byOwner(list, o => o.branch || '').map(g => ({owner:g.owner, list:g.list, amt:sumOf(g.list), code:('NO' + g.list.map(o => o.code).join('')).slice(0, 25)}));
@@ -2197,7 +2197,7 @@ async function cancelOrder(o){
   let r = {back:0, direct:0};
   try { r = await (await api()).cancelOrder(o.id, {name:session.name, phone:session.phone, code:'#' + o.code, total:oTotal(o), items:oItems(o, ', ', false), lines:oItems(o, ', ', true)}); }
   catch (e) { toast('Quán vừa nhận đơn, không huỷ được nữa'); return; }
-  toast(r.back ? `Đã huỷ đơn #${o.code}, hoàn ${fmt(r.back)}đ vào ví` : r.direct ? `Đã huỷ đơn #${o.code}, chi nhánh sẽ hoàn ${fmt(r.direct)}đ cho bạn` : `Đã huỷ đơn #${o.code}`, 'x');
+  toast(r.back ? `Đã huỷ đơn #${o.code}, hoàn ${fmt(r.back)}đ vào ví` : r.direct ? `Đã huỷ đơn #${o.code}, đối tác sẽ hoàn ${fmt(r.direct)}đ cho bạn` : `Đã huỷ đơn #${o.code}`, 'x');
 }
 
 /* ---------- notifications ---------- */
@@ -2207,7 +2207,7 @@ const NT = {
   wait:o => [`Đơn #${o.code} đang chờ xác nhận`, 'Quán sẽ xác nhận trong ít phút.'],
   brew:o => [`Đơn #${o.code} đang chế`, 'Quán đã nhận đơn và đang chế.'],
   done:o => [`Đơn #${o.code} đã xong`, 'Mời bạn ra quầy nhận đồ nhé.'],
-  cancel:o => [`Đơn #${o.code} đã huỷ`, o.paid ? (o.branch ? `Chi nhánh sẽ hoàn ${fmt(oTotal(o))}đ trực tiếp cho bạn.` : `Đã hoàn ${fmt(oTotal(o))}đ vào ví tiền của bạn.`) : 'Bạn chưa bị thu tiền cho đơn này.'],
+  cancel:o => [`Đơn #${o.code} đã huỷ`, o.paid ? (o.branch ? `Đối tác sẽ hoàn ${fmt(oTotal(o))}đ trực tiếp cho bạn.` : `Đã hoàn ${fmt(oTotal(o))}đ vào ví tiền của bạn.`) : 'Bạn chưa bị thu tiền cho đơn này.'],
 };
 const seenKey = () => 'coong.seen.' + (session && session.phone);
 const seenSet = () => { try { return new Set(JSON.parse(store.get(seenKey()) || '[]')); } catch (e) { return new Set(); } };
@@ -2263,7 +2263,7 @@ function openPay(){
   const bankRow = $('.mrow[data-m=bank]', payEl); bankRow.hidden = false;
   renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
   showPage(payEl);
-  /* nạp sẵn thông tin chuyển khoản của chi nhánh; chi nhánh chưa cài thì thẻ QR của phần đó dùng tài khoản của quán */
+  /* nạp sẵn thông tin chuyển khoản của đối tác; đối tác chưa cài thì thẻ QR của phần đó dùng tài khoản của quán */
   const slugs = [...new Set(cartItems.map(ownerOf).filter(Boolean))];
   slugs.forEach(loadBranch);
 }
@@ -2325,14 +2325,14 @@ async function saveFile(blob, name){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Đã tải mã QR', 'down');
 }
-/* parts: mỗi bên bán một thẻ QR — quán (VietQR kèm số tiền) hoặc chi nhánh (ảnh QR chi nhánh tự tải lên, tiền vào thẳng chi nhánh) */
+/* parts: mỗi bên bán một thẻ QR — quán (VietQR kèm số tiền) hoặc đối tác (ảnh QR đối tác tự tải lên, tiền vào thẳng đối tác) */
 function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
   const sp = $('.sp', sheet);
   parts = parts || [{owner:'', amt, code}];
   const many = parts.length > 1;
   const card = p => {
     const b = p.owner ? brInfo[p.owner] : null, pay = b && b.pay;
-    /* chi nhánh chưa cài chuyển khoản: phần tiền của chi nhánh chuyển vào tài khoản của quán.
+    /* đối tác chưa cài chuyển khoản: phần tiền của đối tác chuyển vào tài khoản của quán.
        Quán đã tải QR riêng (meta/shop.pay) thì dùng QR đó, chưa có thì VietQR tự tạo kèm số tiền */
     const own = !!(p.owner && canBank(b));
     const sp = !own && shop && shop.pay && shop.pay.qr ? shop.pay : null;
@@ -2342,7 +2342,7 @@ function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
     const el = document.createElement('div'); el.className = 'qrcard';
     el.innerHTML = `${many || p.owner ? `<div class="qown"></div>` : ''}<div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span>Chuyển khoản</span><b class="amt">${fmt(p.amt)}</b></div><div><span></span><small></small></div></div></div>
       <div class="qact"><button data-q="copy"><svg><use href="#i-copy"/></svg>Sao chép STK</button><i></i><button data-q="save"><svg><use href="#i-down"/></svg>Tải mã</button></div>`;
-    if ($('.qown', el)) $('.qown', el).textContent = p.owner ? `Món của ${(b && b.name) || 'chi nhánh'}` : 'Món của Coong';
+    if ($('.qown', el)) $('.qown', el).textContent = p.owner ? `Món của ${(b && b.name) || 'đối tác'}` : 'Món của Coong';
     const kv = $$('.qri > div', el)[1]; $('span', kv).textContent = name; $('small', kv).textContent = acc;
     $('[data-q=copy]', el).addEventListener('click', () => acc ? copyAcc(acc) : toast('Chưa có số tài khoản'));
     $('[data-q=save]', el).addEventListener('click', async () => {
@@ -2395,7 +2395,7 @@ async function placeOrder(paid, claimed = false){
   const toItem = x => { const d = drink(x.id);
     return {menuId:d.menuId || null, drink:x.id, name:d.menuName || d.name, price:x.unit, cost:d.cost || 0, quantity:x.qty,
       sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Thanh trùng'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; };
-  /* giỏ có món của quán và món chi nhánh: tách thành đơn riêng cho từng bên */
+  /* giỏ có món của quán và món đối tác: tách thành đơn riêng cho từng bên */
   const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
   const made = [];
   try {

@@ -7,7 +7,7 @@ import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch }
 import Login from './Login.jsx';
 import { Page, Btn, Empty, Field, useUI, errText, fmt, phoneText } from './ui.jsx';
 
-// Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
+// Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ đối tác (Firestore, giới hạn 1MB/tài liệu)
 const shrink = (file) => new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
@@ -23,7 +23,7 @@ const shrink = (file) => new Promise((res, rej) => {
   img.src = URL.createObjectURL(file);
 });
 
-// Thẻ Thanh toán chuyển khoản: ảnh QR, tên chủ tài khoản, số tài khoản (dùng ở form tạo chi nhánh và Cài đặt của chi nhánh)
+// Thẻ Thanh toán chuyển khoản: ảnh QR, tên chủ tài khoản, số tài khoản (dùng ở form tạo đối tác và Cài đặt của đối tác)
 export function PayFields({ value, onChange }) {
   const v = value || {};
   const file = useRef(null);
@@ -59,7 +59,7 @@ export const cleanPay = (v) => {
   return p.qr || p.name || p.acc ? p : null;
 };
 
-// Danh sách món (chỉ xem) dưới thẻ Thông tin quán / chi nhánh
+// Danh sách món (chỉ xem) dưới thẻ Thông tin quán / đối tác
 const priceText = (m) => (typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price));
 function DishList({ title, items }) {
   return (
@@ -75,28 +75,28 @@ function DishList({ title, items }) {
   );
 }
 
-// Cài đặt > Thông tin chi nhánh: SĐT (admin đặt, chỉ xem), tên (tự sửa), chuyển khoản (tự sửa), món được cấp
+// Cài đặt > Thông tin đối tác: SĐT (admin đặt, chỉ xem), tên (tự sửa), chuyển khoản (tự sửa), món được cấp
 export function BranchInfoPage({ branch, menu, onBack }) {
   const { toast } = useUI();
   const [pay, setPay] = useState(branch.pay || {});
   const [name, setName] = useState(branch.name || '');
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    if (!name.trim()) return toast('Nhập tên chi nhánh');
+    if (!name.trim()) return toast('Nhập tên đối tác');
     setBusy(true);
     try { await saveBranchInfo(branch, { name: name.trim(), pay: cleanPay(pay) }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Thông tin chi nhánh" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Thông tin đối tác" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <div className="b-card">
-        <div className="b-line" style={{ opacity: 0.5 }}><span>Số điện thoại</span><input type="text" value={branch.phone ? phoneText(branch.phone) : 'Chưa có'} readOnly aria-label="Số điện thoại chi nhánh" /></div>
+        <div className="b-line" style={{ opacity: 0.5 }}><span>Số điện thoại</span><input type="text" value={branch.phone ? phoneText(branch.phone) : 'Chưa có'} readOnly aria-label="Số điện thoại đối tác" /></div>
         <hr />
-        <label className="b-line"><span>Tên chi nhánh</span>
-          <input type="text" placeholder="Camcha" value={name} maxLength={30} aria-label="Tên chi nhánh" onChange={(e) => setName(e.target.value)} /></label>
+        <label className="b-line"><span>Tên đối tác</span>
+          <input type="text" placeholder="Camcha" value={name} maxLength={30} aria-label="Tên đối tác" onChange={(e) => setName(e.target.value)} /></label>
       </div>
       <PayFields value={pay} onChange={setPay} />
-      <DishList title="Món của chi nhánh" items={menu.filter((m) => m.branch === branch.slug)} />
+      <DishList title="Món của đối tác" items={menu.filter((m) => m.branch === branch.slug)} />
     </Page>
   );
 }
@@ -132,9 +132,9 @@ export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
     if (p && !p.qr) return toast('Tải ảnh QR lên nhé');
     setBusy(true);
     try {
-      // SĐT đăng nhập không được trùng SĐT của chi nhánh
+      // SĐT đăng nhập không được trùng SĐT của đối tác
       const used = ph !== adminPhone && await phoneTaken(ph);
-      if (used && !used.shop) { setBusy(false); return toast('Số này đang dùng cho một chi nhánh, chọn số khác'); }
+      if (used && !used.shop) { setBusy(false); return toast('Số này đang dùng cho một đối tác, chọn số khác'); }
       await saveShopInfo({ name: name.trim(), phone: ph, oldPhone: shop && shop.phone, adminPhone, pay: p });
       toast('Đã lưu', true); onBack();
     } catch (e) { toast(errText(e)); setBusy(false); }
@@ -160,14 +160,14 @@ export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
   );
 }
 
-// Cài đặt > Thông báo Telegram của chủ chi nhánh: gắn bot riêng (token) hoặc dùng chung bot của quán, kết nối để nhận tin đơn của chi nhánh, gửi tin thử
+// Cài đặt > Thông báo Telegram của đối tác: gắn bot riêng (token) hoặc dùng chung bot của quán, kết nối để nhận tin đơn của đối tác, gửi tin thử
 export function BranchTgPage({ branch, onBack }) {
   const { toast, confirm } = useUI();
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { getTgCfg(true).then(setCfg).catch(() => setCfg({})); }, []);
   const [token, setToken] = useState('');
-  // bot riêng của chi nhánh (nếu đã gắn), không thì dùng chung bot của quán
+  // bot riêng của đối tác (nếu đã gắn), không thì dùng chung bot của quán
   const c = branch.tgToken ? { token: branch.tgToken, bot: branch.tgBot } : cfg || {};
   const own = !!branch.tgToken;
   const on = !!branch.tgChat;
@@ -183,11 +183,11 @@ export function BranchTgPage({ branch, onBack }) {
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const test = async () => {
-    const r = await tgToBranch(branch.slug, `📣 ${branch.name || 'Chi nhánh'}: thông báo Telegram hoạt động`);
+    const r = await tgToBranch(branch.slug, `📣 ${branch.name || 'Đối tác'}: thông báo Telegram hoạt động`);
     toast(r && r.ok ? 'Đã gửi tin thử' : 'Chưa gửi được, thử kết nối lại nhé', !!(r && r.ok));
   };
   const connect = async () => {
-    if (!c.token || !c.bot) return toast('Dán token bot của chi nhánh trước nhé');
+    if (!c.token || !c.bot) return toast('Dán token bot của đối tác trước nhé');
     const code = tgNewCode();
     window.open(tgDeepLink(c.bot, code), '_blank');
     setBusy(true); toast('Mở Telegram và bấm Start nhé');
@@ -206,9 +206,9 @@ export function BranchTgPage({ branch, onBack }) {
     <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <h2 className="b-head" style={{ marginTop: 0 }}>Kết nối bot</h2>
-        <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={own ? 'Dán token mới để đổi bot' : 'Dán token bot của chi nhánh'} aria-label="Token bot Telegram của chi nhánh" autoComplete="off" />
+        <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={own ? 'Dán token mới để đổi bot' : 'Dán token bot của đối tác'} aria-label="Token bot Telegram của đối tác" autoComplete="off" />
         <Btn onClick={saveToken} disabled={busy}>Lưu token</Btn>
-        <Btn kind="ghost" onClick={connect} disabled={busy || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        <Btn kind="ghost" onClick={connect} disabled={busy || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của đối tác'}</Btn>
         {on && <Btn kind="ghost" onClick={test} disabled={busy}>Gửi tin thử</Btn>}
         {on && <Btn kind="danger" onClick={off} disabled={busy}>Tắt thông báo</Btn>}
       </div>
@@ -216,8 +216,8 @@ export function BranchTgPage({ branch, onBack }) {
   );
 }
 
-// Sao lưu dữ liệu của riêng chi nhánh lên Firebase: branches/{slug}/backups/{id} + parts.
-// Gồm hồ sơ chi nhánh (không gồm PIN), sổ thu chi, đơn và món của chi nhánh. Khôi phục nạp lại sổ thu chi và thông tin món.
+// Sao lưu dữ liệu của riêng đối tác lên Firebase: branches/{slug}/backups/{id} + parts.
+// Gồm hồ sơ đối tác (không gồm PIN), sổ thu chi, đơn và món của đối tác. Khôi phục nạp lại sổ thu chi và thông tin món.
 const BK_CHUNK = 250000;
 const fmtBk = (iso) => { const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())} · ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`; };
 export function BranchBackup({ branch, onBack }) {
@@ -270,7 +270,7 @@ export function BranchBackup({ branch, onBack }) {
     try {
       const ops = [];
       (d.tx || []).forEach(({ id, ...r }) => ops.push(['set', doc(db, 'branches', branch.slug, 'tx', id), r]));
-      // món: chỉ nạp lại tên, giá, bật/tắt (chi nhánh không đổi được món của ai)
+      // món: chỉ nạp lại tên, giá, bật/tắt (đối tác không đổi được món của ai)
       (d.menu || []).forEach((m) => { const p = {}; ['name', 'price', 'oatPrice', 'upsize', 'active'].forEach((k) => { if (k in m) p[k] = m[k]; }); ops.push(['update', doc(db, 'menu', m.id), p]); });
       for (let i = 0; i < ops.length; i += 400) {
         const b = writeBatch(db);
