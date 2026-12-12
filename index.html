@@ -348,7 +348,7 @@ input{user-select:text;-webkit-user-select:text}
 .qrbox img{width:100%;height:100%;object-fit:contain;display:block}
 .qrbox .qnone{display:flex;align-items:center;justify-content:center;height:100%;color:#000;font-size:13px;font-weight:700;text-align:center;line-height:16px}
 .qrcards{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto}
-.qown{font-size:14px;font-weight:700;color:rgba(255,255,255,.5);padding:4px 8px 0}
+.qlbl.own{font-size:14px;line-height:18px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bankl{width:100%}
 .bankl .kv button{color:var(--yellow);font-size:14px;font-weight:700;margin-left:8px}
 .sp .demo{font-size:12px;color:var(--gray);font-weight:500}
@@ -2340,9 +2340,10 @@ function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
     const name = img ? img.name || '' : BANK.name, acc = img ? img.acc || '' : BANK.acc;
     const qr = img ? (img.qr ? `<img src="${img.qr}" alt="QR chuyển khoản">` : `<div class="qnone">Chưa có mã QR</div>`) : qrSvg(p.amt, p.code);
     const el = document.createElement('div'); el.className = 'qrcard';
-    el.innerHTML = `${many || p.owner ? `<div class="qown"></div>` : ''}<div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span>Chuyển khoản</span><b class="amt">${fmt(p.amt)}</b></div><div><span></span><small></small></div></div></div>
+    el.innerHTML = `<div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span class="qlbl">Chuyển khoản</span><b class="amt">${fmt(p.amt)}</b></div><div><span></span><small></small></div></div></div>
       <div class="qact"><button data-q="copy"><svg><use href="#i-copy"/></svg>Sao chép STK</button><i></i><button data-q="save"><svg><use href="#i-down"/></svg>Tải mã</button></div>`;
-    if ($('.qown', el)) $('.qown', el).textContent = p.owner ? `Món của ${(b && b.name) || 'đối tác'}` : 'Món của Coong';
+    /* nhiều bên bán: thay chữ Chuyển khoản bằng Món của … */
+    if (many || p.owner) { const l = $('.qlbl', el); l.textContent = p.owner ? `Món của ${(b && b.name) || 'đối tác'}` : 'Món của Coong'; l.classList.add('own'); }
     const kv = $$('.qri > div', el)[1]; $('span', kv).textContent = name; $('small', kv).textContent = acc;
     $('[data-q=copy]', el).addEventListener('click', () => acc ? copyAcc(acc) : toast('Chưa có số tài khoản'));
     $('[data-q=save]', el).addEventListener('click', async () => {
