@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { watchBranches, phoneTaken, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
-import { APP_URL } from '../telegram';
 import { PayFields, cleanPay } from './BranchPay.jsx';
 import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText } from './ui.jsx';
 
@@ -51,7 +50,6 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
   const [busy, setBusy] = useState(false);
 
   const flip = (id, v) => setPicked((p) => (v ? [...p, id] : p.filter((x) => x !== id)));
-  const link = `${APP_URL}/admin/${slug || 'ten-chi-nhanh'}`;
   const nameOf = (s) => (branches.find((b) => b.slug === s) || {}).name || s;
 
   const save = async () => {
@@ -73,19 +71,18 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
       if (used && used.shop) { setBusy(false); return setError('Số này là của chủ quán, chọn số khác.'); }
       if (isNew) await createBranch({ slug, name: name.trim(), phone: ph, menuIds: picked, pay: cleanPay(pay) });
       else await updateBranch(branch, { name: name.trim(), phone: ph, menuIds: picked, allMenu: menu, pay: cleanPay(pay) });
-      toast(isNew ? 'Đã tạo. Gửi link cho chủ chi nhánh để tự tạo PIN' : 'Đã lưu', true); onBack();
+      toast(isNew ? 'Đã tạo. Chủ chi nhánh đăng nhập bằng số điện thoại để tự tạo PIN' : 'Đã lưu', true); onBack();
     } catch (e) { setError(errText(e)); setBusy(false); }
   };
   // Admin không xem được PIN, chỉ đặt lại: chủ chi nhánh mở link sẽ tạo PIN mới, máy cũ bị khoá
   const resetPin = async () => {
-    if (!(await confirm({ title: 'Đặt lại mã PIN?', msg: 'Máy đang đăng nhập của chủ chi nhánh sẽ bị khoá. Lần mở link tiếp theo, chủ chi nhánh tự tạo PIN mới.', ok: 'Đặt lại' }))) return;
+    if (!(await confirm({ title: 'Đặt lại mã PIN?', msg: 'Máy đang đăng nhập của chủ chi nhánh sẽ bị khoá. Lần đăng nhập tiếp theo, chủ chi nhánh tự tạo PIN mới.', ok: 'Đặt lại' }))) return;
     try { await resetBranchPin(branch); setPinSet(false); toast('Đã đặt lại PIN', true); } catch (e) { setError(errText(e)); }
   };
   const remove = async () => {
     if (!(await confirm({ title: `Xoá chi nhánh ${branch.name}?`, msg: 'Chủ chi nhánh không đăng nhập được nữa. Các món được cấp quay về của quán. Đơn cũ vẫn giữ lại.', ok: 'Xoá chi nhánh', danger: true }))) return;
     try { await deleteBranch(branch, menu); toast('Đã xoá chi nhánh', true); onBack(); } catch (e) { setError(errText(e)); }
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(link); toast('Đã sao chép link', true); } catch (e) { toast(link); } };
 
   // Figma 578-3668: thẻ tên + link, thẻ chủ chi nhánh (đăng nhập), rồi danh sách món được cấp
   return (
@@ -97,8 +94,6 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
         <hr />
         <label className="b-line"><span>Tên chi nhánh</span>
           <input type="text" placeholder="Camcha" value={name} maxLength={30} aria-label="Tên chi nhánh" onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
-        <hr />
-        <button type="button" className="b-link" onClick={copy} aria-label="Sao chép link chi nhánh">{link}</button>
       </div>
       {!isNew && (
         <div className="b-card b-pin">

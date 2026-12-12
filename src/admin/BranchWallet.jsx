@@ -2,7 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { watchBranchTx } from '../db';
 import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
-import { AddTx, Unpaid, txLines, groupLabel } from './WalletTab.jsx';
+import { AddTx, Unpaid, txLines, groupLabel, SummaryIcon } from './WalletTab.jsx';
+import Summary from './Summary.jsx';
 
 // Ví tiền của chi nhánh: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
 // - Ví = tiền các đơn có món chi nhánh đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
@@ -16,7 +17,7 @@ const range = (kind, a) => {
 };
 const within = (rec, [s, e]) => { const d = timeOf(rec); return d && d >= s && d < e; };
 
-export default function BranchWallet({ orders, branch, onOpenOrder }) {
+export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   const { toast } = useUI();
   const [txs, setTxs] = useState([]);
   const [kind, setKind] = useState('day');
@@ -53,6 +54,8 @@ export default function BranchWallet({ orders, branch, onOpenOrder }) {
     ...(filter === 'expense' ? [] : pendRows),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
+  // Tổng kết: chỉ đơn và sổ thu chi của chi nhánh
+  if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
   if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
@@ -63,6 +66,7 @@ export default function BranchWallet({ orders, branch, onOpenOrder }) {
       <div className="w-head">
         <h1 className="a-title">Ví tiền</h1>
         <span className="w-acts">
+          <button className="a-bell" onClick={() => setPage('summary')} aria-label="Tổng kết"><SummaryIcon /></button>
           <button className="w-plus" onClick={() => setPage({ add: 'expense' })} aria-label="Thêm khoản thu chi"><Icon n="plus" size={26} /></button>
         </span>
       </div>

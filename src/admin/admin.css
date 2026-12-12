@@ -631,3 +631,5 @@ button.a-card:active{transform:scale(.97)}
 .b-qrt b{font-size:18px;font-weight:700}
 .b-qrt small{font-size:14px;font-weight:500;color:var(--mute)}
 .b-del{color:var(--err);font-size:14px;font-weight:700;padding:0;margin-top:4px}
+
+.h-refund{display:block;margin-top:4px;font-size:14px;font-weight:600;line-height:1.4;color:var(--yellow)}

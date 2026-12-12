@@ -80,7 +80,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
@@ -138,6 +138,8 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
                 </span>
                 {diffOpts(o).map((t, i) => <span key={i} className="h-opt">Ghi chú: {t}</span>)}
                 {o.note && <span className="h-note a-ell">{o.note}</span>}
+                {/* chi nhánh huỷ đơn đã chuyển khoản: nhắc tự hoàn tiền cho khách, nằm luôn dưới card */}
+                {o.status === 'cancelled' && o.refundMethod === 'direct' && <span className="h-refund">Đã huỷ! Nhớ hoàn {fmt(o.refundAmount || o.totalAmount || 0)}đ trực tiếp cho khách nhé</span>}
               </span>
               {(o.status === 'pending' || o.status === 'brewing' || (payable(o, branch) && o.status === 'completed' && !paid && o.payMethod !== 'wallet')) && (
                 <span className="h-act" onClick={(e) => e.stopPropagation()}>
@@ -205,7 +207,7 @@ function OrderDetail({ o, onBack, users, branch }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); else if (r) toast(`Đã huỷ. Nhớ hoàn ${fmt(r)}đ trực tiếp cho khách nhé`, true); }).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });
