@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BranchPayPage, ShopPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
+import { BranchInfoPage, ShopInfoPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
 import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
@@ -29,9 +29,9 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={shopBack} />;
   if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={shopBack} />;
-  if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
+  if (branch && page === 'info') return <BranchInfoPage branch={branch} menu={menu} onBack={back} />;
   if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
-  if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={shopBack} />;
+  if (!branch && page === 'info') return <ShopInfoPage shop={shop} menu={menu} adminPhone={adminPhone} onBack={shopBack} />;
   if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={shopBack} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
@@ -49,7 +49,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     <Page className="s-pg" title="Quản lý quán" onBack={back}>
       <div className="s-list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {[
-          ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
+          ['i-s-branch', 'Thông tin quán', 'info'],
           ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
           ['i-s-theme', 'Theme', 'theme'],
           ['i-s-bell', 'Thông báo Telegram', 'telegram'],
@@ -60,8 +60,8 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
 
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
+    ['i-s-branch', 'Thông tin chi nhánh', 'info'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
-    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'tg'],
     ['i-s-save', 'Sao lưu dữ liệu', 'bk'],

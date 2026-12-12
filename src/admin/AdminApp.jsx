@@ -145,6 +145,7 @@ function Gate() {
     if (ph === shopPhone) return { phone: shopPhone, title: '' };
     const b = await branchByPhone(ph);
     if (!b) throw new Error('Số này chưa được cấp quyền quản lý');
+    if (b.shop) return { phone: shopPhone, title: b.name || '' };
     return { phone: b.ownerPhone, title: b.name, branch: b };
   };
   // PIN được kiểm tra phía server bằng quy tắc Firestore (so với pins/{mã đăng nhập})

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { watchBranches, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
+import { watchBranches, phoneTaken, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
 import { APP_URL } from '../telegram';
 import { PayFields, cleanPay } from './BranchPay.jsx';
 import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText } from './ui.jsx';
@@ -69,6 +69,8 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
     }
     setBusy(true);
     try {
+      const used = ph !== (branch && branch.phone) && await phoneTaken(ph);
+      if (used && used.shop) { setBusy(false); return setError('Số này là của chủ quán, chọn số khác.'); }
       if (isNew) await createBranch({ slug, name: name.trim(), phone: ph, menuIds: picked, pay: cleanPay(pay) });
       else await updateBranch(branch, { name: name.trim(), phone: ph, menuIds: picked, allMenu: menu, pay: cleanPay(pay) });
       toast(isNew ? 'Đã tạo. Gửi link cho chủ chi nhánh để tự tạo PIN' : 'Đã lưu', true); onBack();

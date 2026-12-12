@@ -344,9 +344,24 @@ export const watchBranches = (cb, onError) =>
 // Chưa có PIN (pinSet false): chủ chi nhánh mở link lần đầu sẽ tự tạo PIN, admin không biết PIN.
 export const branchOwnerId = (slug) => `b-${slug}`;
 // Đăng nhập ở /admin bằng SĐT: branchPhones/{SĐT} → chi nhánh (SĐT này có thể trùng SĐT khách, vì chi nhánh đăng nhập bằng mã b-{slug} riêng)
+// branchPhones/{SĐT} = { shop: true, name } là SĐT đăng nhập thêm của chủ quán (đặt ở Thông tin quán)
 export const branchByPhone = async (phone) => {
   const s = await getDoc(doc(db, 'branchPhones', phone));
-  return s.exists() ? getBranch(s.data().slug) : null;
+  if (!s.exists()) return null;
+  if (s.data().shop) return { shop: true, name: s.data().name || '' };
+  return getBranch(s.data().slug);
+};
+export const phoneTaken = async (phone) => {
+  const s = await getDoc(doc(db, 'branchPhones', phone));
+  return s.exists() ? s.data() : null;
+};
+// Thông tin quán: tên + SĐT đăng nhập (khác SĐT gốc của chủ quán thì ghi thêm branchPhones để /admin nhận ra) + chuyển khoản
+export const saveShopInfo = async ({ name, phone, oldPhone, adminPhone, pay }) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'meta', 'shop'), { name, phone, pay: pay || deleteField() }, { merge: true });
+  if (oldPhone && oldPhone !== phone && oldPhone !== adminPhone) b.delete(doc(db, 'branchPhones', oldPhone));
+  if (phone !== adminPhone) b.set(doc(db, 'branchPhones', phone), { shop: true, name });
+  await b.commit();
 };
 export const createBranch = async ({ slug, name, phone, menuIds, pay }) => {
   const ownerPhone = branchOwnerId(slug);
