@@ -1017,6 +1017,8 @@ function fit(){
   DEV = Math.abs(innerWidth - FW*st) > 1 || Math.abs(innerHeight - FH*st) > 1;   /* letterboxed → show the frame */
   document.body.classList.toggle('dev', DEV);
   device.style.width = FW*st + 'px'; device.style.height = FH*st + 'px';
+  /* đặt khung vào đúng pixel nguyên (không dùng translate -50%), để mép không bị lẻ nửa pixel làm lộ vạch sáng của lớp bên dưới */
+  device.style.left = Math.round((innerWidth - FW*st)/2) + 'px'; device.style.top = Math.round((innerHeight - FH*st)/2) + 'px'; device.style.transform = 'none';
   app.style.setProperty('--ex', (FH - FH0) + 'px');
   K = 1; S = st; DH = FH - 844;
   const GX = Math.max(0, (app.clientWidth/st - 390)/2);   /* extra room beside the stage, so edge pieces can stay on the screen edge */
