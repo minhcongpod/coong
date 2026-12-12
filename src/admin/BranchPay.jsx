@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { qrSvg } from '../coong/qr';
 import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
-import { saveBranchInfo, setBranchTg, setBranchBot, saveShopInfo, phoneTaken } from '../db';
+import { saveBranchInfo, setBranchTg, setBranchBot, saveShopInfo, phoneTaken, setAdminPin } from '../db';
 import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
+import Login from './Login.jsx';
 import { Page, Btn, Empty, Field, useUI, errText, fmt, phoneText } from './ui.jsx';
 
 // Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
@@ -117,6 +118,7 @@ export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
   const [pay, setPay] = useState((shop && shop.pay) || { ...SHOP_BANK, qr: autoQr });
   const [name, setName] = useState((shop && shop.name) || 'Coong');
   const [phone, setPhone] = useState((shop && shop.phone) || adminPhone || '');
+  const [pinPage, setPinPage] = useState(false);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     const ph = phone.replace(/\D/g, '');
@@ -137,6 +139,7 @@ export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
       toast('Đã lưu', true); onBack();
     } catch (e) { toast(errText(e)); setBusy(false); }
   };
+  if (pinPage) return <Login heading="Đặt lại mã PIN" create onBack={() => setPinPage(false)} onLogin={async (pin) => { await setAdminPin(adminPhone, pin); toast('Đã đặt lại PIN', true); setPinPage(false); }} />;
   return (
     <Page className="s-pg s-form b-form" title="Thông tin quán" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
@@ -146,6 +149,10 @@ export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
         <hr />
         <label className="b-line"><span>Tên quán</span>
           <input type="text" placeholder="Coong" value={name} maxLength={30} aria-label="Tên quán" onChange={(e) => setName(e.target.value)} /></label>
+      </div>
+      <div className="b-card b-pin">
+        <span>Mã PIN</span>
+        <button type="button" className="b-reset" onClick={() => setPinPage(true)}>Đặt lại</button>
       </div>
       <PayFields value={pay} onChange={setPay} />
       <DishList title="Món của quán" items={(menu || []).filter((m) => !m.branch)} />

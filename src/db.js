@@ -401,6 +401,8 @@ export const setBranchTg = (slug, chatId) => updateDoc(doc(db, 'branches', slug)
 // Bot riêng của chi nhánh (token từ @BotFather). Đổi bot thì phải kết nối lại vì chat cũ thuộc bot khác
 export const setBranchBot = (slug, token, bot) => updateDoc(doc(db, 'branches', slug), { tgToken: token, tgBot: bot, tgChat: deleteField() });
 // Admin đặt lại PIN: xoá PIN cũ, chi nhánh quay về chờ tạo PIN; máy đang đăng nhập bị khoá
+// Chủ quán tự đặt PIN mới (máy đang đăng nhập vẫn giữ)
+export const setAdminPin = (phone, pin) => setDoc(doc(db, 'pins', phone), { pin }, { merge: true });
 export const resetBranchPin = async (br) => {
   const b = writeBatch(db);
   b.delete(doc(db, 'pins', br.ownerPhone));
