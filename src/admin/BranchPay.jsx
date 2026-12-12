@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '../firebase';
-import { saveBranchPay, setBranchTg } from '../db';
-import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat } from '../telegram';
-import { Page, Btn, Empty, useUI, errText } from './ui.jsx';
+import { saveBranchPay, setBranchTg, setBranchBot } from '../db';
+import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
+import { Page, Btn, Empty, Field, useUI, errText } from './ui.jsx';
 
 // Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
 const shrink = (file) => new Promise((res, rej) => {
@@ -74,16 +74,34 @@ export function BranchPayPage({ branch, onBack }) {
   );
 }
 
-// Cài đặt > Thông báo Telegram của chủ chi nhánh: chỉ kết nối bot của quán để nhận tin đơn của chi nhánh
+// Cài đặt > Thông báo Telegram của chủ chi nhánh: gắn bot riêng (token) hoặc dùng chung bot của quán, kết nối để nhận tin đơn của chi nhánh, gửi tin thử
 export function BranchTgPage({ branch, onBack }) {
   const { toast, confirm } = useUI();
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { getTgCfg(true).then(setCfg).catch(() => setCfg({})); }, []);
-  const c = cfg || {};
+  const [token, setToken] = useState('');
+  // bot riêng của chi nhánh (nếu đã gắn), không thì dùng chung bot của quán
+  const c = branch.tgToken ? { token: branch.tgToken, bot: branch.tgBot } : cfg || {};
+  const own = !!branch.tgToken;
   const on = !!branch.tgChat;
+  const saveToken = async () => {
+    const t = token.trim();
+    if (!t) return toast('Dán token của bot');
+    setBusy(true);
+    try {
+      const bot = await tgCheckToken(t);
+      if (!bot) { toast('Token chưa đúng, kiểm tra lại nhé'); return; }
+      await setBranchBot(branch.slug, t, bot);
+      setToken(''); toast(`Đã lưu bot @${bot}. Bấm Kết nối để nhận thông báo`, true);
+    } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const test = async () => {
+    const r = await tgToBranch(branch.slug, `📣 ${branch.name || 'Chi nhánh'}: thông báo Telegram hoạt động`);
+    toast(r && r.ok ? 'Đã gửi tin thử' : 'Chưa gửi được, thử kết nối lại nhé', !!(r && r.ok));
+  };
   const connect = async () => {
-    if (!c.token || !c.bot) return toast('Quán chưa cài bot Telegram');
+    if (!c.token || !c.bot) return toast('Dán token bot của chi nhánh trước nhé');
     const code = tgNewCode();
     window.open(tgDeepLink(c.bot, code), '_blank');
     setBusy(true); toast('Mở Telegram và bấm Start nhé');
@@ -97,12 +115,15 @@ export function BranchTgPage({ branch, onBack }) {
     if (!(await confirm({ title: 'Tắt thông báo Telegram?', ok: 'Tắt', danger: true }))) return;
     try { await setBranchTg(branch.slug, null); toast('Đã tắt', true); } catch (e) { toast(errText(e)); }
   };
-  const sub = !cfg ? '' : !c.bot ? 'Quán chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
+  const sub = !cfg && !own ? '' : !c.bot ? 'Chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <h2 className="b-head" style={{ marginTop: 0 }}>Kết nối bot</h2>
-        <Btn onClick={connect} disabled={busy || !cfg || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={own ? 'Dán token mới để đổi bot' : 'Dán token bot của chi nhánh'} aria-label="Token bot Telegram của chi nhánh" autoComplete="off" />
+        <Btn onClick={saveToken} disabled={busy}>Lưu token</Btn>
+        <Btn kind="ghost" onClick={connect} disabled={busy || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        {on && <Btn kind="ghost" onClick={test} disabled={busy}>Gửi tin thử</Btn>}
         {on && <Btn kind="danger" onClick={off} disabled={busy}>Tắt thông báo</Btn>}
       </div>
     </Page>
