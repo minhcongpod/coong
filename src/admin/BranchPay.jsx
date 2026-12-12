@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { qrSvg } from '../coong/qr';
 import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
-import { saveBranchPay, setBranchTg, setBranchBot, saveShop } from '../db';
+import { saveBranchPay, setBranchTg, setBranchBot, saveShopInfo, phoneTaken } from '../db';
 import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
-import { Page, Btn, Empty, Field, useUI, errText } from './ui.jsx';
+import { Page, Btn, Empty, Field, useUI, errText, fmt, phoneText } from './ui.jsx';
 
 // Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
 const shrink = (file) => new Promise((res, rej) => {
@@ -38,7 +39,7 @@ export function PayFields({ value, onChange }) {
         <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
           {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <span>+ QR</span>}
         </button>
-        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải ảnh QR từ app ngân hàng'}</small>
+        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải mã QR Code'}</small>
           {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
       </div>
@@ -57,8 +58,24 @@ export const cleanPay = (v) => {
   return p.qr || p.name || p.acc ? p : null;
 };
 
-// Cài đặt > Thanh toán chuyển khoản của chủ chi nhánh
-export function BranchPayPage({ branch, onBack }) {
+// Danh sách món (chỉ xem) dưới thẻ Thông tin quán / chi nhánh
+const priceText = (m) => (typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price));
+function DishList({ title, items }) {
+  return (
+    <>
+      <h2 className="b-head">{title}</h2>
+      {items.map((m) => (
+        <div key={m.id} className="s-dishcard" style={{ cursor: 'default' }}>
+          <span className="s-name"><b className="a-ell">{m.name}</b><small>{priceText(m)}</small></span>
+        </div>
+      ))}
+      {items.length === 0 && <p className="a-s">Chưa có món nào.</p>}
+    </>
+  );
+}
+
+// Cài đặt > Thông tin chi nhánh: SĐT, tên (admin đặt, chỉ xem), chuyển khoản (tự sửa), món được cấp
+export function BranchInfoPage({ branch, menu, onBack }) {
   const { toast } = useUI();
   const [pay, setPay] = useState(branch.pay || {});
   const [busy, setBusy] = useState(false);
@@ -67,28 +84,68 @@ export function BranchPayPage({ branch, onBack }) {
     try { await saveBranchPay(branch.slug, cleanPay(pay)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Thông tin chi nhánh" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
+      <div className="b-card">
+        <div className="b-line"><span>Số điện thoại</span><input type="text" value={branch.phone ? phoneText(branch.phone) : 'Chưa có'} readOnly aria-label="Số điện thoại chi nhánh" /></div>
+        <hr />
+        <div className="b-line"><span>Tên chi nhánh</span><input type="text" value={branch.name} readOnly aria-label="Tên chi nhánh" /></div>
+      </div>
       <PayFields value={pay} onChange={setPay} />
+      <DishList title="Món của chi nhánh" items={menu.filter((m) => m.branch === branch.slug)} />
     </Page>
   );
 }
 
+// tài khoản mặc định của quán (QR tự tạo trong app khách, src/coong/qr.js)
+const SHOP_BANK = { name: 'Trinh Minh Cong', acc: '3353338898' };
+// Ảnh mã VietQR tĩnh của tài khoản mặc định (cùng mã app khách dùng, chưa kèm số tiền)
+const autoShopQr = () => {
+  try {
+    const svg = qrSvg().replace(/<svg viewBox="0 0 (\d+) \1"/, (m, n) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 ${+n + 6} ${+n + 6}"><rect x="-3" y="-3" width="${+n + 6}" height="${+n + 6}" fill="#fff"/><g`).replace(/<\/svg>$/, '</g></svg>');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  } catch (e) { return ''; }
+};
 // Cài đặt > Chuyển khoản của chủ quán (meta/shop.pay): tải QR riêng của quán. Để trống thì app khách dùng QR tự tạo kèm số tiền như cũ.
-export function ShopPayPage({ shop, onBack }) {
+export function ShopInfoPage({ shop, menu, adminPhone, onBack }) {
   const { toast } = useUI();
-  const [pay, setPay] = useState((shop && shop.pay) || {});
+  // chưa tải QR riêng: hiện sẵn mã QR và tài khoản mặc định đang dùng (app khách tự thêm số tiền vào mã này)
+  const autoQr = useMemo(autoShopQr, []);
+  const [pay, setPay] = useState((shop && shop.pay) || { ...SHOP_BANK, qr: autoQr });
+  const [name, setName] = useState((shop && shop.name) || 'Coong');
+  const [phone, setPhone] = useState((shop && shop.phone) || adminPhone || '');
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const p = cleanPay(pay);
+    const ph = phone.replace(/\D/g, '');
+    if (ph.length < 9 || ph.length > 11) return toast('Nhập số điện thoại của quán');
+    if (!name.trim()) return toast('Nhập tên quán');
+    let p = cleanPay(pay);
+    if (p && p.qr === autoQr) {
+      if (p.acc !== SHOP_BANK.acc) return toast('Đổi số tài khoản thì tải mã QR mới nhé');
+      p = null; // giữ QR tự tạo kèm số tiền
+    }
     if (p && !p.qr) return toast('Tải ảnh QR lên nhé');
     setBusy(true);
-    try { await saveShop({ pay: p || deleteField() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
+    try {
+      // SĐT đăng nhập không được trùng SĐT của chi nhánh
+      const used = ph !== adminPhone && await phoneTaken(ph);
+      if (used && !used.shop) { setBusy(false); return toast('Số này đang dùng cho một chi nhánh, chọn số khác'); }
+      await saveShopInfo({ name: name.trim(), phone: ph, oldPhone: shop && shop.phone, adminPhone, pay: p });
+      toast('Đã lưu', true); onBack();
+    } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của quán sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Thông tin quán" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
+      <div className="b-card">
+        <label className="b-line"><span>Số điện thoại</span>
+          <input type="tel" inputMode="numeric" placeholder="0901234567" value={phone} maxLength={13} aria-label="Số điện thoại quán" onChange={(e) => setPhone(e.target.value)} /></label>
+        <hr />
+        <label className="b-line"><span>Tên quán</span>
+          <input type="text" placeholder="Coong" value={name} maxLength={30} aria-label="Tên quán" onChange={(e) => setName(e.target.value)} /></label>
+      </div>
       <PayFields value={pay} onChange={setPay} />
+      <DishList title="Món của quán" items={(menu || []).filter((m) => !m.branch)} />
     </Page>
   );
 }
@@ -134,7 +191,7 @@ export function BranchTgPage({ branch, onBack }) {
     if (!(await confirm({ title: 'Tắt thông báo Telegram?', ok: 'Tắt', danger: true }))) return;
     try { await setBranchTg(branch.slug, null); toast('Đã tắt', true); } catch (e) { toast(errText(e)); }
   };
-  const sub = !cfg && !own ? '' : !c.bot ? 'Chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
+  const sub = !cfg && !own ? '' : on && c.bot ? `Bot @${c.bot}` : 'Chưa kết nối';
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
@@ -229,9 +286,8 @@ export function BranchBackup({ branch, onBack }) {
     );
   }
   return (
-    <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
+    <Page className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
-        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>Tự động mỗi ngày, tối đa 7 ngày.</p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
       </div>

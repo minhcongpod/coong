@@ -14,7 +14,7 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
-// branches/{slug}     { name, ownerPhone (b-{slug}), pinSet, pay?, tgChat?, tgToken?, tgBot?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
+// branches/{slug}     { name, phone (SĐT liên hệ chủ chi nhánh), ownerPhone (b-{slug}), pinSet, pay?, tgChat?, tgToken?, tgBot?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
 // branches/{slug}/tx/{id} { type, amount, note, createdAt }       sổ thu chi riêng của chi nhánh (tách khỏi sổ quán)
 // users/{phone}       role 'branch' kèm branch: slug              tài khoản chủ chi nhánh (đăng nhập bằng PIN ở /admin/{slug})
 // menu/{id}.branch    slug chi nhánh được cấp món này (admin gán)
@@ -343,18 +343,41 @@ export const watchBranches = (cb, onError) =>
 // Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh (mã b-{slug}, không cần SĐT) và các món được cấp.
 // Chưa có PIN (pinSet false): chủ chi nhánh mở link lần đầu sẽ tự tạo PIN, admin không biết PIN.
 export const branchOwnerId = (slug) => `b-${slug}`;
-export const createBranch = async ({ slug, name, menuIds, pay }) => {
+// Đăng nhập ở /admin bằng SĐT: branchPhones/{SĐT} → chi nhánh (SĐT này có thể trùng SĐT khách, vì chi nhánh đăng nhập bằng mã b-{slug} riêng)
+// branchPhones/{SĐT} = { shop: true, name } là SĐT đăng nhập thêm của chủ quán (đặt ở Thông tin quán)
+export const branchByPhone = async (phone) => {
+  const s = await getDoc(doc(db, 'branchPhones', phone));
+  if (!s.exists()) return null;
+  if (s.data().shop) return { shop: true, name: s.data().name || '' };
+  return getBranch(s.data().slug);
+};
+export const phoneTaken = async (phone) => {
+  const s = await getDoc(doc(db, 'branchPhones', phone));
+  return s.exists() ? s.data() : null;
+};
+// Thông tin quán: tên + SĐT đăng nhập (khác SĐT gốc của chủ quán thì ghi thêm branchPhones để /admin nhận ra) + chuyển khoản
+export const saveShopInfo = async ({ name, phone, oldPhone, adminPhone, pay }) => {
+  const b = writeBatch(db);
+  b.set(doc(db, 'meta', 'shop'), { name, phone, pay: pay || deleteField() }, { merge: true });
+  if (oldPhone && oldPhone !== phone && oldPhone !== adminPhone) b.delete(doc(db, 'branchPhones', oldPhone));
+  if (phone !== adminPhone) b.set(doc(db, 'branchPhones', phone), { shop: true, name });
+  await b.commit();
+};
+export const createBranch = async ({ slug, name, phone, menuIds, pay }) => {
   const ownerPhone = branchOwnerId(slug);
   const b = writeBatch(db);
-  b.set(doc(db, 'branches', slug), { name, ownerPhone, pinSet: false, ...(pay ? { pay } : {}), createdAt: nowIso() });
+  b.set(doc(db, 'branches', slug), { name, phone, ownerPhone, pinSet: false, ...(pay ? { pay } : {}), createdAt: nowIso() });
   b.set(doc(db, 'users', ownerPhone), { name, role: 'branch', branch: slug });
+  if (phone) b.set(doc(db, 'branchPhones', phone), { slug });
   menuIds.forEach((id) => b.update(doc(db, 'menu', id), { branch: slug }));
   await b.commit();
 };
 // Sửa chi nhánh: tên, món được cấp (gỡ món khỏi chi nhánh = xoá trường branch)
-export const updateBranch = async (br, { name, menuIds, allMenu, pay }) => {
+export const updateBranch = async (br, { name, phone, menuIds, allMenu, pay }) => {
   const b = writeBatch(db);
-  b.update(doc(db, 'branches', br.slug), { name, pay: pay || deleteField() });
+  b.update(doc(db, 'branches', br.slug), { name, phone, pay: pay || deleteField() });
+  if (br.phone && br.phone !== phone) b.delete(doc(db, 'branchPhones', br.phone));
+  if (phone) b.set(doc(db, 'branchPhones', phone), { slug: br.slug });
   b.update(doc(db, 'users', br.ownerPhone), { name });
   allMenu.forEach((m) => {
     const has = m.branch === br.slug, want = menuIds.includes(m.id);
@@ -392,6 +415,7 @@ export const deleteBranch = async (br, allMenu) => {
   b.delete(doc(db, 'users', br.ownerPhone));
   b.delete(doc(db, 'pins', br.ownerPhone));
   b.delete(doc(db, 'branches', br.slug));
+  if (br.phone) b.delete(doc(db, 'branchPhones', br.phone));
   await b.commit();
 };
 // Hết hàng của chi nhánh: tắt/bật mọi món được cấp (app khách hiện Hết hàng khi món tắt)

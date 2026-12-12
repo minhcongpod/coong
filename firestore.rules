@@ -181,6 +181,11 @@ service cloud.firestore {
     }
 
     // Chi nhánh: admin quản lý; ai đăng nhập cũng đọc được 1 chi nhánh (để trang /admin/{slug} biết SĐT chủ), chỉ admin xem danh sách
+    // SĐT đăng nhập của chi nhánh ở /admin → slug; chỉ tra từng số, không liệt kê được
+    match /branchPhones/{phone} {
+      allow get: if signedIn();
+      allow write: if isAdmin();
+    }
     match /branches/{slug} {
       allow get: if signedIn();
       allow list: if isAdmin();
