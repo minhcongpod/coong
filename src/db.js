@@ -389,6 +389,13 @@ export const updateBranch = async (br, { name, phone, menuIds, allMenu, pay }) =
 // Chuyển khoản riêng của chi nhánh { qr (ảnh data URL), name, acc }: khách trả món chi nhánh thì thấy QR này, tiền vào thẳng chi nhánh
 export const saveBranchHours = (slug, h) => updateDoc(doc(db, 'branches', slug), h);
 export const saveBranchPay = (slug, pay) => updateDoc(doc(db, 'branches', slug), { pay: pay || deleteField() });
+// Thông tin chi nhánh do chủ chi nhánh sửa: tên (cả hồ sơ đăng nhập b-{slug}) + chuyển khoản; SĐT chỉ admin đổi
+export const saveBranchInfo = async (br, { name, pay }) => {
+  const b = writeBatch(db);
+  b.update(doc(db, 'branches', br.slug), { name, pay: pay || deleteField() });
+  if (name !== br.name) b.update(doc(db, 'users', br.ownerPhone), { name });
+  await b.commit();
+};
 // Telegram nhận thông báo đơn của chi nhánh (cùng bot của quán)
 export const setBranchTg = (slug, chatId) => updateDoc(doc(db, 'branches', slug), { tgChat: chatId ? String(chatId) : deleteField() });
 // Bot riêng của chi nhánh (token từ @BotFather). Đổi bot thì phải kết nối lại vì chat cũ thuộc bot khác
