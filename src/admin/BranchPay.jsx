@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { vietQR, qrMatrix } from '../coong/qr';
 import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
 import { saveBranchPay, setBranchTg, setBranchBot, saveShop } from '../db';
@@ -74,19 +75,37 @@ export function BranchPayPage({ branch, onBack }) {
   );
 }
 
+// tài khoản mặc định của quán (QR tự tạo trong app khách, src/coong/qr.js)
+const SHOP_BANK = { name: 'Trinh Minh Cong', acc: '3353338898' };
+// Ảnh mã VietQR tĩnh của tài khoản mặc định (cùng mã app khách dùng, chưa kèm số tiền)
+const autoShopQr = () => {
+  try {
+    const { n, dark } = qrMatrix(vietQR());
+    const m = 4, k = 8, c = document.createElement('canvas'); c.width = c.height = (n + m * 2) * k;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (dark(x, y)) g.fillRect((x + m) * k, (y + m) * k, k, k);
+    return c.toDataURL('image/png');
+  } catch (e) { return ''; }
+};
 // Cài đặt > Chuyển khoản của chủ quán (meta/shop.pay): tải QR riêng của quán. Để trống thì app khách dùng QR tự tạo kèm số tiền như cũ.
 export function ShopPayPage({ shop, onBack }) {
   const { toast } = useUI();
-  const [pay, setPay] = useState((shop && shop.pay) || {});
+  // chưa tải QR riêng: hiện sẵn mã QR và tài khoản mặc định đang dùng (app khách tự thêm số tiền vào mã này)
+  const autoQr = useMemo(autoShopQr, []);
+  const [pay, setPay] = useState((shop && shop.pay) || { ...SHOP_BANK, qr: autoQr });
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    const p = cleanPay(pay);
+    let p = cleanPay(pay);
+    if (p && p.qr === autoQr) {
+      if (p.acc !== SHOP_BANK.acc) return toast('Đổi số tài khoản thì tải mã QR mới nhé');
+      p = null; // giữ QR tự tạo kèm số tiền
+    }
     if (p && !p.qr) return toast('Tải ảnh QR lên nhé');
     setBusy(true);
     try { await saveShop({ pay: p || deleteField() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của quán sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub={pay.qr === autoQr ? 'Mã QR mặc định, khách quét tự điền số tiền' : 'Khách trả món của quán sẽ thấy QR này'} onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <PayFields value={pay} onChange={setPay} />
     </Page>
