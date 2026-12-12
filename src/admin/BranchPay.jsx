@@ -191,7 +191,7 @@ export function BranchTgPage({ branch, onBack }) {
     if (!(await confirm({ title: 'Tắt thông báo Telegram?', ok: 'Tắt', danger: true }))) return;
     try { await setBranchTg(branch.slug, null); toast('Đã tắt', true); } catch (e) { toast(errText(e)); }
   };
-  const sub = !cfg && !own ? '' : !c.bot ? 'Chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
+  const sub = !cfg && !own ? '' : on && c.bot ? `Bot @${c.bot}` : 'Chưa kết nối';
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
