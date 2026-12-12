@@ -234,6 +234,10 @@ await t('chủ chi nhánh không đọc sao lưu của quán', assertFails(getDo
 await t('chủ chi nhánh cài chuyển khoản + Telegram', assertSucceeds(updateDoc(doc(brDb, 'branches/camcha'), { pay: { name: 'A', acc: '1', qr: 'data:x' }, tgChat: '123' })));
 await t('chủ chi nhánh gắn bot Telegram riêng', assertSucceeds(updateDoc(doc(brDb, 'branches/camcha'), { tgToken: '1:abc', tgBot: 'camcha_bot' })));
 await t('chủ chi nhánh đặt giờ đóng mở cửa', assertSucceeds(updateDoc(doc(brDb, 'branches/camcha'), { openAt: '07:00', closeAt: '21:00', days: [1, 2, 3] })));
+await t('admin ghi SĐT đăng nhập chi nhánh', assertSucceeds(setDoc(doc(adminDb, 'branchPhones/0977000111'), { slug: 'camcha' })));
+await t('máy chưa mở khoá tra SĐT chi nhánh', assertSucceeds(getDoc(doc(br2Db, 'branchPhones/0977000111'))));
+await t('không liệt kê được SĐT chi nhánh', assertFails(getDocs(collection(br2Db, 'branchPhones'))));
+await t('chi nhánh không tự ghi SĐT đăng nhập', assertFails(setDoc(doc(brDb, 'branchPhones/0977000222'), { slug: 'camcha' })));
 await t('chủ chi nhánh không tự đổi tên chi nhánh', assertFails(updateDoc(doc(brDb, 'branches/camcha'), { name: 'X', tgBot: 'y' })));
 await t('chủ chi nhánh không sửa chuyển khoản chi nhánh khác', assertFails(updateDoc(doc(brDb, 'branches/tra'), { pay: { name: 'A' } })));
 await t('khách không sửa chuyển khoản chi nhánh', assertFails(updateDoc(doc(aDb, 'branches/camcha'), { pay: { name: 'A' } })));

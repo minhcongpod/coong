@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, getBranch, watchBranch, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
+import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -71,14 +71,18 @@ function Center({ children }) {
   return <div className="a-tab" style={{ justifyContent: 'center' }}>{children}</div>;
 }
 
+// /admin: đăng nhập bằng SĐT + PIN như app khách. SĐT của chủ quán (meta/setup.adminPhone) vào app quán;
+// SĐT của chi nhánh (branchPhones/{SĐT}) vào app chi nhánh bằng mã b-{slug} riêng, nên trùng SĐT khách cũng được.
+// /admin/{slug}: link cũ của chi nhánh, chỉ cần PIN.
+const normPhone = (v) => { let d = (v || '').replace(/\D/g, ''); if (d.startsWith('84') && d.length === 11) d = '0' + d.slice(2); return d; };
 function Gate() {
   const [stage, setStage] = useState('loading'); // loading | error | locked | ready
   const [errorText, setErrorText] = useState('');
   const [uid, setUid] = useState(null);
-  const [adminPhone, setAdminPhone] = useState(null);
+  const [shopPhone, setShopPhone] = useState(null); // SĐT chủ quán
   const [device, setDevice] = useState(undefined);
   const slug = useRef(pathSlug()).current;
-  const [branch, setBranch] = useState(null);
+  const [branch, setBranch] = useState(undefined); // undefined: đang đọc, null: không phải chi nhánh
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +97,7 @@ function Gate() {
           const b = await getBranch(slug);
           if (cancelled) return;
           if (!b) { setErrorText('Không tìm thấy chi nhánh'); return setStage('error'); }
-          setBranch(b); setUid(user.uid); setAdminPhone(b.ownerPhone);
+          setBranch(b); setUid(user.uid); setShopPhone('');
           unsubBranch = watchBranch(slug, (nb) => { if (!cancelled && nb) setBranch(nb); });
           return;
         }
@@ -101,7 +105,7 @@ function Gate() {
         if (cancelled) return;
         if (!setup) { setErrorText('Quán chưa được thiết lập'); return setStage('error'); }
         setUid(user.uid);
-        setAdminPhone(setup.adminPhone);
+        setShopPhone(setup.adminPhone);
       } catch (e) { setErrorText(e.code || e.message); setStage('error'); }
     });
     return () => { cancelled = true; unsub(); if (unsubBranch) unsubBranch(); };
@@ -112,21 +116,43 @@ function Gate() {
     return watchDevice(uid, setDevice, (e) => { setErrorText(e.code); setStage('error'); });
   }, [uid]);
 
+  // /admin: máy đang mở bằng mã chi nhánh (b-{slug}) thì theo dõi chi nhánh đó
+  const devPhone = device ? device.phone || '' : '';
   useEffect(() => {
-    if (device === undefined || !adminPhone) return;
-    // chi nhánh chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, chủ chi nhánh tạo PIN mới
-    const needPin = branch && branch.pinSet === false;
-    // máy mở khoá trước lần tạo PIN gần nhất thì dùng PIN cũ: bắt đăng nhập lại
-    const stale = branch && branch.pinAt && device && (device.createdAt || '') < branch.pinAt;
-    setStage(device && device.phone === adminPhone && !needPin && !stale ? 'ready' : 'locked');
-  }, [device, adminPhone, branch]);
-  const needPin = !!(branch && branch.pinSet === false);
+    if (slug) return;
+    if (!devPhone.startsWith('b-')) { setBranch(null); return; }
+    setBranch(undefined);
+    return watchBranch(devPhone.slice(2), (b) => setBranch(b || null), () => setBranch(null));
+  }, [devPhone]);
 
-  // PIN được kiểm tra phía server bằng quy tắc Firestore (so với pins/{số điện thoại chủ quán})
-  const login = async (pin) => {
+  useEffect(() => {
+    if (device === undefined || shopPhone === null) return;
+    if (branch === undefined) return;
+    if (branch) {
+      // chi nhánh chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, chủ chi nhánh tạo PIN mới
+      const needPin = branch.pinSet === false;
+      // máy mở khoá trước lần tạo PIN gần nhất thì dùng PIN cũ: bắt đăng nhập lại
+      const stale = branch.pinAt && device && (device.createdAt || '') < branch.pinAt;
+      return setStage(device && device.phone === branch.ownerPhone && !needPin && !stale ? 'ready' : 'locked');
+    }
+    setStage(device && shopPhone && device.phone === shopPhone ? 'ready' : 'locked');
+  }, [device, shopPhone, branch]);
+
+  // Bước 1 (chỉ ở /admin): SĐT → chủ quán hoặc chi nhánh. Trả về { phone (mã đăng nhập), title, branch }
+  const findPhone = async (raw) => {
+    const ph = normPhone(raw);
+    if (ph.length < 9) throw new Error('Nhập số điện thoại');
+    if (ph === shopPhone) return { phone: shopPhone, title: '' };
+    const b = await branchByPhone(ph);
+    if (!b) throw new Error('Số này chưa được cấp quyền quản lý');
+    return { phone: b.ownerPhone, title: b.name, branch: b };
+  };
+  // PIN được kiểm tra phía server bằng quy tắc Firestore (so với pins/{mã đăng nhập})
+  const login = async (pin, who) => {
     if (device) await lockDevice(uid);
-    if (needPin) await createBranchPin(uid, branch, pin);
-    else await unlockDevice(uid, adminPhone, pin);
+    const b = who ? who.branch : branch;
+    if (b && b.pinSet === false) await createBranchPin(uid, b, pin);
+    else await unlockDevice(uid, who ? who.phone : branch.ownerPhone, pin);
   };
 
   if (stage === 'loading') return <Splash />;
@@ -139,11 +165,50 @@ function Gate() {
       </Center>
     );
   }
-  if (stage === 'locked') return <Login onLogin={login} title={branch ? branch.name : ''} create={needPin} />;
-  return <Shell adminPhone={adminPhone} branch={branch} onLogout={() => lockDevice(uid)} />;
+  if (stage === 'locked') {
+    if (slug) return <Login onLogin={(pin) => login(pin)} title={branch.name} create={branch.pinSet === false} />;
+    return <PhoneLogin onFind={findPhone} onLogin={login} />;
+  }
+  return <Shell adminPhone={branch ? branch.ownerPhone : shopPhone} branch={branch || null} onLogout={() => lockDevice(uid)} />;
 }
 
-function Login({ onLogin, title, create }) {
+// /admin: nhập SĐT như app khách, rồi nhập (hoặc tạo lần đầu) mã PIN
+function PhoneLogin({ onFind, onLogin }) {
+  const [phone, setPhone] = useState('');
+  const [who, setWho] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const next = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
+    try { setWho(await onFind(phone)); } catch (err) { setError(err.code ? `Lỗi: ${err.code}` : err.message); } finally { setBusy(false); }
+  };
+  if (who) {
+    return <Login title={who.title} create={!!(who.branch && who.branch.pinSet === false)} onLogin={(pin) => onLogin(pin, who)} onBack={() => setWho(null)} />;
+  }
+  return (
+    <div className="a-tab a-login">
+      <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
+      <form onSubmit={next} noValidate style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{ textAlign: 'center' }}>
+          <h1 className="a-title">Can’t sleep?</h1>
+          <p className="a-sub">Let’s get a sip</p>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label className="a-field" style={{ boxShadow: error ? 'inset 0 0 0 1.5px var(--err)' : 'none' }}>
+            <input type="tel" inputMode="numeric" placeholder="Số điện thoại" autoComplete="tel" maxLength={13} value={phone} aria-label="Số điện thoại" autoFocus
+              onChange={(e) => { setPhone(e.target.value); setError(''); }} style={{ flex: 1, minWidth: 0, background: 'none', border: 0, outline: 0, font: 'inherit', color: 'inherit', padding: 0 }} />
+          </label>
+          {error && <p className="a-err" style={{ textAlign: 'center' }}>{error}</p>}
+        </div>
+        <button type="submit" className="a-btn" disabled={busy}>{busy ? 'Đang kiểm tra...' : 'Tiếp tục'}</button>
+      </form>
+    </div>
+  );
+}
+
+function Login({ onLogin, title, create, onBack }) {
   const [pin, setPin] = useState('');
   const [first, setFirst] = useState(''); // tạo PIN: lần nhập đầu, chờ nhập lại
   const [error, setError] = useState('');
@@ -170,6 +235,7 @@ function Login({ onLogin, title, create }) {
 
   return (
     <div className="a-tab a-login">
+      {onBack && <button className="a-back" onClick={onBack} aria-label="Quay lại" style={{ position: 'absolute', top: 24, left: 24 }}><Sym id="i-back" size={24} /></button>}
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>

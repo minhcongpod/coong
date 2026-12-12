@@ -343,11 +343,17 @@ export const watchBranches = (cb, onError) =>
 // Tạo chi nhánh: hồ sơ chi nhánh, tài khoản chủ chi nhánh (mã b-{slug}, không cần SĐT) và các món được cấp.
 // Chưa có PIN (pinSet false): chủ chi nhánh mở link lần đầu sẽ tự tạo PIN, admin không biết PIN.
 export const branchOwnerId = (slug) => `b-${slug}`;
+// Đăng nhập ở /admin bằng SĐT: branchPhones/{SĐT} → chi nhánh (SĐT này có thể trùng SĐT khách, vì chi nhánh đăng nhập bằng mã b-{slug} riêng)
+export const branchByPhone = async (phone) => {
+  const s = await getDoc(doc(db, 'branchPhones', phone));
+  return s.exists() ? getBranch(s.data().slug) : null;
+};
 export const createBranch = async ({ slug, name, phone, menuIds, pay }) => {
   const ownerPhone = branchOwnerId(slug);
   const b = writeBatch(db);
   b.set(doc(db, 'branches', slug), { name, phone, ownerPhone, pinSet: false, ...(pay ? { pay } : {}), createdAt: nowIso() });
   b.set(doc(db, 'users', ownerPhone), { name, role: 'branch', branch: slug });
+  if (phone) b.set(doc(db, 'branchPhones', phone), { slug });
   menuIds.forEach((id) => b.update(doc(db, 'menu', id), { branch: slug }));
   await b.commit();
 };
@@ -355,6 +361,8 @@ export const createBranch = async ({ slug, name, phone, menuIds, pay }) => {
 export const updateBranch = async (br, { name, phone, menuIds, allMenu, pay }) => {
   const b = writeBatch(db);
   b.update(doc(db, 'branches', br.slug), { name, phone, pay: pay || deleteField() });
+  if (br.phone && br.phone !== phone) b.delete(doc(db, 'branchPhones', br.phone));
+  if (phone) b.set(doc(db, 'branchPhones', phone), { slug: br.slug });
   b.update(doc(db, 'users', br.ownerPhone), { name });
   allMenu.forEach((m) => {
     const has = m.branch === br.slug, want = menuIds.includes(m.id);
@@ -392,6 +400,7 @@ export const deleteBranch = async (br, allMenu) => {
   b.delete(doc(db, 'users', br.ownerPhone));
   b.delete(doc(db, 'pins', br.ownerPhone));
   b.delete(doc(db, 'branches', br.slug));
+  if (br.phone) b.delete(doc(db, 'branchPhones', br.phone));
   await b.commit();
 };
 // Hết hàng của chi nhánh: tắt/bật mọi món được cấp (app khách hiện Hết hàng khi món tắt)

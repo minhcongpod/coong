@@ -14,14 +14,14 @@ export const slugify = (s) => (s || '').toLowerCase().normalize('NFD').replace(/
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-export default function Branches({ menu, users, onBack }) {
+export default function Branches({ menu, users, adminPhone, onBack }) {
   const [list, setList] = useState(null);
   const [page, setPage] = useState(null); // 'new' | { edit: branch }
   const { toast } = useUI();
   useEffect(() => watchBranches(setList, (e) => toast(errText(e))), [toast]);
 
-  if (page === 'new') return <BranchForm menu={menu} users={users} branches={list || []} onBack={() => setPage(null)} />;
-  if (page && page.edit) return <BranchForm branch={page.edit} menu={menu} users={users} branches={list || []} onBack={() => setPage(null)} />;
+  if (page === 'new') return <BranchForm menu={menu} users={users} adminPhone={adminPhone} branches={list || []} onBack={() => setPage(null)} />;
+  if (page && page.edit) return <BranchForm branch={page.edit} menu={menu} users={users} adminPhone={adminPhone} branches={list || []} onBack={() => setPage(null)} />;
   // Figma 578-3626: mỗi chi nhánh một dòng tên + mũi tên, nút Thêm chi nhánh ở cuối
   return (
     <Page className="s-pg" title="Quản lý chi nhánh" onBack={onBack} footer={<button className="a-btn s-add" onClick={() => setPage('new')}>+ Thêm chi nhánh</button>}>
@@ -38,7 +38,7 @@ export default function Branches({ menu, users, onBack }) {
 
 const priceText = (m) => (typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price));
 
-function BranchForm({ branch, menu, users, branches, onBack }) {
+function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
   const { toast, confirm } = useUI();
   const isNew = !branch;
   const [name, setName] = useState(branch ? branch.name : '');
@@ -57,6 +57,10 @@ function BranchForm({ branch, menu, users, branches, onBack }) {
   const save = async () => {
     const ph = phone.replace(/\D/g, '');
     if (ph.length < 9 || ph.length > 11) return setError('Nhập số điện thoại của chi nhánh.');
+    // SĐT dùng để đăng nhập ở /admin: không trùng SĐT chủ quán hay chi nhánh khác (trùng SĐT khách thì được)
+    if (ph === adminPhone) return setError('Số này là của chủ quán, chọn số khác.');
+    const dup = branches.find((b) => b.phone === ph && (!branch || b.slug !== branch.slug));
+    if (dup) return setError(`Số này đã dùng cho chi nhánh ${dup.name}.`);
     if (!name.trim()) return setError('Nhập tên chi nhánh.');
     if (isNew) {
       if (!SLUG_RE.test(slug) || slug.length < 2) return setError('Tên chi nhánh cần ít nhất 2 chữ hoặc số.');

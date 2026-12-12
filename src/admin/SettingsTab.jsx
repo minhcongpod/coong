@@ -22,7 +22,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const back = () => setPage(null);
 
   const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
-  if (page === 'branches') return <Branches menu={menu} users={users} onBack={back} />;
+  if (page === 'branches') return <Branches menu={menu} users={users} adminPhone={adminPhone} onBack={back} />;
   if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!branch} />;
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
