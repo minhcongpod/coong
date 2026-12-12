@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { vietQR, qrMatrix } from '../coong/qr';
+import { qrSvg } from '../coong/qr';
 import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
 import { saveBranchPay, setBranchTg, setBranchBot, saveShop } from '../db';
@@ -80,11 +80,8 @@ const SHOP_BANK = { name: 'Trinh Minh Cong', acc: '3353338898' };
 // Ảnh mã VietQR tĩnh của tài khoản mặc định (cùng mã app khách dùng, chưa kèm số tiền)
 const autoShopQr = () => {
   try {
-    const { n, dark } = qrMatrix(vietQR());
-    const m = 4, k = 8, c = document.createElement('canvas'); c.width = c.height = (n + m * 2) * k;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (dark(x, y)) g.fillRect((x + m) * k, (y + m) * k, k, k);
-    return c.toDataURL('image/png');
+    const svg = qrSvg().replace(/<svg viewBox="0 0 (\d+) \1"/, (m, n) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 ${+n + 6} ${+n + 6}"><rect x="-3" y="-3" width="${+n + 6}" height="${+n + 6}" fill="#fff"/><g`).replace(/<\/svg>$/, '</g></svg>');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   } catch (e) { return ''; }
 };
 // Cài đặt > Chuyển khoản của chủ quán (meta/shop.pay): tải QR riêng của quán. Để trống thì app khách dùng QR tự tạo kèm số tiền như cũ.

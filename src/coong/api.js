@@ -4,7 +4,7 @@ import { APP_URL, tgToAdmin, tgToBranch, tgToCustomer, getTgCfg, peekTgCfg, item
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { doc, writeBatch, increment, runTransaction } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { vietQR, qrMatrix } from './qr';
+import { vietQR, qrMatrix, qrSvg } from './qr';
 import { fireworks } from './fireworks';
 import {
   getUser, watchDevice, unlockDevice, lockDevice, watchMenu, watchOrders, watchShop,
@@ -46,7 +46,7 @@ const currentDevice = () => getUid().then((uid) => new Promise((resolve, reject)
 const isWrongPin = (e) => e && e.code === 'permission-denied';
 
 // Mã QR chuyển khoản thật cho tờ thanh toán
-window.CoongQR = { vietQR, qrMatrix };
+window.CoongQR = { vietQR, qrMatrix, qrSvg };
 window.CoongFX = { fireworks };
 
 window.CoongAPI = {
