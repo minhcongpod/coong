@@ -87,6 +87,9 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   useEffect(() => { if (!branch) return watchBranches(setBrs, () => {}); }, [branch]);
   const branchName = (slug) => (brs.find((b) => b.slug === slug) || {}).name;
   const ownerOf = (l) => (menu.find((m) => m.id === l.menuId) || {}).branch || '';
+  // món của đối tác không ghi nợ được (như app khách): ẩn Ghi nợ, đang chọn Ghi nợ thì chuyển sang Chuyển khoản / Tiền mặt
+  const noDebt = lines.some((l) => ownerOf(l));
+  useEffect(() => { if (noDebt && pay === 'debt') setPay('cash'); }, [noDebt, pay]);
   const place = async () => {
     if (!customer) return toast('Chọn khách');
     if (!lines.length || busy) return;
@@ -95,6 +98,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     lines.forEach((l) => { const k = ownerOf(l); const g = groups.find((x) => x.owner === k); if (g) g.lines.push(l); else groups.push({ owner: k, lines: [l] }); });
     // ví khách là của quán: món đối tác không trả bằng ví
     if (pay === 'wallet' && groups.some((g) => g.owner)) return toast('Món của đối tác không trả bằng ví được');
+    if (pay === 'debt' && groups.some((g) => g.owner)) return toast('Món của đối tác không ghi nợ được');
     setBusy(true);
     const mk = (g) => {
       // đối tác đặt món của quán: phần đó ghi nợ để quán tự thu
@@ -189,7 +193,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
           <span className="m"><Icon n="right" size={24} /></span>
         </button>
         <div className="o-methods" role="radiogroup">
-          {[...METHODS, ...(branch ? [] : [['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']])].map(([k, label, sym]) => (
+          {[...METHODS.filter(([k]) => !(noDebt && k === 'debt')), ...(branch ? [] : [['wallet', `Ví tiền: ${fmt(bal)}`, 'i-wallet']])].map(([k, label, sym]) => (
             <button key={k} className={`o-method ${pay === k ? 'on' : ''}`} role="radio" aria-checked={pay === k} onClick={() => setPay(k)}>
               <Sym id={sym} size={24} />
               <span className="grow">{label}</span>
