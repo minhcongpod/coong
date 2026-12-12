@@ -14,7 +14,7 @@ const Row = ({ label, children }) => (
 );
 
 // Tab Cài đặt: quản lý khách hàng, quản lý menu, đăng xuất
-// branch: chủ chi nhánh ngoài đăng nhập (chỉ có Hết hàng, Quản lý khách hàng không xoá, Quản lý menu các món được cấp)
+// branch: đối tác ngoài đăng nhập (chỉ có Hết hàng, Quản lý khách hàng không xoá, Quản lý menu các món được cấp)
 export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell, branch }) {
   const [page, setPage] = useState(null); // customers | newCustomer | { customer } | menu | { dish }
   const { confirm, toast } = useUI();
@@ -60,7 +60,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
 
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
-    ['i-s-branch', 'Thông tin chi nhánh', 'info'],
+    ['i-s-branch', 'Thông tin đối tác', 'info'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'tg'],
@@ -69,11 +69,11 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-tab-gear', 'Quản lý quán', 'shop'],
-    ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
+    ['i-s-branch', 'Quản lý đối tác', 'branches'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
   ];
   const soldOut = branch ? !!branch.soldOut : !!shop.soldOut;
-  // chi nhánh: Hết hàng chỉ tắt các món được cấp cho chi nhánh, không đụng tới món của quán
+  // đối tác: Hết hàng chỉ tắt các món được cấp cho đối tác, không đụng tới món của quán
   const flipSold = async (v) => { try { if (branch) await setBranchSoldOut(branch.slug, v, mine); else await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
   return (
     <>
@@ -218,7 +218,7 @@ function TimeRow({ label, value, onChange }) {
 }
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
-// branch: giờ của chi nhánh (branches/{slug}), chỉ áp cho món của chi nhánh trong app khách
+// branch: giờ của đối tác (branches/{slug}), chỉ áp cho món của đối tác trong app khách
 function Hours({ shop, branch, onBack }) {
   const { toast } = useUI();
   if (branch) shop = branch;

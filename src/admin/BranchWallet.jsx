@@ -5,8 +5,8 @@ import { summary } from './HistoryTab.jsx';
 import { AddTx, Unpaid, txLines, groupLabel, SummaryIcon } from './WalletTab.jsx';
 import Summary from './Summary.jsx';
 
-// Ví tiền của chi nhánh: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
-// - Ví = tiền các đơn có món chi nhánh đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
+// Ví tiền của đối tác: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
+// - Ví = tiền các đơn có món đối tác đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
 // - Chi phí, Lợi nhuận, Số cốc theo bộ lọc Hôm nay / Tháng này / Năm nay; doanh thu gồm cả đơn chưa trả
 // - Sổ thu chi riêng ở branches/{slug}/tx (không chọn khách / nạp ví)
 const PERIODS = [['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']];
@@ -54,7 +54,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
     ...(filter === 'expense' ? [] : pendRows),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
-  // Tổng kết: chỉ đơn và sổ thu chi của chi nhánh
+  // Tổng kết: chỉ đơn và sổ thu chi của đối tác
   if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
   if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;

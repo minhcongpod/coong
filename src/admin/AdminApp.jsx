@@ -48,7 +48,7 @@ function Device({ children }) {
   );
 }
 
-// /admin/{slug}: trang riêng của chủ chi nhánh ngoài (các đường dẫn như /admin/order, /admin/wallet vẫn là link của chủ quán)
+// /admin/{slug}: trang riêng của đối tác ngoài (các đường dẫn như /admin/order, /admin/wallet vẫn là link của chủ quán)
 const pathSlug = () => {
   if (!/^\/admin\//.test(window.location.pathname)) return '';
   const seg = window.location.pathname.replace(/^\/admin\/?/, '').split('/').filter(Boolean)[0] || '';
@@ -73,8 +73,8 @@ function Center({ children }) {
 }
 
 // /admin: đăng nhập bằng SĐT + PIN như app khách. SĐT của chủ quán (meta/setup.adminPhone) vào app quán;
-// SĐT của chi nhánh (branchPhones/{SĐT}) vào app chi nhánh bằng mã b-{slug} riêng, nên trùng SĐT khách cũng được.
-// /admin/{slug}: link cũ của chi nhánh, chỉ cần PIN.
+// SĐT của đối tác (branchPhones/{SĐT}) vào app đối tác bằng mã b-{slug} riêng, nên trùng SĐT khách cũng được.
+// /admin/{slug}: link cũ của đối tác, chỉ cần PIN.
 const normPhone = (v) => { let d = (v || '').replace(/\D/g, ''); if (d.startsWith('84') && d.length === 11) d = '0' + d.slice(2); return d; };
 function Gate() {
   const [stage, setStage] = useState('loading'); // loading | error | locked | ready
@@ -83,7 +83,7 @@ function Gate() {
   const [shopPhone, setShopPhone] = useState(null); // SĐT chủ quán
   const [device, setDevice] = useState(undefined);
   const slug = useRef(pathSlug()).current;
-  const [branch, setBranch] = useState(undefined); // undefined: đang đọc, null: không phải chi nhánh
+  const [branch, setBranch] = useState(undefined); // undefined: đang đọc, null: không phải đối tác
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +97,7 @@ function Gate() {
         if (slug) {
           const b = await getBranch(slug);
           if (cancelled) return;
-          if (!b) { setErrorText('Không tìm thấy chi nhánh'); return setStage('error'); }
+          if (!b) { setErrorText('Không tìm thấy đối tác'); return setStage('error'); }
           setBranch(b); setUid(user.uid); setShopPhone('');
           unsubBranch = watchBranch(slug, (nb) => { if (!cancelled && nb) setBranch(nb); });
           return;
@@ -117,7 +117,7 @@ function Gate() {
     return watchDevice(uid, setDevice, (e) => { setErrorText(e.code); setStage('error'); });
   }, [uid]);
 
-  // /admin: máy đang mở bằng mã chi nhánh (b-{slug}) thì theo dõi chi nhánh đó
+  // /admin: máy đang mở bằng mã đối tác (b-{slug}) thì theo dõi đối tác đó
   const devPhone = device ? device.phone || '' : '';
   useEffect(() => {
     if (slug) return;
@@ -130,7 +130,7 @@ function Gate() {
     if (device === undefined || shopPhone === null) return;
     if (branch === undefined) return;
     if (branch) {
-      // chi nhánh chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, chủ chi nhánh tạo PIN mới
+      // đối tác chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, đối tác tạo PIN mới
       const needPin = branch.pinSet === false;
       // máy mở khoá trước lần tạo PIN gần nhất thì dùng PIN cũ: bắt đăng nhập lại
       const stale = branch.pinAt && device && (device.createdAt || '') < branch.pinAt;
@@ -139,7 +139,7 @@ function Gate() {
     setStage(device && shopPhone && device.phone === shopPhone ? 'ready' : 'locked');
   }, [device, shopPhone, branch]);
 
-  // Bước 1 (chỉ ở /admin): SĐT → chủ quán hoặc chi nhánh. Trả về { phone (mã đăng nhập), title, branch }
+  // Bước 1 (chỉ ở /admin): SĐT → chủ quán hoặc đối tác. Trả về { phone (mã đăng nhập), title, branch }
   const findPhone = async (raw) => {
     const ph = normPhone(raw);
     if (ph.length < 9) throw new Error('Nhập số điện thoại');
@@ -264,7 +264,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const [txs, setTxs] = useState([]);
 
   const [shop, setShop] = useState({});
-  // chủ chi nhánh: hồ sơ chi nhánh theo thời gian thực (Hết hàng, tên)
+  // đối tác: hồ sơ đối tác theo thời gian thực (Hết hàng, tên)
   const [branch, setBranchLive] = useState(branch0);
   const got = useRef({ menu: false, shop: false, seeded: false });
   // thêm món Cacao vào menu thật một lần (khi đã tải xong menu và cấu hình quán)
@@ -348,7 +348,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   useEffect(() => {
     const fail = (e) => toast(errText(e));
     const subs = branch0 ? [
-      // chủ chi nhánh: chỉ đơn có món của chi nhánh, không có sổ thu chi của quán
+      // đối tác: chỉ đơn có món của đối tác, không có sổ thu chi của quán
       watchMenu((m) => { got.current.menu = true; setMenu(m); }, fail),
       watchBranchOrders(branch0.slug, setOrders, fail),
       watchUsers(setUsers, fail),
@@ -393,8 +393,8 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const openClaim = (phone) => { setNotif(false); setPayFocus({ phone, n: Date.now() }); setTab('wallet'); };
   // tên khách luôn theo hồ sơ hiện tại, không theo tên lúc đặt đơn
   // tên khách lấy theo tài khoản hiện tại; khách đã bị xoá thì hiện số điện thoại đặt hàng
-  // Tách đơn theo chủ: chi nhánh chỉ giữ phần món của mình; admin chỉ giữ phần món của quán
-  // (đơn có món chi nhánh mang trường branches; đơn cũ không có trường này là của quán, giữ nguyên).
+  // Tách đơn theo chủ: đối tác chỉ giữ phần món của mình; admin chỉ giữ phần món của quán
+  // (đơn có món đối tác mang trường branches; đơn cũ không có trường này là của quán, giữ nguyên).
   // Số tiền của đơn cũng chỉ tính phần đó, nên Ví tiền / khoản thu của mỗi bên tách riêng.
   const mineIds = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.id)), [menu, branch]);
   const mineNames = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.name)), [menu, branch]);

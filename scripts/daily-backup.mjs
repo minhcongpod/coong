@@ -45,7 +45,7 @@ for (const d of stale) {
   await Promise.all(ps.docs.map((p) => p.ref.delete()));
   await d.ref.delete();
 }
-// Mỗi chi nhánh: bản tự động riêng ở branches/{slug}/backups (cùng định dạng nút "Sao lưu ngay" của app chi nhánh), giữ 7 ngày
+// Mỗi đối tác: bản tự động riêng ở branches/{slug}/backups (cùng định dạng nút "Sao lưu ngay" của app đối tác), giữ 7 ngày
 const writeBk = async (col, bid, text, info) => {
   const ps = [];
   for (let i = 0; i < text.length; i += BK_CHUNK) ps.push(text.slice(i, i + BK_CHUNK));
@@ -76,6 +76,6 @@ for (const b of (await db.collection('branches').get()).docs) {
   const col = `branches/${slug}/backups`;
   await writeBk(col, id, JSON.stringify({ app: 'coong-branch', version: 1, slug, createdAt, data: bd }), { orders: bd.orders.length, transactions: bd.tx.length, menu: bd.menu.length });
   const n = await prune(col);
-  console.log(`Chi nhánh ${slug}: ${bd.orders.length} đơn, ${bd.tx.length} thu chi. Đã xoá ${n} bản cũ.`);
+  console.log(`Đối tác ${slug}: ${bd.orders.length} đơn, ${bd.tx.length} thu chi. Đã xoá ${n} bản cũ.`);
 }
 console.log(`Đã sao lưu ${id}: ${data.orders.length} đơn, ${data.transactions.length} thu chi, ${parts.length} phần. Đã xoá ${stale.length} bản cũ.`);

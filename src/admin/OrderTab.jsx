@@ -35,7 +35,7 @@ const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao', camcha: 
 const shortOf = (name) => SHORT[kindOf(name)] || name;
 const THUMB = { den: '/den.webp', nau: '/nau.webp', bac: '/bac.webp', cacao: '/cacao.webp', camcha: '/camcha.webp' };
 
-// branch: chủ chi nhánh đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví, không ghi sổ quán)
+// branch: đối tác đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví, không ghi sổ quán)
 export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {}, branch }) {
   // quán bật Hết hàng hoặc đang ngoài giờ mở cửa: 3 món hiện Hết hàng, không mở được món
   const [, tick] = useState(0);
@@ -82,7 +82,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
 
   const drinkText = ['den', 'nau', 'bac', 'cacao', 'camcha'].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k]}`).join(' / ') || `${count}`;
 
-  // Giỏ có món của quán và món chi nhánh thì tách thành đơn riêng cho từng bên (mỗi bên tự quản lý đơn của mình)
+  // Giỏ có món của quán và món đối tác thì tách thành đơn riêng cho từng bên (mỗi bên tự quản lý đơn của mình)
   const [brs, setBrs] = useState([]);
   useEffect(() => { if (!branch) return watchBranches(setBrs, () => {}); }, [branch]);
   const branchName = (slug) => (brs.find((b) => b.slug === slug) || {}).name;
@@ -93,11 +93,11 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     if (pay === 'wallet' && total > bal) return toast('Không đủ tiền trong ví');
     const groups = [];
     lines.forEach((l) => { const k = ownerOf(l); const g = groups.find((x) => x.owner === k); if (g) g.lines.push(l); else groups.push({ owner: k, lines: [l] }); });
-    // ví khách là của quán: món chi nhánh không trả bằng ví
-    if (pay === 'wallet' && groups.some((g) => g.owner)) return toast('Món của chi nhánh không trả bằng ví được');
+    // ví khách là của quán: món đối tác không trả bằng ví
+    if (pay === 'wallet' && groups.some((g) => g.owner)) return toast('Món của đối tác không trả bằng ví được');
     setBusy(true);
     const mk = (g) => {
-      // chi nhánh đặt món của quán: phần đó ghi nợ để quán tự thu
+      // đối tác đặt món của quán: phần đó ghi nợ để quán tự thu
       const p = branch && !g.owner ? 'debt' : pay;
       const sum = g.lines.reduce((n, l) => n + unitOf(l) * l.qty, 0);
       const order = {
@@ -130,10 +130,10 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         if (!branch && !g.owner && order.paid && order.payMethod !== 'wallet') await recordPaidOrder({ ...order, id: r.id }, `#${String(r.no).padStart(4, '0')}`).catch(() => {});
       }
       const mine = made.find((r) => (branch ? r.owner === branch.slug : !r.owner)) || made[0];
-      const moved = made.filter((r) => r !== mine).map((r) => `#${String(r.no).padStart(4, '0')} cho ${r.owner ? (branchName(r.owner) || 'chi nhánh') : 'quán'}`);
+      const moved = made.filter((r) => r !== mine).map((r) => `#${String(r.no).padStart(4, '0')} cho ${r.owner ? (branchName(r.owner) || 'đối tác') : 'quán'}`);
       if (moved.length) toast(`Đã tách đơn: ${moved.join(', ')}`, true);
-      // đơn duy nhất là của chi nhánh (chủ quán đặt món chi nhánh): báo đơn đã chuyển cho chi nhánh
-      if (!branch && made.length === 1 && made[0].owner) toast(`Đơn đã chuyển cho ${branchName(made[0].owner) || 'chi nhánh'} xử lý`, true);
+      // đơn duy nhất là của đối tác (chủ quán đặt món đối tác): báo đơn đã chuyển cho đối tác
+      if (!branch && made.length === 1 && made[0].owner) toast(`Đơn đã chuyển cho ${branchName(made[0].owner) || 'đối tác'} xử lý`, true);
       setPage({ done: { id: mine.id, no: mine.no, drinks: drinkText, customer: customer.name, method: PAY_NAME[pay], total } });
       setLines([]); setPay('debt'); setNote(''); setCustomer(null); setSheet(-1);
     } catch (e) { toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : errText(e)); }

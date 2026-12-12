@@ -88,7 +88,7 @@ export const txLines = (t) => {
   const cat = txCat(t), note = txNote(t);
   if (t.walletPhone) { const nm = t.walletName || 'Khách', w = t.type === 'income' ? 'Nạp ví' : `Chuyển tiền cho ${nm}`; return [nm, note ? `${w} · ${note}` : w]; }
   if (t.type === 'income') return [note || 'Khoản thu', ''];
-  if (cat === 'Khoản chi') return [note || 'Khoản chi', '']; // khoản chi của chi nhánh: không có nhóm, hiện nội dung như khoản thu
+  if (cat === 'Khoản chi') return [note || 'Khoản chi', '']; // khoản chi của đối tác: không có nhóm, hiện nội dung như khoản thu
   return [cat, note];
 };
 // Nhóm theo ngày: Hôm nay, Hôm qua, còn lại dd/m/yyyy
@@ -131,7 +131,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     if (!orders.length || !txs.length) return;
     const withTx = new Set(txs.filter((t) => t.orderId).map((t) => t.orderId));
     orders.forEach((o) => {
-      // đơn chủ chi nhánh đặt hộ (byBranch): chi nhánh cầm tiền, không ghi vào sổ thu chi của quán
+      // đơn đối tác đặt hộ (byBranch): đối tác cầm tiền, không ghi vào sổ thu chi của quán
       if (o.byBranch || !o.paid || !isLive(o) || o.payMethod === 'wallet' || !o.paidAt || !o.customerPhone || !(o.totalAmount > 0)) return;
       if (withTx.has(o.id) || healed.current.has(o.id)) return;
       const at = new Date(o.paidAt).getTime();
@@ -285,7 +285,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   );
 }
 
-// branch: trang của chủ chi nhánh (chỉ đơn có món chi nhánh); chi nhánh chỉ tự xác nhận được đơn không có món của quán
+// branch: trang của đối tác (chỉ đơn có món đối tác); đối tác chỉ tự xác nhận được đơn không có món của quán
 export function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen, branch }) {
   const { toast, confirm } = useUI();
   const nWait = orders.filter((o) => o.paymentStatus === 'awaiting').length;
@@ -372,7 +372,7 @@ export function Unpaid({ orders, confirmed = [], onBack, only, focus, onOpen, br
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dmy = (v) => v.split('-').reverse().join('/');
 
-// branch: sổ thu chi riêng của chi nhánh (branches/{slug}/tx), không chọn khách / nạp ví
+// branch: sổ thu chi riêng của đối tác (branches/{slug}/tx), không chọn khách / nạp ví
 export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
   const { toast, confirm } = useUI();
   const c0 = edit ? txCat(edit).replace(/^Sữa (tươi|đặc)$/, 'Sữa') : '';
@@ -392,7 +392,7 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
   const save = async () => {
     const n = Number(amount);
     if (!(n > 0)) return toast('Nhập số tiền');
-    // chi nhánh: không có nhóm chi (Cafe, Sữa...), chỉ nhập nội dung như khoản thu
+    // đối tác: không có nhóm chi (Cafe, Sữa...), chỉ nhập nội dung như khoản thu
     const free = !!branch;
     if (!wallet && (type === 'income' || cat === 'Khác' || free) && !note.trim()) return toast('Nhập ghi chú');
     setBusy(true);
