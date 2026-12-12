@@ -2261,7 +2261,9 @@ function openPay(){
   $('#pTotal').textContent = fmt(cartTotal());
   pSlide.reset(true); $('#pNote').value = '';
   const bankRow = $('.mrow[data-m=bank]', payEl); bankRow.hidden = false;
-  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
+  /* món của đối tác không ghi nợ được */
+  const noDebt = cartHasBranch(); $('.mrow[data-m=debt]', payEl).hidden = noDebt;
+  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' || (noDebt && payM === 'debt') ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
   showPage(payEl);
   /* nạp sẵn thông tin chuyển khoản của đối tác; đối tác chưa cài thì thẻ QR của phần đó dùng tài khoản của quán */
   const slugs = [...new Set(cartItems.map(ownerOf).filter(Boolean))];
