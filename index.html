@@ -2317,10 +2317,13 @@ function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
   const many = parts.length > 1;
   const card = p => {
     const b = p.owner ? brInfo[p.owner] : null, pay = b && b.pay;
-    /* chi nhánh chưa cài chuyển khoản: phần tiền của chi nhánh chuyển vào tài khoản của quán (VietQR kèm số tiền) */
+    /* chi nhánh chưa cài chuyển khoản: phần tiền của chi nhánh chuyển vào tài khoản của quán.
+       Quán đã tải QR riêng (meta/shop.pay) thì dùng QR đó, chưa có thì VietQR tự tạo kèm số tiền */
     const own = !!(p.owner && canBank(b));
-    const name = own ? pay.name || '' : BANK.name, acc = own ? pay.acc || '' : BANK.acc;
-    const qr = own ? (pay.qr ? `<img src="${pay.qr}" alt="QR chuyển khoản">` : `<div class="qnone">Chưa có mã QR</div>`) : qrSvg(p.amt, p.code);
+    const sp = !own && shop && shop.pay && shop.pay.qr ? shop.pay : null;
+    const img = own ? pay : sp;
+    const name = img ? img.name || '' : BANK.name, acc = img ? img.acc || '' : BANK.acc;
+    const qr = img ? (img.qr ? `<img src="${img.qr}" alt="QR chuyển khoản">` : `<div class="qnone">Chưa có mã QR</div>`) : qrSvg(p.amt, p.code);
     const el = document.createElement('div'); el.className = 'qrcard';
     el.innerHTML = `${many || p.owner ? `<div class="qown"></div>` : ''}<div class="qtop"><div class="qrbox">${qr}</div><div class="qri"><div><span>Chuyển khoản</span><b class="amt">${fmt(p.amt)}</b></div><div><span></span><small></small></div></div></div>
       <div class="qact"><button data-q="copy"><svg><use href="#i-copy"/></svg>Sao chép STK</button><i></i><button data-q="save"><svg><use href="#i-down"/></svg>Tải mã</button></div>`;
@@ -2328,9 +2331,9 @@ function qrSheet(sheet, {amt, code, parts, onPaid, alt, onAlt}){
     const kv = $$('.qri > div', el)[1]; $('span', kv).textContent = name; $('small', kv).textContent = acc;
     $('[data-q=copy]', el).addEventListener('click', () => acc ? copyAcc(acc) : toast('Chưa có số tài khoản'));
     $('[data-q=save]', el).addEventListener('click', async () => {
-      if (!own) return saveFile(await qrPng(qr), `coong-${p.code}.png`);
-      if (!pay.qr) return toast('Chưa có mã QR');
-      saveFile(await (await fetch(pay.qr)).blob(), `qr-${p.owner}.png`);
+      if (!img) return saveFile(await qrPng(qr), `coong-${p.code}.png`);
+      if (!img.qr) return toast('Chưa có mã QR');
+      saveFile(await (await fetch(img.qr)).blob(), `qr-${p.owner || 'coong'}.png`);
     });
     return el;
   };

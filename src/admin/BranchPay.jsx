@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
-import { saveBranchPay, setBranchTg, setBranchBot } from '../db';
+import { saveBranchPay, setBranchTg, setBranchBot, saveShop } from '../db';
 import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
 import { Page, Btn, Empty, Field, useUI, errText } from './ui.jsx';
 
@@ -67,7 +67,26 @@ export function BranchPayPage({ branch, onBack }) {
     try { await saveBranchPay(branch.slug, cleanPay(pay)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+      footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
+      <PayFields value={pay} onChange={setPay} />
+    </Page>
+  );
+}
+
+// Cài đặt > Chuyển khoản của chủ quán (meta/shop.pay): tải QR riêng của quán. Để trống thì app khách dùng QR tự tạo kèm số tiền như cũ.
+export function ShopPayPage({ shop, onBack }) {
+  const { toast } = useUI();
+  const [pay, setPay] = useState((shop && shop.pay) || {});
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const p = cleanPay(pay);
+    if (p && !p.qr) return toast('Tải ảnh QR lên nhé');
+    setBusy(true);
+    try { await saveShop({ pay: p || deleteField() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
+  };
+  return (
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của quán sẽ thấy QR này" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <PayFields value={pay} onChange={setPay} />
     </Page>

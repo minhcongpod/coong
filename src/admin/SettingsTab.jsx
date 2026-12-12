@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BranchPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
+import { BranchPayPage, ShopPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
 import { saveMenuItem, saveShop, setBranchSoldOut } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
@@ -30,6 +30,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'hours') return <Hours shop={shop} onBack={back} />;
   if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
   if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
+  if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={back} />;
   if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
@@ -39,13 +40,14 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
-    ['i-qr', 'Chuyển khoản', 'pay'],
+    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
     ['i-s-bell', 'Thông báo Telegram', 'tg'],
     ['i-s-save', 'Sao lưu dữ liệu', 'bk'],
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
+    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
