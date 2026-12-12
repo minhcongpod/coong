@@ -185,9 +185,9 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if isAdmin();
       allow write: if isAdmin();
-      // chủ chi nhánh tự cài chuyển khoản (pay: QR, tên, số TK) và Telegram nhận thông báo (tgChat) của chi nhánh mình
+      // chủ chi nhánh tự cài chuyển khoản (pay: QR, tên, số TK) và Telegram nhận thông báo (tgChat; bot riêng tgToken/tgBot) của chi nhánh mình
       allow update: if isBranch() && myBranch() == slug
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay', 'tgChat']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pay', 'tgChat', 'tgToken', 'tgBot', 'openAt', 'closeAt', 'days']);
       // chủ chi nhánh tạo PIN lần đầu: chỉ được bật pinSet, cùng lần ghi với PIN mới và thiết bị của mình
       allow update: if signedIn() && resource.data.get('pinSet', true) == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinSet', 'pinAt'])

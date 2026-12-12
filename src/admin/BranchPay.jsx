@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
 import { db } from '../firebase';
-import { saveBranchPay, setBranchTg } from '../db';
-import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat } from '../telegram';
-import { Page, Btn, Empty, useUI, errText } from './ui.jsx';
+import { saveBranchPay, setBranchTg, setBranchBot, saveShop } from '../db';
+import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
+import { Page, Btn, Empty, Field, useUI, errText } from './ui.jsx';
 
 // Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ chi nhánh (Firestore, giới hạn 1MB/tài liệu)
 const shrink = (file) => new Promise((res, rej) => {
@@ -67,23 +67,60 @@ export function BranchPayPage({ branch, onBack }) {
     try { await saveBranchPay(branch.slug, cleanPay(pay)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
   };
   return (
-    <Page className="s-pg s-form b-form" title="Chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của chi nhánh sẽ thấy QR này" onBack={onBack}
       footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
       <PayFields value={pay} onChange={setPay} />
     </Page>
   );
 }
 
-// Cài đặt > Thông báo Telegram của chủ chi nhánh: chỉ kết nối bot của quán để nhận tin đơn của chi nhánh
+// Cài đặt > Chuyển khoản của chủ quán (meta/shop.pay): tải QR riêng của quán. Để trống thì app khách dùng QR tự tạo kèm số tiền như cũ.
+export function ShopPayPage({ shop, onBack }) {
+  const { toast } = useUI();
+  const [pay, setPay] = useState((shop && shop.pay) || {});
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const p = cleanPay(pay);
+    if (p && !p.qr) return toast('Tải ảnh QR lên nhé');
+    setBusy(true);
+    try { await saveShop({ pay: p || deleteField() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); setBusy(false); }
+  };
+  return (
+    <Page className="s-pg s-form b-form" title="Cài đặt chuyển khoản" sub="Khách trả món của quán sẽ thấy QR này" onBack={onBack}
+      footer={<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn>}>
+      <PayFields value={pay} onChange={setPay} />
+    </Page>
+  );
+}
+
+// Cài đặt > Thông báo Telegram của chủ chi nhánh: gắn bot riêng (token) hoặc dùng chung bot của quán, kết nối để nhận tin đơn của chi nhánh, gửi tin thử
 export function BranchTgPage({ branch, onBack }) {
   const { toast, confirm } = useUI();
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { getTgCfg(true).then(setCfg).catch(() => setCfg({})); }, []);
-  const c = cfg || {};
+  const [token, setToken] = useState('');
+  // bot riêng của chi nhánh (nếu đã gắn), không thì dùng chung bot của quán
+  const c = branch.tgToken ? { token: branch.tgToken, bot: branch.tgBot } : cfg || {};
+  const own = !!branch.tgToken;
   const on = !!branch.tgChat;
+  const saveToken = async () => {
+    const t = token.trim();
+    if (!t) return toast('Dán token của bot');
+    setBusy(true);
+    try {
+      const bot = await tgCheckToken(t);
+      if (!bot) { toast('Token chưa đúng, kiểm tra lại nhé'); return; }
+      await setBranchBot(branch.slug, t, bot);
+      setToken(''); toast(`Đã lưu bot @${bot}. Bấm Kết nối để nhận thông báo`, true);
+    } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const test = async () => {
+    const r = await tgToBranch(branch.slug, `📣 ${branch.name || 'Chi nhánh'}: thông báo Telegram hoạt động`);
+    toast(r && r.ok ? 'Đã gửi tin thử' : 'Chưa gửi được, thử kết nối lại nhé', !!(r && r.ok));
+  };
   const connect = async () => {
-    if (!c.token || !c.bot) return toast('Quán chưa cài bot Telegram');
+    if (!c.token || !c.bot) return toast('Dán token bot của chi nhánh trước nhé');
     const code = tgNewCode();
     window.open(tgDeepLink(c.bot, code), '_blank');
     setBusy(true); toast('Mở Telegram và bấm Start nhé');
@@ -97,12 +134,15 @@ export function BranchTgPage({ branch, onBack }) {
     if (!(await confirm({ title: 'Tắt thông báo Telegram?', ok: 'Tắt', danger: true }))) return;
     try { await setBranchTg(branch.slug, null); toast('Đã tắt', true); } catch (e) { toast(errText(e)); }
   };
-  const sub = !cfg ? '' : !c.bot ? 'Quán chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
+  const sub = !cfg && !own ? '' : !c.bot ? 'Chưa cài bot' : `Bot @${c.bot} · ${on ? 'đã kết nối' : 'chưa kết nối'}`;
   return (
     <Page className="s-pg" title="Thông báo Telegram" sub={sub} onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <h2 className="b-head" style={{ marginTop: 0 }}>Kết nối bot</h2>
-        <Btn onClick={connect} disabled={busy || !cfg || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        <Field value={token} onChange={(e) => setToken(e.target.value)} placeholder={own ? 'Dán token mới để đổi bot' : 'Dán token bot của chi nhánh'} aria-label="Token bot Telegram của chi nhánh" autoComplete="off" />
+        <Btn onClick={saveToken} disabled={busy}>Lưu token</Btn>
+        <Btn kind="ghost" onClick={connect} disabled={busy || !c.bot}>{busy ? 'Đang chờ bấm Start...' : on ? 'Kết nối lại Telegram' : 'Kết nối Telegram của chi nhánh'}</Btn>
+        {on && <Btn kind="ghost" onClick={test} disabled={busy}>Gửi tin thử</Btn>}
         {on && <Btn kind="danger" onClick={off} disabled={busy}>Tắt thông báo</Btn>}
       </div>
     </Page>
@@ -179,7 +219,7 @@ export function BranchBackup({ branch, onBack }) {
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
-              <b className="a-t">{fmtBk(bk.createdAt)}</b>
+              <b className="a-t">{fmtBk(bk.createdAt)}{bk.auto ? ' · tự động' : ''}</b>
               <span className="a-s">{bk.orders} đơn · {bk.transactions} thu chi · {bk.menu} món</span>
             </button>
           ))}
@@ -191,6 +231,7 @@ export function BranchBackup({ branch, onBack }) {
   return (
     <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
+        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>Tự động mỗi ngày, tối đa 7 ngày.</p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
       </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { BranchPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
-import { saveMenuItem, saveShop, setBranchSoldOut } from '../db';
+import { BranchPayPage, ShopPayPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
+import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
 import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
@@ -27,9 +27,10 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={back} />;
-  if (page === 'hours') return <Hours shop={shop} onBack={back} />;
+  if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={back} />;
   if (branch && page === 'pay') return <BranchPayPage branch={branch} onBack={back} />;
   if (branch && page === 'tg') return <BranchTgPage branch={branch} onBack={back} />;
+  if (!branch && page === 'pay') return <ShopPayPage shop={shop} onBack={back} />;
   if (branch && page === 'bk') return <BranchBackup branch={branch} onBack={back} />;
   if (page === 'telegram') return <Telegram onBack={back} customers={customers} />;
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
@@ -39,13 +40,15 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const rows = branch ? [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
-    ['i-qr', 'Chuyển khoản', 'pay'],
+    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
+    ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'tg'],
     ['i-s-save', 'Sao lưu dữ liệu', 'bk'],
   ] : [
     ['i-s-user', 'Quản lý khách hàng', 'customers'],
     ['i-s-cup', 'Quản lý menu', 'menu'],
     ['i-s-branch', 'Quản lý chi nhánh', 'branches'],
+    ['i-qr', 'Cài đặt chuyển khoản', 'pay'],
     ['i-s-clock', 'Giờ đóng mở cửa', 'hours'],
     ['i-s-bell', 'Thông báo Telegram', 'telegram'],
     ['i-s-save', 'Sao lưu dữ liệu', 'backup'],
@@ -203,15 +206,18 @@ function TimeRow({ label, value, onChange }) {
 }
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
-function Hours({ shop, onBack }) {
+// branch: giờ của chi nhánh (branches/{slug}), chỉ áp cho món của chi nhánh trong app khách
+function Hours({ shop, branch, onBack }) {
   const { toast } = useUI();
+  if (branch) shop = branch;
   const [openAt, setOpenAt] = useState(shop.openAt || '');
   const [closeAt, setCloseAt] = useState(shop.closeAt || '');
   const [days, setDays] = useState(Array.isArray(shop.days) ? shop.days : DAYS.map((d) => d[0]));
   const flip = (k) => setDays((ds) => (ds.includes(k) ? ds.filter((x) => x !== k) : [...ds, k]));
   const save = async () => {
     if (!!openAt !== !!closeAt) return toast('Nhập đủ giờ mở và giờ đóng');
-    try { await saveShop({ openAt, closeAt, days: [...days].sort() }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
+    const h = { openAt, closeAt, days: [...days].sort() };
+    try { await (branch ? saveBranchHours(branch.slug, h) : saveShop(h)); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); }
   };
   return (
     <Page className="s-pg s-hours" title="Giờ đóng mở cửa" onBack={onBack} footer={<Btn onClick={save}>Lưu lại</Btn>}>
@@ -493,6 +499,7 @@ function Backup({ adminPhone, onBack }) {
   return (
     <Page className="s-pg" title="Sao lưu dữ liệu" onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
+        <p style={{ color: 'var(--mute)', fontSize: 15, lineHeight: 1.5, margin: 0 }}>Tự động mỗi ngày, tối đa 7 ngày.</p>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>
         <Btn kind="danger" onClick={() => setWipe(true)} disabled={busy}>Xoá sạch dữ liệu</Btn>

@@ -45,4 +45,37 @@ for (const d of stale) {
   await Promise.all(ps.docs.map((p) => p.ref.delete()));
   await d.ref.delete();
 }
+// Mỗi chi nhánh: bản tự động riêng ở branches/{slug}/backups (cùng định dạng nút "Sao lưu ngay" của app chi nhánh), giữ 7 ngày
+const writeBk = async (col, bid, text, info) => {
+  const ps = [];
+  for (let i = 0; i < text.length; i += BK_CHUNK) ps.push(text.slice(i, i + BK_CHUNK));
+  for (let i = 0; i < ps.length; i += 3) {
+    const batch = db.batch();
+    ps.slice(i, i + 3).forEach((t, k) => batch.set(db.doc(`${col}/${bid}/parts/${String(i + k).padStart(4, '0')}`), { i: i + k, text: t }));
+    await batch.commit();
+  }
+  await db.doc(`${col}/${bid}`).set({ createdAt, auto: true, parts: ps.length, ...info });
+};
+const prune = async (col) => {
+  const olds = (await db.collection(col).where('createdAt', '<', cutoff).get()).docs.filter((d) => d.data().auto === true);
+  for (const d of olds) {
+    const ps = await d.ref.collection('parts').get();
+    await Promise.all(ps.docs.map((p) => p.ref.delete()));
+    await d.ref.delete();
+  }
+  return olds.length;
+};
+for (const b of (await db.collection('branches').get()).docs) {
+  const slug = b.id, br = b.data();
+  const bd = {
+    tx: rows(await db.collection(`branches/${slug}/tx`).get()),
+    orders: data.orders.filter((o) => (o.branches || []).includes(slug)),
+    menu: data.menu.filter((m) => m.branch === slug),
+    branch: { name: br.name, pay: br.pay || null },
+  };
+  const col = `branches/${slug}/backups`;
+  await writeBk(col, id, JSON.stringify({ app: 'coong-branch', version: 1, slug, createdAt, data: bd }), { orders: bd.orders.length, transactions: bd.tx.length, menu: bd.menu.length });
+  const n = await prune(col);
+  console.log(`Chi nhánh ${slug}: ${bd.orders.length} đơn, ${bd.tx.length} thu chi. Đã xoá ${n} bản cũ.`);
+}
 console.log(`Đã sao lưu ${id}: ${data.orders.length} đơn, ${data.transactions.length} thu chi, ${parts.length} phần. Đã xoá ${stale.length} bản cũ.`);

@@ -80,13 +80,17 @@ const send = async (token, chat, text, link, label = 'Xem chi tiết') => {
 export const tgToAdmin = async (text, link = `${APP_URL}/admin`, label) => {
   try { const c = await getTgCfg(); if (!c.token || !c.adminChat) return console.warn('telegram: chủ quán chưa kết nối'); await send(c.token, c.adminChat, text, link, label); } catch (e) {}
 };
-// Gửi cho chủ chi nhánh (Telegram chủ chi nhánh tự kết nối trong Cài đặt, lưu ở branches/{slug}.tgChat, dùng chung bot của quán)
+// Gửi cho chủ chi nhánh (Telegram chủ chi nhánh tự kết nối trong Cài đặt, lưu ở branches/{slug}.tgChat).
+// Chi nhánh có bot riêng (tgToken) thì gửi bằng bot đó, chưa có thì dùng chung bot của quán.
 export const tgToBranch = async (slug, text, link = `${APP_URL}/admin/${slug}`, label) => {
   try {
-    const c = await getTgCfg(); if (!c.token || !slug) return;
-    const s = await getDoc(doc(db, 'branches', slug)); const chat = s.exists() && s.data().tgChat;
-    if (!chat) return console.warn('telegram: chi nhánh chưa kết nối'); await send(c.token, chat, text, link, label);
-  } catch (e) {}
+    if (!slug) return;
+    const s = await getDoc(doc(db, 'branches', slug)); const b = s.exists() ? s.data() : {};
+    const token = b.tgToken || (await getTgCfg()).token;
+    if (!token) return;
+    if (!b.tgChat) return console.warn('telegram: chi nhánh chưa kết nối');
+    return await send(token, b.tgChat, text, link, label);
+  } catch (e) { return null; }
 };
 export const tgToCustomer = async (phone, text, link = APP_URL, label) => {
   try {

@@ -14,7 +14,7 @@ import { db } from './firebase';
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
 // wallets/{phone}     { balance, last?, refund? }   ví tiền của khách: chủ quán nạp, khách trả đơn bằng ví
-// branches/{slug}     { name, ownerPhone (b-{slug}), pinSet, pay?, tgChat?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
+// branches/{slug}     { name, ownerPhone (b-{slug}), pinSet, pay?, tgChat?, tgToken?, tgBot?, createdAt }   chi nhánh của chủ quán ngoài, trang riêng /admin/{slug}
 // branches/{slug}/tx/{id} { type, amount, note, createdAt }       sổ thu chi riêng của chi nhánh (tách khỏi sổ quán)
 // users/{phone}       role 'branch' kèm branch: slug              tài khoản chủ chi nhánh (đăng nhập bằng PIN ở /admin/{slug})
 // menu/{id}.branch    slug chi nhánh được cấp món này (admin gán)
@@ -364,9 +364,12 @@ export const updateBranch = async (br, { name, menuIds, allMenu, pay }) => {
   await b.commit();
 };
 // Chuyển khoản riêng của chi nhánh { qr (ảnh data URL), name, acc }: khách trả món chi nhánh thì thấy QR này, tiền vào thẳng chi nhánh
+export const saveBranchHours = (slug, h) => updateDoc(doc(db, 'branches', slug), h);
 export const saveBranchPay = (slug, pay) => updateDoc(doc(db, 'branches', slug), { pay: pay || deleteField() });
 // Telegram nhận thông báo đơn của chi nhánh (cùng bot của quán)
 export const setBranchTg = (slug, chatId) => updateDoc(doc(db, 'branches', slug), { tgChat: chatId ? String(chatId) : deleteField() });
+// Bot riêng của chi nhánh (token từ @BotFather). Đổi bot thì phải kết nối lại vì chat cũ thuộc bot khác
+export const setBranchBot = (slug, token, bot) => updateDoc(doc(db, 'branches', slug), { tgToken: token, tgBot: bot, tgChat: deleteField() });
 // Admin đặt lại PIN: xoá PIN cũ, chi nhánh quay về chờ tạo PIN; máy đang đăng nhập bị khoá
 export const resetBranchPin = async (br) => {
   const b = writeBatch(db);
