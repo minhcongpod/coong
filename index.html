@@ -465,6 +465,11 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .card[data-id=den] .pricebar b{color:#fff}
 .card[data-id=nau] .pricebar b,.card[data-id=bac] .pricebar b{color:#000}
 .card.sold[data-id] .pricebar b{color:#fff}
+/* món chủ quán tự thêm (Quản lý menu → Thêm món mới): màu chữ sáng/tối lấy từ biến đặt ngay trên thẻ */
+.card[data-custom] .pricebar b{color:var(--pb)}
+.card[data-custom] .surf{border-radius:32px;overflow:hidden}
+#detail[data-custom]{background:var(--dbg)}
+#detail[data-custom] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}
 /* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
 .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#495708}
 .card[data-id=camcha] .surf{border-radius:32px;overflow:hidden}
@@ -961,7 +966,39 @@ const DRINKS = [
 ];
 /* Cacao: nền thẻ và nền chi tiết cùng một ảnh, chỉ khác khung cắt và lớp phủ đỏ */
 DRINKS.forEach(d => { if (d.xmas) { d.card = `${d.cardShade},${d.photo} ${d.posCard} no-repeat #ac0b0b`; d.bg = `${d.bgShade},${d.photo} ${d.posDet} no-repeat #ac0b0b`; } });
-const N = DRINKS.length, FRAMES = 24;
+let N = DRINKS.length; const FRAMES = 24;
+/* ảnh cốc của món: món có sẵn nằm ở /{id}.webp, món tự thêm mang ảnh riêng */
+const imgOf = d => (d && d.img) || (d && d.custom ? '' : `/${d ? d.id : 'den'}.webp`);
+/* món chủ quán tự thêm: menu/{id} có look (ảnh cốc, nền 2 màu hoặc ảnh, chữ sáng/tối) và opts (size, nóng, ngọt, sữa) */
+const TONE = {
+  light:{card:{'--t':'#fff','--ib':'rgba(255,255,255,.15)','--ic':'#fff','--pb':'#fff'},
+    det:{'--fg':'#fff','--title':'#fff','--btn':'rgba(255,255,255,.15)','--chip':'rgba(255,255,255,.15)','--chipT':'#fff','--xOn':'#000','--valOn':'#000','--bulge':'rgba(255,255,255,.15)','--round':'rgba(0,0,0,.15)','--price':'#000','--priceT':'#fff','--lblc':'rgba(255,255,255,.8)','--pm':'#fff'}},
+  dark:{card:{'--t':'#000','--ib':'rgba(255,255,255,.3)','--ic':'#000','--pb':'#000'},
+    det:{'--fg':'#000','--title':'#000','--btn':'rgba(255,255,255,.3)','--chip':'rgba(255,255,255,.3)','--chipT':'#000','--xOn':'#000','--valOn':'#000','--bulge':'rgba(255,255,255,.3)','--round':'rgba(0,0,0,.1)','--price':'#fff','--priceT':'#000','--lblc':'rgba(0,0,0,.8)','--pm':'#000'}}};
+/* ảnh lưu trong Firestore dạng data URL; đổi sang blob URL một lần để chuỗi CSS ngắn gọn */
+const blobs = new Map();
+const blobOf = s => { if (!s || !s.startsWith('data:')) return s || ''; if (blobs.has(s)) return blobs.get(s);
+  let u = s; try { const [h, b] = s.split(','), bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); u = URL.createObjectURL(new Blob([a], {type:h.slice(5).split(';')[0]})); } catch (e) {}
+  blobs.set(s, u); return u; };
+function customDrink(m){
+  const L = m.look || {}, o = m.opts || {}, top = L.top || '#6b7a1e', bot = L.bottom || '#2f3410';
+  const d = {id:m.kind, custom:true, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
+    sweet:!!o.sweet, cafe:false, milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
+  if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, {stops:[[0, fb]], edge:0, photos:{card:ph, det:ph, ratio:1000/1700, base:'transparent'}, card:`url(${ph}) center/cover no-repeat ${fb}`, bg:`url(${ph}) center/cover no-repeat ${fb}`}); }
+  else Object.assign(d, {stops:[[0, top], [.574, bot]], edge:.2, card:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`});
+  return d;
+}
+/* thêm thẻ cho món mới xuất hiện trong menu (không cần tải lại app) */
+function syncCustom(items){
+  let added = false;
+  (items || []).forEach(m => { if (!m.look || !m.kind) return;
+    const i = DRINKS.findIndex(d => d.id === m.kind);
+    /* chủ quán sửa ảnh/nền của món: dựng lại thẻ đó, trừ khi khách đang xem chi tiết món này */
+    if (i >= 0) { const d = DRINKS[i]; if (!d.custom || d.v === m.look.v || (detail.style.visibility === 'visible' && cur === i)) return;
+      Object.assign(d, customDrink(m), {v:m.look.v}); const nu = makeCard(d, i, false); cards[i].replaceWith(nu); cards[i] = nu; added = true; return; }
+    const d = Object.assign(customDrink(m), {v:m.look.v}); DRINKS.push(d); N = DRINKS.length; if (typeof makeCard === 'function' && cards) { cards.push(makeCard(d, DRINKS.length - 1)); added = true; } });
+  if (added && typeof layout === 'function') layout();
+}
 /* Firebase bridge (src/coong/api.js), loaded as a module next to this script */
 const api = () => window.CoongAPI ? Promise.resolve(window.CoongAPI) : new Promise(r => addEventListener('coong-api', () => r(window.CoongAPI), {once:true}));
 /* match a shop menu item to one of the three designed drinks by name */
@@ -973,12 +1010,13 @@ const SOLD_DEFAULT = 'Mai bán lại nha 😋';
 const soldLabel = (d, closed) => (shop && shop.soldOut && typeof shop.soldText === 'string' && shop.soldText.trim()) ? shop.soldText.trim().slice(0, 25) : (d.out || closed) ? SOLD_DEFAULT : '';
 function applyMenu(items){
   lastMenu = items || [];
+  syncCustom(lastMenu);
   const shopShut = typeof shopClosed === 'function' && !!shopClosed();
   const closedOf = d => d.branch ? !!branchClosed(d.branch) : shopShut;
   const idOf = x => x.kind || drinkIdOf(x.name);
   DRINKS.forEach(d => { const m = items.find(x => x.active !== false && idOf(x) === d.id);
     /* sold out: the owner switched every menu entry for this drink off */
-    const all = items.filter(x => idOf(x) === d.id); d.out = !!(shop && shop.soldOut) || (all.length > 0 && !m);
+    const all = items.filter(x => idOf(x) === d.id); d.out = !!(shop && shop.soldOut) || (all.length > 0 && !m) || (d.custom && !m);
     if (m && m.name && m.name !== d.name) { d.name = m.name; const c = cards[DRINKS.indexOf(d)]; if (c) { const h = $('h3', c); if (h) h.textContent = d.name; c.setAttribute('aria-label', 'Xem ' + d.name); } }
     if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, branch:m.branch || '', ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})});
     d.sold = closedOf(d) || d.out; });
@@ -997,7 +1035,7 @@ const pad = n => String(n).padStart(2,'0');
 let Z = 10;   /* stacking order for screens opened on top of each other */
 
 /* preload the drink photos so the detail screen is ready */
-DRINKS.forEach(d => { const i = new Image(); i.src = d.id + '.webp'; if (i.decode) i.decode().catch(() => {}); });
+DRINKS.forEach(d => { const i = new Image(); i.src = imgOf(d); if (i.decode) i.decode().catch(() => {}); });
 if (DRINKS.some(d => d.xmas)) { const i = new Image(); i.src = '/cacao-bg.webp'; }
 ['/camcha-card.webp', '/camcha-bg.webp'].forEach(u => { const i = new Image(); i.src = u; });
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1032,6 +1070,7 @@ const fullClip = () => clipOf(scr(), scrRad());
 /* a copy of the card's price pill that sits above the flying cup, so the pill never jumps from under the cup to over it */
 function pillClone(card, r){
   const w = document.createElement('div'); w.className = 'card' + (card.classList.contains('sold') ? ' sold' : ''); w.dataset.id = card.dataset.id; w.style.setProperty('--ptint', card.style.getPropertyValue('--ptint'));
+  if ('custom' in card.dataset) { w.dataset.custom = ''; ['--t', '--ib', '--ic', '--pb'].forEach(k => w.style.setProperty(k, card.style.getPropertyValue(k))); }
   /* an empty wrapper (only there for the .card styles): no clip, transform or will-change above the pill, so its backdrop blur keeps working */
   Object.assign(w.style, {left:'0px', top:'0px', width:'0px', height:'0px', willChange:'auto', pointerEvents:'none', cursor:'default'});
   const src = $('.pricebar', card), k = r.width/(card.offsetWidth || r.width);
@@ -1043,6 +1082,7 @@ function pillClone(card, r){
 /* bản sao của chữ, chip và nhãn trên thẻ (Cacao), đặt trong lớp hiệu ứng để mờ dần mượt cùng tấm nền thay vì hiện ra tức thì khi tấm nền biến mất */
 function topClone(card, r){
   const w = document.createElement('div'); w.className = 'card'; w.dataset.id = card.dataset.id;
+  if ('custom' in card.dataset) ['--t', '--ib', '--ic', '--pb'].forEach(k => w.style.setProperty(k, card.style.getPropertyValue(k)));
   const k = r.width/(card.offsetWidth || r.width);
   Object.assign(w.style, {left:r.left+'px', top:r.top+'px', width:card.offsetWidth+'px', height:card.offsetHeight+'px', transform:`scale(${k})`, transformOrigin:'0 0', willChange:'auto', pointerEvents:'none', cursor:'default', background:'none', overflow:'visible'});
   ['.top', '.ribbon'].forEach(s => { const e = $(s, card); if (e) { const c = e.cloneNode(true); c.style.opacity = ''; w.appendChild(c); } });
@@ -1078,23 +1118,26 @@ addEventListener('resize', fit); fit();
 
 /* ---------- carousel ---------- */
 const car = $('#carousel'), dots = $('#dots');
-const cards = DRINKS.map((d,i) => {
+function makeCard(d, i, append = true){
   const el = document.createElement('div');
-  el.className = 'card'; el.dataset.id = d.id; el.dataset.i = i; el.style.setProperty('--ptint', d.stops[d.stops.length - 1][1]);
+  el.className = 'card'; el.dataset.id = d.id; el.dataset.i = i;
+  if (d.custom) { el.dataset.custom = ''; Object.entries(TONE[d.tone].card).forEach(([k, v]) => el.style.setProperty(k, v)); } el.style.setProperty('--ptint', d.stops[d.stops.length - 1][1]);
   el.setAttribute('role','button'); el.setAttribute('aria-label', 'Xem ' + d.name);
-  const icons = `<div class="ico"><span class="circ"><svg><use href="#i-snow"/></svg></span>${d.plain ? '' : '<span class="circ"><svg><use href="#i-flame"/></svg></span>'}</div>`;
-  const surf = (d.xmas || d.plain) ? `<div class="surf" aria-hidden="true" style="background:${d.card}"></div>` : `<svg class="surf" viewBox="0 0 270 360" aria-hidden="true"><defs><linearGradient id="g-${d.id}" x1="0" y1="0" x2="0" y2="1">${d.stops.map(([o,c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient><linearGradient id="e-${d.id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="270" height="360" rx="32" fill="url(#g-${d.id})"/><rect x=".75" y=".75" width="268.5" height="358.5" rx="31.25" fill="none" stroke="url(#e-${d.id})" stroke-opacity="${d.edge}" stroke-width="1.5"/></svg>`;
+  const icons = `<div class="ico"><span class="circ"><svg><use href="#i-snow"/></svg></span>${d.plain || d.noHot ? '' : '<span class="circ"><svg><use href="#i-flame"/></svg></span>'}</div>`;
+  const surf = (d.xmas || d.plain || d.photos) ? `<div class="surf" aria-hidden="true" style="background:${d.card}"></div>` : `<svg class="surf" viewBox="0 0 270 360" aria-hidden="true"><defs><linearGradient id="g-${d.id}" x1="0" y1="0" x2="0" y2="1">${d.stops.map(([o,c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient><linearGradient id="e-${d.id}" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="270" height="360" rx="32" fill="url(#g-${d.id})"/><rect x=".75" y=".75" width="268.5" height="358.5" rx="31.25" fill="none" stroke="url(#e-${d.id})" stroke-opacity="${d.edge}" stroke-width="1.5"/></svg>`;
   el.innerHTML = surf + `
-    <div class="cup"${d.id === 'bac' ? '' : ` style="left:${(d.cupLeft ?? 135 - 245*d.aspect/2).toFixed(1)}px"`}><img src="/${d.id}.webp" alt="" draggable="false"></div>    <div class="top">${d.tag
+    <div class="cup"${d.id === 'bac' ? '' : ` style="left:${(d.cupLeft ?? 135 - 245*d.aspect/2).toFixed(1)}px"`}><img src="${imgOf(d)}" alt="" draggable="false"></div>    <div class="top">${d.tag
       ? `<div class="row"><h3>${d.name}</h3>${icons}</div><span class="rec">${d.tag}</span>`
       : d.rec
       ? `<div class="row"><h3>${d.name}</h3><span class="rec"><svg><use href="#i-star"/></svg>RECOMMEND</span></div>${icons}`
       : `<h3>${d.name}</h3>${icons}`}</div>
     <div class="pricebar"><i class="glint"></i><b>${fmt(d.price)}</b><span><svg><use href="#i-cardadd"/></svg></span></div>${d.xmas ? '<img class="snowpile" src="/cacao-snow.svg" alt="" draggable="false">' : ''}${d.xmas ? '<div class="ribbon"><img src="/cacao-ribbon-v2.webp" alt="" draggable="false"><span class="rtxt">SEASONAL</span></div>' : ''}`;
+  if (!append) return el;
   car.appendChild(el);
   const dot = document.createElement('i'); dots.appendChild(dot);
   return el;
-});
+}
+const cards = DRINKS.map(makeCard);
 
 /* lúc mới mở app, món theo mùa (Cacao) nằm chính giữa; không có thì món thứ hai như cũ */
 let savedStart = ''; try { savedStart = localStorage.getItem('coong-start') || ''; } catch (e) {}
@@ -1248,6 +1291,8 @@ const spin2 = document.createElement('i'); spin2.className = 'spin2'; spin.appen
 function setFrame(){ frame = 0; }
 /* which option chips a drink offers: Den = Ngot 0 only, Nau / Cacao = no Ngot 0, Bac = everything */
 const chipShown = (id, k, v) => { const p = +v === 0 ? 100 : +v;
+  const cd = DRINKS.find(x => x.id === id);
+  if (cd && cd.custom) return k === 'sweet' ? cd.sweet && p !== 1 : k === 'cafe' ? false : k === 'milk' ? cd.milk : k === 'upsize' ? !cd.noSize : k === 'hot' ? !cd.noHot : true;
   if (k === 'sweet') return id === 'den' ? p === 1 : (id === 'nau' || id === 'cacao' || id === 'camcha') ? p !== 1 : true;
   if (k === 'cafe') return id === 'bac';
   if (k === 'milk') return id === 'camcha';
@@ -1293,9 +1338,11 @@ function restartBgFx(){ const el = $('#detail .bgphoto'); if (!el) return; el.st
 function fillDetail(i){
   cur = i; const d = DRINKS[i];
   detail.dataset.id = d.id;
+  Object.keys(TONE.light.det).concat('--dbg').forEach(k => detail.style.removeProperty(k));
+  if (d.custom) { detail.dataset.custom = ''; Object.entries(TONE[d.tone].det).forEach(([k, v]) => detail.style.setProperty(k, v)); detail.style.setProperty('--dbg', d.bg); } else delete detail.dataset.custom;
   restartBgFx();
   $('#dTitle').textContent = d.name;
-  spin.style.backgroundImage = `url(/${d.detailImg || d.id}.webp)`; spin.setAttribute('aria-label', d.name);
+  spin.style.backgroundImage = `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(d)})`; spin.setAttribute('aria-label', d.name);
   sizeSpin();
   setFrame(0);
   qty = 1; Object.keys(opts).forEach(k => opts[k] = 0);
@@ -1479,9 +1526,9 @@ async function openDetail(i){
   const pill = pillClone(card, cardR);
 
   /* flying cup */
-  const fly = document.createElement('img'); fly.className = 'fly'; fly.src = d.id + '.webp';
+  const fly = document.createElement('img'); fly.className = 'fly'; fly.src = imgOf(d);
   fly.style.width = to.width + 'px'; fly.style.height = to.height + 'px';
-  fly.style.filter = `drop-shadow(0 0 22px ${GLOW[d.id]})`;
+  fly.style.filter = `drop-shadow(0 0 22px ${(GLOW[d.id] || 'rgba(255,255,255,.5)')})`;
   fx.appendChild(fly);
   const sx = from.width/to.width;
   const fromT = `translate(${from.left}px,${from.top}px) translate(${from.width/2}px,${from.height/2}px) rotate(${d.rot ?? 11.7}deg) translate(${-from.width/2}px,${-from.height/2}px) scale(${sx})`;
@@ -1557,9 +1604,9 @@ async function closeDetail(){
   const vm = makeVeil(d, true, cardR, sr, 32*CARD_S*S); veil.innerHTML = vm.html;
   /* nền đang trôi nhẹ: lấy đúng tư thế hiện tại làm điểm xuất phát rồi trả về vị trí gốc khi thu gọn */
 
-  const fly = document.createElement('img'); fly.className = 'fly'; fly.src = d.id + '.webp';
+  const fly = document.createElement('img'); fly.className = 'fly'; fly.src = imgOf(d);
   fly.style.width = from.width + 'px'; fly.style.height = from.height + 'px';
-  fly.style.filter = `drop-shadow(0 0 22px ${GLOW[d.id]})`;
+  fly.style.filter = `drop-shadow(0 0 22px ${(GLOW[d.id] || 'rgba(255,255,255,.5)')})`;
   const sx = to.width/from.width;
   const toT = `translate(${to.left}px,${to.top}px) translate(${to.width/2}px,${to.height/2}px) rotate(${d.rot ?? 11.7}deg) translate(${-to.width/2}px,${-to.height/2}px) scale(${sx})`;
   const fromT = `translate(${from.left}px,${from.top}px)`;
@@ -1570,7 +1617,7 @@ async function closeDetail(){
   /* the price pill fades in right where it belongs; the hand-drawn blur behind it fades with it */
   const slideO = {duration:T(520), delay:T(720)*0.3, easing:'ease-out', fill:'backwards'};
   const slideKF = [{opacity:0},{opacity:1}];
-  const glass = pillGlass(pill, fly, GLOW[d.id], sx);
+  const glass = pillGlass(pill, fly, (GLOW[d.id] || 'rgba(255,255,255,.5)'), sx);
   const pillA = pill.inner.animate(slideKF, slideO);
   glass.bk.animate(slideKF, slideO);
   spin.style.opacity = 0;
@@ -1681,7 +1728,7 @@ async function completeAdd(){
   /* the cup (current angle) flies into the cart */
   const r = rectOf(spin), c = rectOf($('#dCart'));
   const ghost = document.createElement('div'); ghost.className = 'fly';
-  Object.assign(ghost.style, {width:r.width+'px', height:r.height+'px', backgroundImage:spin.style.backgroundImage, backgroundSize:'contain', backgroundRepeat:'no-repeat', backgroundPosition:'center', filter:`drop-shadow(0 0 12px ${GLOW[DRINKS[cur].id]})`});
+  Object.assign(ghost.style, {width:r.width+'px', height:r.height+'px', backgroundImage:spin.style.backgroundImage, backgroundSize:'contain', backgroundRepeat:'no-repeat', backgroundPosition:'center', filter:`drop-shadow(0 0 12px ${GLOW[DRINKS[cur].id] || 'rgba(255,255,255,.5)'})`});
   fx.appendChild(ghost);
   const s = 34*S/r.height;
   const ex = c.left + c.width/2 - r.width*s/2, ey = c.top + c.height/2 - r.height*s/2;
@@ -1728,7 +1775,9 @@ const cartItems = [];   /* {id, qty, unit} */
 const cartEl = $('#cart'), clist = $('#clist');
 /* Đen is always unsweetened; only Bạc lets you pick the coffee amount */
 const sweetText = (o, d) => d.sweet ? `${o.sweet === 1 ? 0 : o.sweet || 100} ngọt` : 'Không đường';
-const optText = (o, id) => { const d = drink(id); if (d.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
+const optText = (o, id) => { const d = drink(id);
+  if (d.custom) return [...(d.noSize ? [] : [o.upsize ? 'XL' : 'L']), ...(d.noHot ? [] : [o.hot ? 'Nóng' : 'Lạnh']), ...(d.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), sweetText(o, d)].join(' / ');
+  if (d.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
 function addToCart(id, q, u, o = O0){
   const it = cartItems.find(x => x.id === id && x.unit === u && optText(x.o, id) === optText(o, id));
   if (it) it.qty = Math.min(99, it.qty + q); else cartItems.push({id, qty:q, unit:u, o:{...o}});
@@ -1749,7 +1798,7 @@ function eSync(){
 function openEdit(i){
   const it = cartItems[i]; if (!it) return; const d = drink(it.id);
   Object.assign(E, {i, o:{...it.o}, qty:it.qty});
-  $('.ehead img', eSheet).src = d.id + '.webp'; $('.ename', eSheet).textContent = d.name;
+  $('.ehead img', eSheet).src = imgOf(d); $('.ename', eSheet).textContent = d.name;
   $$('.egroup', eSheet).forEach(g => { const k = g.dataset.k;
     $$('.echips button', g).forEach(b => { b.hidden = !chipShown(d.id, k, b.dataset.v); }); g.hidden = !$$('.echips button', g).some(b => !b.hidden); });
   eSync();
@@ -1785,7 +1834,7 @@ function renderCart(){
   cartItems.forEach((it, i) => {
     const d = DRINKS.find(x => x.id === it.id);
     const row = document.createElement('div'); row.className = 'citem';
-    row.innerHTML = `<div class="cthumb"><img src="/${d.id}.webp" alt="" draggable="false"></div>
+    row.innerHTML = `<div class="cthumb"><img src="${imgOf(d)}" alt="" draggable="false"></div>
       <div class="cinfo"><span class="cname"></span><button class="copt" aria-label="Chỉnh món"><span></span><svg><use href="#i-caret"/></svg></button><div class="crow">
         <div class="cqty"><button class="cpm" data-d="-1" aria-label="Giảm"><svg><use href="#i-minus"/></svg></button><span>${it.qty}</span><button class="cpm" data-d="1" aria-label="Tăng"><svg><use href="#i-plus"/></svg></button></div>
         <button class="cdel" aria-label="Xóa món">Xóa</button></div><span class="cprice">${fmt(it.qty*it.unit)}</span></div>`;
@@ -1914,7 +1963,7 @@ function toast(msg, icon){
 }
 
 /* ---------- screens opened on top: push from the right, fade, or sheet ---------- */
-const drink = id => DRINKS.find(x => x.id === id);
+const drink = id => DRINKS.find(x => x.id === id) || {id, custom:true, name:'', price:0, xl:0, sweet:true, img:''};
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v){ try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
@@ -1988,7 +2037,7 @@ function fromDb(d){
   return {id:d.id, code:shortCode(d), status:STATUS[d.status] || 'wait', pay:d.payMethod || 'cash', paid:!!d.paid, branch:d.hasShop === false && d.branches && d.branches[0] || '',
     claimed:d.paymentStatus === 'awaiting', paidAt:d.paidAt ? new Date(d.paidAt) : null, viaClaim:!!d.claimConfirmed, at:new Date(d.createdAt || Date.now()),
     items:(d.items || []).map(x => { const id = x.drink || drinkIdOf(x.name) || 'den';
-      return {id, qty:x.quantity || 1, unit:x.price || 0, o:{...O0, ...(x.opts || {})}, name:x.drink || drinkIdOf(x.name) ? drink(id).name : x.name}; })};
+      return {id, qty:x.quantity || 1, unit:x.price || 0, o:{...O0, ...(x.opts || {})}, name:(x.drink || drinkIdOf(x.name)) && drink(id).name || x.name}; })};
 }
 let orders = [], curOrder = null, lastPlaced = null;
 const oQty = o => o.items.reduce((n, x) => n + x.qty, 0);
@@ -2167,7 +2216,7 @@ const orderEl = $('#order');
 const SC = {wait:['#fc0','rgba(255,204,0,.45)'], brew:['#00c0e8','rgba(0,192,232,.45)'], done:['#34c759','rgba(52,199,89,.45)'], cancel:['#ff383c','rgba(255,56,60,.45)']};
 function itemRow(x, cls = 'oitem'){
   const d = drink(x.id), r = document.createElement('div'); r.className = cls;
-  r.innerHTML = `<div class="oth"><img src="/${d.id}.webp" alt="" draggable="false"></div><div class="nm"><div class="nl"><b></b><span class="pr">${fmt(x.qty*x.unit)}</span></div><small></small></div>`;
+  r.innerHTML = `<div class="oth"><img src="${imgOf(d)}" alt="" draggable="false"></div><div class="nm"><div class="nl"><b></b><span class="pr">${fmt(x.qty*x.unit)}</span></div><small></small></div>`;
   $('b', r).textContent = `${pad(x.qty)} x ${x.name || d.name}`; $('.nm small', r).textContent = optText(x.o, x.id);
   return r;
 }

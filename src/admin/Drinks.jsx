@@ -1,6 +1,6 @@
 import { createPortal, flushSync } from 'react-dom';
 import React, { useRef, useEffect, useLayoutEffect, useState, forwardRef, useImperativeHandle } from 'react';
-import { Sym, fmt, kindOfItem, XL_EXTRA } from './ui.jsx';
+import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf } from './ui.jsx';
 import './drinks.css';
 
 // Trang chủ (3 thẻ đồ uống) và màn chi tiết: bê nguyên từ app khách, kể cả hiệu ứng.
@@ -25,7 +25,28 @@ export const META = {
   },
 };
 // món trong menu → món đã thiết kế (tên khác 3 món này dùng kiểu Đen)
-export const drinkOf = (m) => { const k = kindOfItem(m); return { m, id: k || 'den', known: !!k, meta: META[k || 'den'] }; };
+// Món chủ quán tự thêm: màu chữ sáng/tối cho thẻ và trang chi tiết
+export const TONE = {
+  light: { card: { '--t': '#fff', '--ib': 'rgba(255,255,255,.15)', '--ic': '#fff', '--pb': '#fff' },
+    det: { '--fg': '#fff', '--title': '#fff', '--btn': 'rgba(255,255,255,.15)', '--chip': 'rgba(255,255,255,.15)', '--chipT': '#fff', '--xOn': '#000', '--valOn': '#000', '--bulge': 'rgba(255,255,255,.15)', '--round': 'rgba(0,0,0,.15)', '--price': '#000', '--priceT': '#fff', '--lblc': 'rgba(255,255,255,.8)', '--pm': '#fff', '--buy': '#fff', '--buyT': '#000' } },
+  dark: { card: { '--t': '#000', '--ib': 'rgba(255,255,255,.3)', '--ic': '#000', '--pb': '#000' },
+    det: { '--fg': '#000', '--title': '#000', '--btn': 'rgba(255,255,255,.3)', '--chip': 'rgba(255,255,255,.3)', '--chipT': '#000', '--xOn': '#000', '--valOn': '#000', '--bulge': 'rgba(255,255,255,.3)', '--round': 'rgba(0,0,0,.1)', '--price': '#fff', '--priceT': '#000', '--lblc': 'rgba(0,0,0,.8)', '--pm': '#000', '--buy': '#000', '--buyT': '#fff' } },
+};
+export const GRADS = [['#6b7a1e', '#2f3410'], ['#484848', '#1e1e1e'], ['#fed9ae', '#ffc077'], ['#e2e2e2', '#d9d0b7'], ['#c0392b', '#5a0f0f'], ['#2b5d8a', '#0f2236'], ['#f3a5b5', '#b4485e']];
+// meta (giống META ở trên) dựng từ look của món: ảnh cốc, nền 2 màu hoặc ảnh dọc 1000×1700, chữ sáng/tối
+export const metaOf = (m) => {
+  const L = m.look || {}, o = m.opts || {}, top = L.top || GRADS[0][0], bot = L.bottom || GRADS[0][1];
+  const d = { name: m.name, custom: true, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(300, Math.round(200 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: false, milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
+  if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, { stops: [[0, fb]], edge: 0, photos: { card: ph, det: ph, ratio: 1000 / 1700, base: 'transparent' }, card: `url(${ph}) center/cover no-repeat ${fb}`, bg: `url(${ph}) center/cover no-repeat ${fb}` }); }
+  else Object.assign(d, { stops: [[0, top], [0.574, bot]], edge: 0.2, card: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)` });
+  return d;
+};
+// món trong menu → món đã thiết kế (tên khác các món này dùng kiểu Đen), hoặc món tự thêm có look riêng
+export const drinkOf = (m) => {
+  if (m.look && m.kind) return { m, id: m.kind, known: true, meta: metaOf(m) };
+  const k = kindOfItem(m); return { m, id: k || 'den', known: !!k, meta: META[k || 'den'] };
+};
+export const imgOf = (it) => it.meta.img || `/${it.id}.webp`;
 
 const rootRect = () => document.querySelector('.a-device').getBoundingClientRect();
 const untransformedRect = (el) => { const p = el.style.transform; el.style.transform = 'none'; const r = el.getBoundingClientRect(); el.style.transform = p; return r; };
@@ -324,8 +345,8 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
           {items.map((it, i) => {
             const d = it.meta, k = it.id;
             return (
-              <div key={it.m.id} className={`card${sold ? ' sold' : ''}`} style={{ '--ptint': (d.stops && d.stops.length ? d.stops[d.stops.length - 1][1] : undefined) }} data-id={k} data-i={i} role="button" aria-label={`Xem ${d.name}`} ref={(n) => { cards.current[i] = n; }}>
-                {(d.xmas || d.plain) ? <div className="surf" aria-hidden="true" style={{ background: d.card }} /> : <svg className="surf" viewBox="0 0 270 360" aria-hidden="true">
+              <div key={it.m.id} className={`card${sold ? ' sold' : ''}`} style={{ '--ptint': (d.stops && d.stops.length ? d.stops[d.stops.length - 1][1] : undefined), ...(d.custom ? TONE[d.tone].card : {}) }} data-custom={d.custom ? '' : undefined} data-id={k} data-i={i} role="button" aria-label={`Xem ${d.name}`} ref={(n) => { cards.current[i] = n; }}>
+                {(d.xmas || d.plain || d.photos) ? <div className="surf" aria-hidden="true" style={{ background: d.card }} /> : <svg className="surf" viewBox="0 0 270 360" aria-hidden="true">
                   <defs>
                     <linearGradient id={`g-${k}-${i}`} x1="0" y1="0" x2="0" y2="1">{d.stops.map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}</linearGradient>
                     <linearGradient id={`e-${k}-${i}`} x1="0" y1="0" x2="1" y2="0"><stop stopColor="#fff" /><stop offset=".5" stopColor="#fff" stopOpacity=".5" /><stop offset="1" stopColor="#fff" /></linearGradient>
@@ -334,7 +355,7 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
                   <rect x=".75" y=".75" width="268.5" height="358.5" rx="31.25" fill="none" stroke={`url(#e-${k}-${i})`} strokeOpacity={d.edge} strokeWidth="1.5" />
                 </svg>}
                 <div className="cup" style={k === 'bac' ? undefined : { left: (d.cupLeft ?? 135 - (245 * d.aspect) / 2).toFixed(1) + 'px' }}>
-                  {it.known ? <img src={`/${k}.webp`} alt="" draggable="false" /> : <Sym id="i-cup" size={120} />}
+                  {it.known ? <img src={imgOf(it)} alt="" draggable="false" /> : <Sym id="i-cup" size={120} />}
                 </div>
                 <div className="top">
                   {d.tag
@@ -342,7 +363,7 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
                     : d.rec
                     ? <div className="row"><h3>{it.m.name || d.name}</h3><span className="rec"><Sym id="i-star" size={13} />RECOMMEND</span></div>
                     : <h3>{it.m.name || d.name}</h3>}
-                  {!d.tag && <div className="ico"><span className="circ"><Sym id="i-snow" size={16} /></span><span className="circ"><Sym id="i-flame" size={16} /></span></div>}
+                  {!d.tag && <div className="ico"><span className="circ"><Sym id="i-snow" size={16} /></span>{!d.noHot && <span className="circ"><Sym id="i-flame" size={16} /></span>}</div>}
                 </div>
                 <div className="pricebar"><i className="glint" /><b>{sold ? (soldText || 'Mai bán lại nha 😋') : fmt(it.m.price)}</b><span><Sym id="i-cardadd" size={28} /></span></div>
                 {d.xmas && <img className="snowpile" src="/cacao-snow.svg" alt="" draggable="false" />}
@@ -414,7 +435,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
       const sr = rootRect(), Sc = S();
       const veil = track(document.createElement('div')); veil.className = 'veil';
       placeVeil(veil, sr); const vm = makeVeil(d, false, cardR, sr, 32 * Sc); veil.innerHTML = vm.html; fx.appendChild(veil);
-      const fly = track(document.createElement('img')); fly.className = 'fly'; fly.src = item.known ? `/${k}.webp` : '';
+      const fly = track(document.createElement('img')); fly.className = 'fly'; fly.src = item.known ? imgOf(item) : '';
       fly.style.width = to.width + 'px'; fly.style.height = to.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${GLOW})`;
       if (item.known) fx.appendChild(fly);
       const sx = from.width / to.width;
@@ -465,7 +486,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const title = rootEl.querySelector('.dtitle'); title.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T(200), fill: 'forwards' });
     const veil = document.createElement('div'); veil.className = 'veil';
     const sr = rootRect(); placeVeil(veil, sr); const vm = makeVeil(d, true, cardR, sr, 32 * Sc); veil.innerHTML = vm.html;
-    const fly = document.createElement('img'); fly.className = 'fly'; fly.src = item.known ? `/${k}.webp` : '';
+    const fly = document.createElement('img'); fly.className = 'fly'; fly.src = item.known ? imgOf(item) : '';
     fly.style.width = from.width + 'px'; fly.style.height = from.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${GLOW})`;
     const sx = to.width / from.width;
     const toT = `translate(${to.left}px,${to.top}px) translate(${to.width / 2}px,${to.height / 2}px) rotate(${d.rot ?? 11.7}deg) translate(${-to.width / 2}px,${-to.height / 2}px) scale(${sx})`;
@@ -597,7 +618,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const f = d;
   return (
     <>
-    <div className="dr dr-detail" data-id={k} ref={root} aria-label="Chi tiết đồ uống">
+    <div className="dr dr-detail" data-id={k} data-custom={d.custom ? '' : undefined} style={d.custom ? { ...TONE[d.tone].det, '--dbg': d.bg } : undefined} ref={root} aria-label="Chi tiết đồ uống">
       <i className="bgphoto" aria-hidden="true" /><i className="bgshade" aria-hidden="true" /><i className="snowfx" aria-hidden="true" />
       <div className="dr-stage" ref={stage} style={{ transform: 'translate(-50%,-50%)' }}>
         <div className="abs bulge l" data-a="l"><Sym id="i-bulge" size={84} /></div>
@@ -607,13 +628,13 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
         <h1 className="abs dtitle" data-k="title" data-a="left">{m.name || d.name}</h1>
         <div className="abs opts" data-k="opts">
           {d.tag && <div className="opt" data-a="left" data-k="tag"><span>{d.tag}</span></div>}
-          {!f.milk && <div className="opt" data-a="left" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={40} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={40} />, true)}</div></div>}
-          {!f.milk && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
+          {(f.custom ? !f.noSize : !f.milk) && <div className="opt" data-a="left" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={40} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={40} />, true)}</div></div>}
+          {(f.custom ? !f.noHot : !f.milk) && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
           {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Sữa tươi', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
           {(f.sweet || k === 'den') && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
         </div>
-        <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(/${d.detailImg || k}.webp)` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
+        <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
         <button className="abs circ pm minus" data-a="l" aria-label="Giảm" {...minus.current}><Sym id="i-minus" size={32} /></button>
         <button className="abs circ pm plus" data-a="r" aria-label="Tăng" {...plus.current}><Sym id="i-plus" size={32} /></button>
         <div className="abs qty" data-k="qty" data-a="up" ref={qtyBox} dangerouslySetInnerHTML={{ __html: '<span>01</span>' }} />

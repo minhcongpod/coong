@@ -11,7 +11,7 @@ const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, cupOf, STATUS, isLive, useUI, errText, BellBtn } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -317,7 +317,7 @@ function OrderDetail({ o, onBack, users, branch }) {
           const kind = x.drink || kindOf(x.name);
           return (
             <div key={i} className="o-item">
-              <span className="o-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-cup" size={22} />}</span>
+              <span className="o-thumb">{cupOf(kind) ? <img src={cupOf(kind)} alt="" /> : <Sym id="i-cup" size={22} />}</span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                   <b className="a-t">{qtyText(x.quantity || 1)} x {x.name}</b>

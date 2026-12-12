@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, useUI, errText, shopClosed } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -17,14 +17,14 @@ const qtyText = (n) => String(n).padStart(2, '0');
 let cartSw = null; // vuốt xuống để đóng giỏ hàng
 const O0 = { upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 }; // sweet/cafe: 0 = 100%, 50 = 50%
 const pctOf = (v) => (v === 1 ? 0 : v || 100); // sweet: 1 = 0% (chỉ Bạc)
-const flagsOf = (kind) => ({ sweet: kind === 'nau' || kind === 'bac' || kind === 'cacao' || kind === 'camcha', cafe: kind === 'bac', milk: kind === 'camcha' });
 const optText = (l) => {
   const f = flagsOf(l.kind), o = l.o;
+  if (f.custom) return [...(f.size ? [o.upsize ? 'XL' : 'L'] : []), ...(f.hot ? [o.hot ? 'Nóng' : 'Lạnh'] : []), ...(f.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường'].join(' / ');
   if (f.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${pctOf(o.sweet)}`].join(' / ');
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
-const unitOf = (l) => (l.kind === 'camcha' && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0);
+const unitOf = (l) => (flagsOf(l.kind).milk && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0);
 const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), qty, o: { ...o } });
 const mergeLines = (ls) => ls.reduce((acc, l) => {
   const j = acc.findIndex((x) => sameLine(x, l));
@@ -33,7 +33,7 @@ const mergeLines = (ls) => ls.reduce((acc, l) => {
 }, []);
 const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao', camcha: 'Camcha' };
 const shortOf = (name) => SHORT[kindOf(name)] || name;
-const THUMB = { den: '/den.webp', nau: '/nau.webp', bac: '/bac.webp', cacao: '/cacao.webp', camcha: '/camcha.webp' };
+
 
 // branch: đối tác đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví, không ghi sổ quán)
 export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {}, branch }) {
@@ -80,7 +80,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const setQty = (i, d) => setLines((ls) => ls.flatMap((l, k) => (k !== i ? [l] : l.qty + d > 0 ? [{ ...l, qty: Math.min(99, l.qty + d) }] : [])));
   const openCart = () => setPage('cart');
 
-  const drinkText = ['den', 'nau', 'bac', 'cacao', 'camcha'].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k]}`).join(' / ') || `${count}`;
+  const drinkText = [...new Set(['den', 'nau', 'bac', 'cacao', 'camcha', ...lines.map((l) => l.kind).filter(Boolean)])].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k] || (customOf(k) || {}).name || ''}`).join(' / ') || `${count}`;
 
   // Giỏ có món của quán và món đối tác thì tách thành đơn riêng cho từng bên (mỗi bên tự quản lý đơn của mình)
   const [brs, setBrs] = useState([]);
@@ -178,7 +178,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         <div className="a-card o-sum-card">
           {lines.map((l, i) => (
             <div key={i} className="o-pl">
-              <span className="o-pth">{THUMB[l.kind] ? <img src={THUMB[l.kind]} alt="" draggable="false" /> : <Sym id="i-cup" size={28} />}</span>
+              <span className="o-pth">{cupOf(l.kind) ? <img src={cupOf(l.kind)} alt="" draggable="false" /> : <Sym id="i-cup" size={28} />}</span>
               <div className="o-pnm">
                 <b className="a-t">{qtyText(l.qty)} x {shortOf(l.name)}</b>
                 <span className="a-s">{optText(l)}</span>
@@ -235,7 +235,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
             <div className="a-body o-clist">
               {lines.map((l, i) => (
                 <div key={i} className="o-citem">
-                  <button className="o-cthumb" onClick={() => setSheet(i)} aria-label={`Sửa ${l.name}`}>{THUMB[l.kind] ? <img src={THUMB[l.kind]} alt="" draggable="false" /> : <Sym id="i-cup" size={36} />}</button>
+                  <button className="o-cthumb" onClick={() => setSheet(i)} aria-label={`Sửa ${l.name}`}>{cupOf(l.kind) ? <img src={cupOf(l.kind)} alt="" draggable="false" /> : <Sym id="i-cup" size={36} />}</button>
                   <div className="o-cinfo">
                     <div className="o-chead">
                       <b className="o-cname">{shortOf(l.name)}</b>
@@ -302,8 +302,8 @@ function Opts({ kind, o, set, cls }) {
   return (
     <>
       {f.milk && <div className="op" data-k="milk"><label>Sữa</label><div style={{ flexDirection: 'column', alignItems: 'flex-start' }}>{['Sữa tươi', 'Yến mạch'].map((t, v) => <button key={v} style={{ width: 'auto', padding: '0 14px' }} className={`${cls} ${(o.milk || 0) === v ? 'on' : ''}`} onClick={() => pick('milk', v)} aria-pressed={(o.milk || 0) === v}>{t}</button>)}</div></div>}
-      {!f.milk && <div className="op" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={44} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={44} />)}</div></div>}
-      {!f.milk && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
+      {f.size && <div className="op" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={44} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={44} />)}</div></div>}
+      {f.hot && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
       {f.cafe && <div className="op" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50')}</div></div>}
       {f.sweet && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50')}{kind === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0')}</div></div>}
       {kind === 'den' && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 1, 'Ngọt 0%', '0', true)}</div></div>}
@@ -319,7 +319,7 @@ function EditSheet({ line, onClose, onDelete, onSave }) {
       <div className="o-sheet" role="dialog" aria-label="Chỉnh món" onClick={(e) => e.stopPropagation()}>
         <div className="o-handle" />
         <div className="o-ehead">
-          <span className="o-cthumb sm">{THUMB[line.kind] ? <img src={THUMB[line.kind]} alt="" draggable="false" /> : <Sym id="i-cup" size={32} />}</span>
+          <span className="o-cthumb sm">{cupOf(line.kind) ? <img src={cupOf(line.kind)} alt="" draggable="false" /> : <Sym id="i-cup" size={32} />}</span>
           <b>{shortOf(line.name)}</b>
         </div>
         <div className="o-egrid"><Opts kind={line.kind} o={o} set={setO} cls="o-echip" /></div>
