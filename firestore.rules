@@ -106,9 +106,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Telegram của từng khách: khách tự gắn, chủ quán đọc để gửi tin trạng thái đơn
+    // Telegram của từng khách: khách tự gắn, chủ quán đọc để gửi tin trạng thái đơn; đối tác chỉ đọc từng khách (không liệt kê) để báo đơn của mình
     match /tg/{phone} {
       allow read: if isOwner(phone) || isAdmin();
+      allow get: if isBranch();
       allow create, update: if (isOwner(phone) || isAdmin())
         && request.resource.data.keys().hasOnly(['chatId'])
         && request.resource.data.chatId is string;

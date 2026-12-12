@@ -225,6 +225,10 @@ await t('chủ chi nhánh không huỷ đơn đã trả thiếu ghi hoàn trực
 await t('chủ chi nhánh không đổi tiền khi huỷ', assertFails(brCancel('oBrPaidOnly', { totalAmount: 1 })));
 await t('chủ chi nhánh huỷ đơn đã trả, ghi Đã hoàn trực tiếp', assertSucceeds(brCancel('oBrPaidOnly')));
 await t('không ghi hoàn lần hai', assertFails(brCancel('oBrPaidOnly', { refundAmount: 50000 })));
+await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'tg/' + B), { chatId: '123' }); });
+await t('đối tác đọc Telegram của một khách để báo đơn', assertSucceeds(getDoc(doc(brDb, 'tg/' + B))));
+await t('đối tác không liệt kê Telegram của khách', assertFails(getDocs(collection(brDb, 'tg'))));
+await t('đối tác không sửa Telegram của khách', assertFails(setDoc(doc(brDb, 'tg/' + B), { chatId: '9' })));
 await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'orders/oBrCust'), { customerPhone: B, items: [], totalAmount: 25000, status: 'pending', paid: true, payMethod: 'bank', branches: ['camcha'], hasShop: false, createdAt: 'x' }); });
 await t('khách không hoàn đơn chi nhánh vào ví quán', assertFails((() => { const b = writeBatch(bDb); b.update(doc(bDb, 'orders/oBrCust'), { status: 'cancelled', refunded: true }); b.set(doc(bDb, 'wallets', B), { balance: increment(25000), refund: 'oBrCust' }, { merge: true }); return b.commit(); })()));
 await t('khách tự huỷ đơn chi nhánh đã trả (chi nhánh hoàn trực tiếp)', assertSucceeds(updateDoc(doc(bDb, 'orders/oBrCust'), { status: 'cancelled', refunded: true })));

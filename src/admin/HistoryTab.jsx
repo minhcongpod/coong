@@ -3,7 +3,7 @@ import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpai
 
 // Đối tác chỉ tự xác nhận thanh toán đơn chỉ có món của đối tác (không có món của quán)
 const payable = (o, branch) => !branch || o.hasShop === false;
-const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o)).then(() => tellCustomer(o, { paid: true })));
+const payOf = (o, branch) => (branch ? markPaidBranch(o) : markPaid(o, orderCode(o))).then(() => tellCustomer(o, { paid: true }, 0, branch));
 const unpayOf = (o, branch) => (branch ? markUnpaidBranch(o) : markUnpaid(o));
 // Huỷ đơn: quán huỷ kèm hoàn tiền vào ví khách nếu đơn đã trả. Đối tác (đơn chỉ có món đối tác) huỷ đơn đã trả thì
 // ghi Đã hoàn và tự trả tiền trực tiếp cho khách, không qua ví của quán; đơn có cả món của quán chỉ huỷ được khi chưa thanh toán
@@ -38,18 +38,21 @@ const itemNames = (o) => [...new Set((o.items || []).map((x) => x.name))].join('
 const itemQty = (o) => (o.items || []).reduce((n, x) => n + (x.quantity || 1), 0);
 const whenText = (d) => (!d ? '' : groupOf(d) === 'Hôm nay' || groupOf(d) === 'Hôm qua' ? hm(d) : `${hm(d)} · ${dmy(d)}`);
 
-// Báo khách qua Telegram khi quán nhận đơn (đang chế), huỷ đơn hoặc xác nhận thanh toán
-export const tellCustomer = async (o, patch, refunded = 0) => {
+// Báo khách qua Telegram (bot của quán) khi quán hoặc đối tác nhận đơn (đang chế), huỷ đơn hoặc xác nhận thanh toán.
+// Đối tác: ghi tên đối tác thay cho Coong; đơn đã trả bị huỷ thì đối tác tự hoàn tiền trực tiếp; không kèm nhắc nợ (đối tác không xem hết đơn của khách)
+export const tellCustomer = async (o, patch, refunded = 0, branch = null) => {
   const its = summary(o, ', ');
   const link = `${APP_URL}/order/${orderCode(o)}`;
-  if (patch.status === 'brewing' && o.status !== 'brewing') tgToCustomer(o.customerPhone, `📣 Coong đã xác nhận đơn hàng ${its}.${await tgDebtText(o.customerPhone)}`, link);
-  else if (patch.status === 'cancelled' && o.status !== 'cancelled') tgToCustomer(o.customerPhone, `❌ Coong đã huỷ đơn hàng ${its} của bạn.${refunded ? ` Coong đã hoàn ${fmt(refunded)}đ vào ví tiền của bạn.` : ''} Tiếc ghê, hẹn gặp lại bạn lần sau nhé!`, link);
+  const who = branch ? branch.name || 'Đối tác' : 'Coong';
+  const debtText = async () => (branch ? '' : tgDebtText(o.customerPhone));
+  if (patch.status === 'brewing' && o.status !== 'brewing') tgToCustomer(o.customerPhone, `📣 ${who} đã xác nhận đơn hàng ${its}.${await debtText()}`, link);
+  else if (patch.status === 'cancelled' && o.status !== 'cancelled') tgToCustomer(o.customerPhone, `❌ ${who} đã huỷ đơn hàng ${its} của bạn.${refunded ? (branch ? ` ${who} sẽ hoàn ${fmt(refunded)}đ trực tiếp cho bạn.` : ` Coong đã hoàn ${fmt(refunded)}đ vào ví tiền của bạn.`) : ''} Tiếc ghê, hẹn gặp lại bạn lần sau nhé!`, link);
   else if (patch.paid === true && !o.paid) {
     // còn nợ: dẫn vào trang trạng thái thanh toán; hết nợ: cảm ơn và dẫn vào menu
-    const debt = await tgDebt(o.customerPhone);
-    const got = `📣 Coong đã nhận ${fmt(o.totalAmount)}đ đơn hàng ${orderCode(o)}.`;
+    const debt = branch ? { n: 0 } : await tgDebt(o.customerPhone);
+    const got = `📣 ${who} đã nhận ${fmt(o.totalAmount)}đ đơn hàng ${orderCode(o)}.`;
     if (debt.n) tgToCustomer(o.customerPhone, got + debt.text, `${APP_URL}/payment`);
-    else tgToCustomer(o.customerPhone, `${got} Cảm ơn bạn rất nhiều! Tiếp tục ủng hộ Coong nhé.`, `${APP_URL}/menu`, 'Đặt hàng');
+    else tgToCustomer(o.customerPhone, `${got} Cảm ơn bạn rất nhiều! Tiếp tục ủng hộ ${who} nhé.`, `${APP_URL}/menu`, 'Đặt hàng');
   }
 };
 
@@ -80,7 +83,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const list = orders.filter((o) => filter === 'all' || o.status === filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
-  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
@@ -207,7 +210,7 @@ function OrderDetail({ o, onBack, users, branch }) {
   const { toast, confirm } = useUI();
   const pay = payState(o);
   const paid = pay === 'paid';
-  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => { if (!branch) tellCustomer(o, patch, r); }).catch((e) => toast(errText(e)));
+  const run = (patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
   const cancel = async () => {
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) {
       await run({ status: 'cancelled' });
