@@ -956,7 +956,7 @@ const DRINKS = [
    cardShade:'linear-gradient(0deg,rgba(172,11,11,0) 56.036%,rgba(172,11,11,.9) 93.103%),linear-gradient(-90deg,rgba(172,11,11,.8) 1.0549%,rgba(172,11,11,0) 13.984% 73.103%,rgba(172,11,11,.8) 94.586%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.2) 71.138%,#8e0000 100.89%)',
    bgShade:'radial-gradient(ellipse 50% 50% at 50% 50%,rgba(58,0,16,0) 60%,rgba(58,0,16,.264) 100%),linear-gradient(0deg,rgba(172,11,11,0) 73.09%,rgba(172,11,11,.72) 100%),linear-gradient(-90deg,rgba(172,11,11,0) 51.759%,rgba(172,11,11,.64) 67.335%,rgba(172,11,11,.8) 100%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.64) 71.138%,rgba(172,11,11,.8) 100.89%)'},
   /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50 */
-  {id:'camcha', name:'Camcha', price:25000, oat:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0, photos:{card:'/camcha-card.webp', det:'/camcha-bg.webp', ratio:1000/1693, base:'#748d00'}, 
+  {id:'camcha', name:'Camcha', price:25000, oat:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0, photos:{card:'/camcha-card.webp', det:'/camcha-bg.webp', ratio:1000/1693, base:'transparent'}, 
    card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'url(/camcha-bg.webp) center/cover no-repeat #748d00'},
 ];
 /* Cacao: nền thẻ và nền chi tiết cùng một ảnh, chỉ khác khung cắt và lớp phủ đỏ */
@@ -1386,7 +1386,7 @@ const parsePhoto = s => { const [pos, size] = s.split('/'), [ax, ay] = pos.trim(
    ảnh di chuyển giữa hai khung "cover" và luôn giữ đúng tỉ lệ, hai ảnh chồng khít nhau rồi chuyển dần, nên không méo, không đổi nền đột ngột */
 function photoVeil(d, closing, cardR, sr, rad0, rad1){
   const P = d.photos, R = P.ratio;
-  const cov = r => { let w = r.width, h = w/R; if (h < r.height) { h = r.height; w = h*R; } return {l:r.left - sr.left + (r.width - w)/2, t:r.top - sr.top + (r.height - h)/2, w, h}; };
+  const cov = r => { const W = r.width + 4, H = r.height + 4; let w = W, h = w/R; if (h < H) { h = H; w = h*R; } return {l:r.left - sr.left + (r.width - w)/2, t:r.top - sr.top + (r.height - h)/2, w, h}; };   /* tràn 2px mỗi phía để mép không hở */
   const cb = cov(cardR), db = cov(sr);
   const tf = b => `translate(${b.l}px,${b.t}px) scale(${b.w/db.w})`;
   /* trạng thái đầu vẽ sẵn ngay khi gắn vào trang, để khung hình trước khi hiệu ứng chạy không bị lộ nền xanh cả màn hình */
