@@ -465,7 +465,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .card[data-id=den] .pricebar b{color:#fff}
 .card[data-id=nau] .pricebar b,.card[data-id=bac] .pricebar b{color:#000}
 .card.sold[data-id] .pricebar b{color:#fff}
-/* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Thanh trùng / Yến mạch) và Ngọt, không chọn size/nóng */
+/* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
 .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#495708}
 .card[data-id=camcha] .surf{border-radius:32px;overflow:hidden}
 .card[data-id=camcha] .surf::before{content:"";position:absolute;inset:0;border-radius:inherit;border:.8px solid rgba(255,255,255,.2)}
@@ -747,7 +747,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
       <div class="opt" data-a="left" data-k="hot"><div><button class="chip on" data-v="0" aria-label="Lạnh"><svg><use href="#i-snow"/></svg></button><button class="chip val" data-v="1" aria-label="Nóng"><svg><use href="#i-flame"/></svg></button></div></div>
       <div class="opt" data-a="left" data-k="cafe"><label>Cafe</label><div><button class="chip on" data-v="0" aria-label="Cafe 100%">100</button><button class="chip val" data-v="50" aria-label="Cafe 50%">50</button></div></div>
       <div class="opt" data-a="left" data-k="tag" hidden><span>MADE BY TRANG</span></div>
-      <div class="opt" data-a="left" data-k="milk" hidden><label>Sữa</label><div><button class="chip wide on" data-v="0" aria-label="Sữa thanh trùng">Thanh trùng</button><button class="chip wide val" data-v="1" aria-label="Sữa yến mạch">Yến mạch</button></div></div>
+      <div class="opt" data-a="left" data-k="milk" hidden><label>Sữa</label><div><button class="chip wide on" data-v="0" aria-label="Sữa tươi">Sữa tươi</button><button class="chip wide val" data-v="1" aria-label="Sữa yến mạch">Yến mạch</button></div></div>
       <div class="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div><button class="chip on" data-v="0" aria-label="Ngọt 100%">100</button><button class="chip val" data-v="50" aria-label="Ngọt 50%">50</button><button class="chip val" data-v="1" aria-label="Ngọt 0%" id="sw0">0</button></div></div>
     </div>
     <div class="abs spin" id="spin" role="img"></div>
@@ -785,7 +785,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
           <div class="egroup" data-k="upsize"><div class="echips"><button class="esz" data-v="0" aria-label="Size L"><svg><use href="#i-sizeL"/></svg></button><button class="esz" data-v="1" aria-label="Size XL"><svg><use href="#i-sizeXL"/></svg></button></div></div>
           <div class="egroup" data-k="hot"><div class="echips"><button data-v="0" aria-label="Lạnh"><svg><use href="#i-snow"/></svg></button><button data-v="1" aria-label="Nóng"><svg><use href="#i-flame"/></svg></button></div></div>
           <div class="egroup" data-k="cafe"><label>Cafe</label><div class="echips"><button data-v="100">100</button><button class="val" data-v="50">50</button></div></div>
-          <div class="egroup" data-k="milk" hidden><label>Sữa</label><div class="echips"><button class="wide" data-v="0">Thanh trùng</button><button class="wide val" data-v="1">Yến mạch</button></div></div>
+          <div class="egroup" data-k="milk" hidden><label>Sữa</label><div class="echips"><button class="wide" data-v="0">Sữa tươi</button><button class="wide val" data-v="1">Yến mạch</button></div></div>
           <div class="egroup" data-k="sweet"><label>Ngọt</label><div class="echips"><button data-v="100">100</button><button class="val" data-v="50">50</button><button class="val" data-v="1" id="esw0" aria-label="Ngọt 0%">0</button></div></div>
         </div>
         <div class="eacts">
@@ -955,7 +955,7 @@ const DRINKS = [
    photo:'url(/cacao-bg.webp)', posCard:'100% 0/130.38% 130.41%', posDet:'0 92.2%/107.15% 107.17%',
    cardShade:'linear-gradient(0deg,rgba(172,11,11,0) 56.036%,rgba(172,11,11,.9) 93.103%),linear-gradient(-90deg,rgba(172,11,11,.8) 1.0549%,rgba(172,11,11,0) 13.984% 73.103%,rgba(172,11,11,.8) 94.586%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.2) 71.138%,#8e0000 100.89%)',
    bgShade:'radial-gradient(ellipse 50% 50% at 50% 50%,rgba(58,0,16,0) 60%,rgba(58,0,16,.264) 100%),linear-gradient(0deg,rgba(172,11,11,0) 73.09%,rgba(172,11,11,.72) 100%),linear-gradient(-90deg,rgba(172,11,11,0) 51.759%,rgba(172,11,11,.64) 67.335%,rgba(172,11,11,.8) 100%),linear-gradient(180deg,rgba(172,11,11,0) 36.59%,rgba(172,11,11,.64) 71.138%,rgba(172,11,11,.8) 100.89%)'},
-  /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Thanh trùng / Yến mạch) và Ngọt 100 / 50 */
+  /* Camcha (matcha): không chọn size/nóng; chọn Sữa (Sữa tươi / Yến mạch) và Ngọt 100 / 50 */
   {id:'camcha', name:'Camcha', price:25000, oat:29000, xl:0, sweet:true, cafe:false, milk:true, plain:true, aspect:632/872, spinH:275, spinX:280, cupLeft:79.6, tag:'MADE BY TRANG', stops:[[0,'#748d00']], edge:0,
    card:'url(/camcha-card.webp) center/cover no-repeat #748d00', bg:'linear-gradient(rgba(255,255,255,.28),rgba(255,255,255,.28)), url(/camcha-bg.webp) center/cover no-repeat #748d00'},
 ];
@@ -1221,7 +1221,7 @@ function applyStartDrink(){
   cancelAnimationFrame(raf); vel = 0; pos = target = cur = i; layout(); if (!RM) idle();
 }
 const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
-/* giá gốc theo loại sữa: Camcha thanh trùng = price, yến mạch = oat */
+/* giá gốc theo loại sữa: Camcha sữa tươi = price, yến mạch = oat */
 const baseOf = (d, o) => (d.milk && o.milk && d.oat) ? d.oat : d.price;
 const unit = () => baseOf(DRINKS[cur], opts) + (opts.upsize ? DRINKS[cur].xl : 0);
 
@@ -1705,7 +1705,7 @@ const cartItems = [];   /* {id, qty, unit} */
 const cartEl = $('#cart'), clist = $('#clist');
 /* Đen is always unsweetened; only Bạc lets you pick the coffee amount */
 const sweetText = (o, d) => d.sweet ? `${o.sweet === 1 ? 0 : o.sweet || 100} ngọt` : 'Không đường';
-const optText = (o, id) => { const d = drink(id); if (d.milk) return [o.milk ? 'Yến mạch' : 'Thanh trùng', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
+const optText = (o, id) => { const d = drink(id); if (d.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
 function addToCart(id, q, u, o = O0){
   const it = cartItems.find(x => x.id === id && x.unit === u && optText(x.o, id) === optText(o, id));
   if (it) it.qty = Math.min(99, it.qty + q); else cartItems.push({id, qty:q, unit:u, o:{...o}});
@@ -2394,7 +2394,7 @@ async function placeOrder(paid, claimed = false){
   placing = true;
   const toItem = x => { const d = drink(x.id);
     return {menuId:d.menuId || null, drink:x.id, name:d.menuName || d.name, price:x.unit, cost:d.cost || 0, quantity:x.qty,
-      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Thanh trùng'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; };
+      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Sữa tươi'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; };
   /* giỏ có món của quán và món đối tác: tách thành đơn riêng cho từng bên */
   const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
   const made = [];

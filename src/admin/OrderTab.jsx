@@ -20,7 +20,7 @@ const pctOf = (v) => (v === 1 ? 0 : v || 100); // sweet: 1 = 0% (chỉ Bạc)
 const flagsOf = (kind) => ({ sweet: kind === 'nau' || kind === 'bac' || kind === 'cacao' || kind === 'camcha', cafe: kind === 'bac', milk: kind === 'camcha' });
 const optText = (l) => {
   const f = flagsOf(l.kind), o = l.o;
-  if (f.milk) return [o.milk ? 'Yến mạch' : 'Thanh trùng', `Ngọt ${pctOf(o.sweet)}`].join(' / ');
+  if (f.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${pctOf(o.sweet)}`].join(' / ');
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
@@ -106,7 +106,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         items: g.lines.map((l) => ({
           menuId: l.menuId, name: l.name, ...(l.kind ? { drink: l.kind } : {}), price: unitOf(l), cost: 0, quantity: l.qty,
           sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
-          ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Thanh trùng' } : {}),
+          ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Sữa tươi' } : {}),
           ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
           opts: { ...l.o },
         })),
@@ -297,7 +297,7 @@ function Opts({ kind, o, set, cls }) {
   );
   return (
     <>
-      {f.milk && <div className="op" data-k="milk"><label>Sữa</label><div style={{ flexDirection: 'column', alignItems: 'flex-start' }}>{['Thanh trùng', 'Yến mạch'].map((t, v) => <button key={v} style={{ width: 'auto', padding: '0 14px' }} className={`${cls} ${(o.milk || 0) === v ? 'on' : ''}`} onClick={() => pick('milk', v)} aria-pressed={(o.milk || 0) === v}>{t}</button>)}</div></div>}
+      {f.milk && <div className="op" data-k="milk"><label>Sữa</label><div style={{ flexDirection: 'column', alignItems: 'flex-start' }}>{['Sữa tươi', 'Yến mạch'].map((t, v) => <button key={v} style={{ width: 'auto', padding: '0 14px' }} className={`${cls} ${(o.milk || 0) === v ? 'on' : ''}`} onClick={() => pick('milk', v)} aria-pressed={(o.milk || 0) === v}>{t}</button>)}</div></div>}
       {!f.milk && <div className="op" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={44} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={44} />)}</div></div>}
       {!f.milk && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
       {f.cafe && <div className="op" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50')}</div></div>}

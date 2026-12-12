@@ -57,10 +57,10 @@ export const tellCustomer = async (o, patch, refunded = 0) => {
 // Option của món (size / nóng-lạnh / ngọt / cafe) khi khác mặc định L / Lạnh / 100 ngọt / 100 cafe, để pha không nhầm
 const optOf = (x) => {
   const k = x.drink || kindOf(x.name), clean = (v) => String(v || '').replace(/%/g, '');
-  if (k === 'camcha') return [x.milk || 'Thanh trùng', clean(x.sweetness) || '100 ngọt'];
+  if (k === 'camcha') return [x.milk || 'Sữa tươi', clean(x.sweetness) || '100 ngọt'];
   return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : [])];
 };
-const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'], camcha: ['Thanh trùng', '100 ngọt'] };
+const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'], camcha: ['Sữa tươi', '100 ngọt'] };
 // Chỉ liệt kê phần khác mặc định; đơn nhiều món thì thêm tên món phía trước
 const diffOpts = (o) => {
   const items = o.items || [];

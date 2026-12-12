@@ -201,7 +201,7 @@
 html:not([data-theme=xmas]) .dr-home .homesnow,html:not([data-theme=xmas]) .dr-detail .snowfx,html:not([data-theme=xmas]) .dr-music{display:none!important}
 html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
 
-/* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Thanh trùng / Yến mạch) và Ngọt, không chọn size/nóng */
+/* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
 .dr .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#495708}
 .dr .card[data-id=camcha] .surf{border-radius:32px;overflow:hidden}
 .dr .card[data-id=camcha] .surf::before{content:"";position:absolute;inset:0;border-radius:inherit;border:.8px solid rgba(255,255,255,.2)}
