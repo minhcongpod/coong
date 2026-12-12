@@ -41,7 +41,7 @@ function Device({ children }) {
   const dev = Math.abs(size.w - FW * st) > 1 || Math.abs(size.h - fh * st) > 1;
   return (
     <div className={`a-root${dev ? ' a-dev' : ''}`} style={{ '--fh': fh + 'px' }}>
-      <div className="a-device" style={{ width: FW * st, height: fh * st }}>
+      <div className="a-device" style={{ width: FW * st, height: fh * st, left: Math.round((size.w - FW * st) / 2), top: Math.round((size.h - fh * st) / 2), transform: 'none' }}>{/* đặt vào pixel nguyên để mép không lẻ nửa pixel */}
         <div className="a-stage" style={{ transform: `scale(${st})` }}>{children}</div>
       </div>
     </div>
