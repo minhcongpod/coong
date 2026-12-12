@@ -1389,8 +1389,10 @@ function photoVeil(d, closing, cardR, sr, rad0, rad1){
   const cov = r => { let w = r.width, h = w/R; if (h < r.height) { h = r.height; w = h*R; } return {l:r.left - sr.left + (r.width - w)/2, t:r.top - sr.top + (r.height - h)/2, w, h}; };
   const cb = cov(cardR), db = cov(sr);
   const tf = b => `translate(${b.l}px,${b.t}px) scale(${b.w/db.w})`;
+  /* trạng thái đầu vẽ sẵn ngay khi gắn vào trang, để khung hình trước khi hiệu ứng chạy không bị lộ nền xanh cả màn hình */
+  const clip0 = revealKF(cardR, sr, rad0, rad1)[closing ? 1 : 0].clipPath;
   return {
-    html: `<div class="vclip" style="position:absolute;inset:0;background:${P.base}"><div class="vph" style="position:absolute;left:0;top:0;width:${db.w}px;height:${db.h}px;transform-origin:0 0;transform:${tf(closing ? db : cb)}"><div style="position:absolute;inset:0;background:url(${P.det}) 0 0/100% 100% no-repeat"></div><div class="vpc" style="position:absolute;inset:0;background:url(${P.card}) 0 0/100% 100% no-repeat;opacity:${closing ? 0 : 1}"></div></div></div>`,
+    html: `<div class="vclip" style="position:absolute;inset:0;background:${P.base};clip-path:${clip0};-webkit-clip-path:${clip0}"><div class="vph" style="position:absolute;left:0;top:0;width:${db.w}px;height:${db.h}px;transform-origin:0 0;transform:${tf(closing ? db : cb)}"><div style="position:absolute;inset:0;background:url(${P.det}) 0 0/100% 100% no-repeat"></div><div class="vpc" style="position:absolute;inset:0;background:url(${P.card}) 0 0/100% 100% no-repeat;opacity:${closing ? 0 : 1}"></div></div></div>`,
     play(veil, D){
       const o = {duration: closing ? D : D*0.9, easing:EASE_MORPH, fill:'both'}, rv = a => closing ? a.slice().reverse() : a;
       const clip = veil.querySelector('.vclip').animate(rv(revealKF(cardR, sr, rad0, rad1)), o);
