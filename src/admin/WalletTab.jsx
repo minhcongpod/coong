@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import Summary from './Summary.jsx';
 
@@ -107,7 +107,7 @@ const qtyText = (n) => String(n).padStart(2, '0');
 export default function WalletTab({ orders, txs, users, unread, onBell, focus, onOpenOrder }) {
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
-  const [page, setPage] = useKept('w-page', null, (p) => (typeof p === 'string' || (p && p.unpaid) ? p : null)); // unpaid | { add }
+  const [page, setPage] = useKept('w-page', null, (p) => (typeof p === 'string' || (p && (p.unpaid || p.add || p.edit)) ? p : null), 'w-'); // unpaid | { add }
   const [expOpen, setExpOpen] = useState(false);
   const doExport = async (key) => {
     setExpOpen(false);
@@ -188,7 +188,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
   if (page === 'unpaid') return <Unpaid orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && page.unpaid) return <Unpaid orders={unpaid.filter((o) => o.customerPhone === page.unpaid)} confirmed={confirmed.filter((o) => o.customerPhone === page.unpaid)} only focus onOpen={onOpenOrder} onBack={() => setPage(null)} />;
-  if (page && (page.add || page.edit)) return <AddTx users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
+  if (page && (page.add || page.edit)) return <AddTx kp="w" users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
   const now = new Date();
   const periodText = { day: 'Hôm nay', month: `Tháng ${now.getMonth() + 1}`, year: `Năm ${now.getFullYear()}` };
@@ -373,18 +373,18 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const dmy = (v) => v.split('-').reverse().join('/');
 
 // branch: sổ thu chi riêng của đối tác (branches/{slug}/tx), không chọn khách / nạp ví
-export function AddTx({ users, onBack, initial = 'expense', edit, branch }) {
+export function AddTx({ users, onBack, initial = 'expense', edit, branch, kp = 'x' }) {
   const { toast, confirm } = useUI();
   const c0 = edit ? txCat(edit).replace(/^Sữa (tươi|đặc)$/, 'Sữa') : '';
-  const [type, setType] = useState(edit ? edit.type : initial);
-  const [amount, setAmount] = useState(edit ? String(edit.amount || '') : '');
-  const [cat, setCat] = useState(edit && edit.type === 'expense' && !edit.walletPhone ? (EXPENSE_CATS.includes(c0) ? c0 : 'Khác') : EXPENSE_CATS[0]);
-  const [note, setNote] = useState(edit ? txNote(edit) || (edit.type === 'expense' && !edit.walletPhone && (branch ? c0 !== 'Khoản chi' : !EXPENSE_CATS.includes(c0)) ? c0 : '') : '');
-  const [skip, setSkip] = useState(edit ? !!edit.excludeRevenue : false); // không tính vào doanh thu
+  const [type, setType] = useDraft(kp, 'tx-type', edit ? edit.type : initial);
+  const [amount, setAmount] = useDraft(kp, 'tx-amount', edit ? String(edit.amount || '') : '');
+  const [cat, setCat] = useDraft(kp, 'tx-cat', edit && edit.type === 'expense' && !edit.walletPhone ? (EXPENSE_CATS.includes(c0) ? c0 : 'Khác') : EXPENSE_CATS[0]);
+  const [note, setNote] = useDraft(kp, 'tx-note', edit ? txNote(edit) || (edit.type === 'expense' && !edit.walletPhone && (branch ? c0 !== 'Khoản chi' : !EXPENSE_CATS.includes(c0)) ? c0 : '') : '');
+  const [skip, setSkip] = useDraft(kp, 'tx-skip', edit ? !!edit.excludeRevenue : false); // không tính vào doanh thu
   const [busy, setBusy] = useState(false);
   const day0 = ymd(edit && edit.createdAt ? new Date(edit.createdAt) : new Date());
-  const [day, setDay] = useState(day0); // ngày của khoản thu/chi
-  const [cust, setCust] = useState(edit && edit.walletPhone ? edit.walletPhone : ''); // khách được nạp ví (không bắt buộc)
+  const [day, setDay] = useDraft(kp, 'tx-day', day0); // ngày của khoản thu/chi
+  const [cust, setCust] = useDraft(kp, 'tx-cust', edit && edit.walletPhone ? edit.walletPhone : ''); // khách được nạp ví (không bắt buộc)
   const [picking, setPicking] = useState(false);
   const custName = cust ? ((users && users[cust] && users[cust].name) || (edit && edit.walletName) || cust) : '';
   const wallet = !!cust; // có chọn khách: tiền vào ví khách, không tính doanh thu

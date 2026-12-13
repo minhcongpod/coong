@@ -2740,8 +2740,8 @@ if (keep && Array.isArray(keep.cart)) { keep.cart.forEach(x => { if (x && DRINKS
 addEventListener('pagehide', () => {
   try {
     if (!session) return sessionStorage.removeItem(KEEP_KEY);
-    const top = isOpen(payEl) ? 'pay' : cartOpen ? 'cart' : isOpen(orderEl) ? 'order' : isOpen(duesEl) ? 'dues' : isOpen(notifEl) ? 'notif' : '';
-    sessionStorage.setItem(KEEP_KEY, JSON.stringify({tab, top, order:curOrder && curOrder.id || '', cart:cartItems}));
+    const top = isOpen(payEl) ? 'pay' : cartOpen ? 'cart' : isOpen(orderEl) ? 'order' : isOpen(duesEl) ? 'dues' : isOpen(notifEl) ? 'notif' : detail.style.visibility === 'visible' && DRINKS[cur] ? 'drink' : '';
+    sessionStorage.setItem(KEEP_KEY, JSON.stringify({tab, top, drink:top === 'drink' ? DRINKS[cur].id : '', order:curOrder && curOrder.id || '', cart:cartItems}));
   } catch (e) {}
 });
 let route = (() => { const p = location.pathname.split('/').filter(Boolean); return p.length ? {a:p[0], b:p[1] || '', h:decodeURIComponent(location.hash.slice(1))} : keep ? {a:'restore', b:'', h:''} : null; })();
@@ -2757,6 +2757,7 @@ function runRoute(tries = 0){
     if (k === 'cart') openCart();
     else if (k === 'pay' && cartItems.length) setTimeout(openPay, 300);
     else if (k === 'dues') { renderDues(); showPage(duesEl); }
+    else if (k === 'drink') { const i = DRINKS.findIndex(d => d.id === keep.drink); if (i >= 0) openDetail(i); }
     else if (k === 'notif') { renderNotifs(); showPage(notifEl); }
     else if (o) openOrder(o);
     return;

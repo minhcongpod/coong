@@ -49,7 +49,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const { toast } = useUI();
   const [customer, setCustomer] = useKept('o-customer', null);
   const [lines, setLines] = useKept('o-lines', []); // { menuId, name, kind, price, extra, qty, o }
-  const [page, setPage] = useKept('o-page', null, (p) => (typeof p === 'string' && ['cart', 'pay', 'pick', 'notif'].includes(p)) || (p && typeof p.detail === 'number') ? p : null); // { detail } | cart | pay | pick | newCustomer | { edit } | { done } | notif
+  const [page, setPage] = useKept('o-page', null, (p) => (typeof p === 'string' && ['cart', 'pay', 'pick', 'notif', 'newCustomer'].includes(p)) || (p && (typeof p.detail === 'number' || p.edit)) ? p : null, 'o-'); // { detail } | cart | pay | pick | newCustomer | { edit } | { done } | notif
   const [pay, setPay] = useKept('o-pay', 'debt');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -148,11 +148,11 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
 
   if (page && page.done) return <Done d={page.done} onTrack={() => { setPage(null); onTrack && onTrack(page.done.id); }} onMore={() => setPage(null)} />;
   if (page === 'newCustomer') {
-    return <NewCustomer users={users} onBack={() => setPage('pick')} onCreated={(u) => { setCustomer(u); setPage('pay'); }} />;
+    return <NewCustomer kp="o" users={users} onBack={() => setPage('pick')} onCreated={(u) => { setCustomer(u); setPage('pay'); }} />;
   }
   if (page && page.edit) {
     const done = (u) => { setCustomer((c) => (c && c.phone === page.edit.phone ? (u ? { ...c, ...u } : null) : c)); setPage('pick'); };
-    return <EditCustomerForm customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
+    return <EditCustomerForm kp="o" customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
   }
   if (page === 'pick') {
     return (

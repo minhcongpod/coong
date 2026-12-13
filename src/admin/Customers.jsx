@@ -2,7 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import tgIcon from './telegram.svg';
 import { tgMessageCustomer } from '../telegram';
 import { createCustomer, updateUserName, deleteCustomer, watchTgLinked } from '../db';
-import { Icon, Sym, Page, Btn, Field, Empty, byName, phoneText, useUI, errText } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Field, Empty, byName, phoneText, useUI, errText, useDraft } from './ui.jsx';
 
 export const customersOf = (users) => Object.values(users).filter((u) => u.role === 'customer').sort(byName);
 
@@ -81,10 +81,10 @@ function ChatSheet({ customer, onClose }) {
 const DEFAULT_PIN = '0000'; // khách tự đặt PIN mới ở lần đăng nhập đầu
 
 // Tạo khách mới: tên đặt hàng và số điện thoại
-export function NewCustomer({ users, onBack, onCreated }) {
+export function NewCustomer({ users, onBack, onCreated, kp = 'x' }) {
   const { toast } = useUI();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useDraft(kp, 'nc-name', '');
+  const [phone, setPhone] = useDraft(kp, 'nc-phone', '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -111,9 +111,9 @@ export function NewCustomer({ users, onBack, onCreated }) {
 }
 
 // Sửa khách: đổi tên đặt hàng hoặc xoá khách (số điện thoại là mã tài khoản nên không đổi)
-export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true }) {
+export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true, kp = 'x' }) {
   const { toast, confirm } = useUI();
-  const [name, setName] = useState(customer.name);
+  const [name, setName] = useDraft(kp, 'ec-name', customer.name);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

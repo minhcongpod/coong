@@ -22,7 +22,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   const [txs, setTxs] = useState([]);
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
-  const [page, setPage] = useKept('bw-page', null, (p) => (typeof p === 'string' ? p : null)); // { add } | { edit }
+  const [page, setPage] = useKept('bw-page', null, (p) => (typeof p === 'string' || (p && (p.add || p.edit)) ? p : null), 'bw-'); // { add } | { edit }
   useEffect(() => watchBranchTx(branch.slug, setTxs, (e) => toast(errText(e))), [branch.slug, toast]);
 
   const live = useMemo(() => orders.filter(isLive), [orders]);
@@ -57,7 +57,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   // Tổng kết: chỉ đơn và sổ thu chi của đối tác
   if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
   if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
-  if (page && (page.add || page.edit)) return <AddTx branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
+  if (page && (page.add || page.edit)) return <AddTx kp="bw" branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
   const now = new Date();
   const periodText = { day: 'Hôm nay', month: `Tháng ${now.getMonth() + 1}`, year: `Năm ${now.getFullYear()}` };

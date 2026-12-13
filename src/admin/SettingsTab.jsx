@@ -17,7 +17,7 @@ const Row = ({ label, children }) => (
 // Tab Cài đặt: quản lý khách hàng, quản lý menu, đăng xuất
 // branch: đối tác ngoài đăng nhập (chỉ có Hết hàng, Quản lý khách hàng không xoá, Quản lý menu các món được cấp)
 export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell, branch }) {
-  const [page, setPage] = useKept('s-page', null, (p) => (typeof p === 'string' ? p : p && p.customer ? 'customers' : p && p.dish ? 'menu' : null)); // customers | newCustomer | { customer } | menu | { dish }
+  const [page, setPage] = useKept('s-page', null, (p) => (typeof p === 'string' ? p : p && p.customer ? p : p && p.dish ? 'menu' : null), 's-'); // customers | newCustomer | { customer } | menu | { dish }
   const { confirm, toast } = useUI();
   const customers = customersOf(users);
   const back = () => setPage(null);
@@ -26,8 +26,8 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
   if (page === 'branches') return <Branches menu={menu} users={users} adminPhone={adminPhone} onBack={back} />;
   if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!branch} />;
-  if (page === 'newCustomer') return <NewCustomer users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
-  if (page && page.customer) return <EditCustomerForm customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
+  if (page === 'newCustomer') return <NewCustomer kp="s" users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
+  if (page && page.customer) return <EditCustomerForm kp="s" customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={shopBack} />;
   if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={shopBack} />;
   if (branch && page === 'info') return <BranchInfoPage branch={branch} menu={menu} onBack={back} />;
