@@ -307,7 +307,7 @@ export const clearKept = () => { try { Object.keys(sessionStorage).filter((k) =>
 export const clearDrafts = (pre) => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT + 'd-' + pre)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} };
 // drafts: giá trị đang nhập dở trong form; bỏ khi trang cha đổi sang trang khác (xem useKept, tham số draftPre)
 export function useKept(key, init, pack = (v) => v, draftPre) {
-  const [v, set] = useState(() => { try { const s = sessionStorage.getItem(KEPT + key); return s == null ? init : JSON.parse(s); } catch (e) { return init; } });
+  const [v, set] = useState(() => { try { const s = sessionStorage.getItem(KEPT + key); return s == null ? (typeof init === 'function' ? init() : init) : JSON.parse(s); } catch (e) { return typeof init === 'function' ? init() : init; } });
   const first = useRef(true);
   useEffect(() => {
     try { const p = pack(v); if (p == null) sessionStorage.removeItem(KEPT + key); else sessionStorage.setItem(KEPT + key, JSON.stringify(p)); } catch (e) {}
