@@ -155,7 +155,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   }
   if (page && page.edit) {
     const done = (u) => { setCustomer((c) => (c && c.phone === page.edit.phone ? (u ? { ...c, ...u } : null) : c)); setPage('pick'); };
-    return <EditCustomerForm kp="o" customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
+    return <EditCustomerForm kp="o" orders={orders} branch={branch} customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
   }
   if (page === 'pick') {
     return (

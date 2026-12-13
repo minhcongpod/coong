@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import tgIcon from './telegram.svg';
 import { tgMessageCustomer } from '../telegram';
-import { createCustomer, updateUserName, deleteCustomer, watchTgLinked } from '../db';
-import { Icon, Sym, Page, Btn, Field, Empty, byName, phoneText, useUI, errText, useDraft } from './ui.jsx';
+import { createCustomer, updateUserName, deleteCustomer, watchTgLinked, watchWallet } from '../db';
+import { Icon, Sym, Page, Btn, Field, Empty, byName, phoneText, useUI, errText, useDraft, fmt, dmy, hm, timeOf, orderCode, STATUS } from './ui.jsx';
 
 export const customersOf = (users) => Object.values(users).filter((u) => u.role === 'customer').sort(byName);
 
@@ -105,13 +105,32 @@ export function NewCustomer({ users, onBack, onCreated, kp = 'x' }) {
       <Field placeholder="Tên đặt hàng" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} aria-label="Tên đặt hàng" />
       <Field placeholder="Số điện thoại" type="tel" inputMode="numeric" value={phone} onChange={(e) => { setPhone(e.target.value.replace(/[^\d\s]/g, '')); setError(''); }} aria-label="Số điện thoại" />
       {error && <p className="a-err">{error}</p>}
+      {!branch && wallet !== null && <div className="s-cust" style={{ cursor: 'default' }}><span className="s-name"><small>Ví tiền</small><b>{fmt(wallet)}đ</b></span></div>}
+      <p className="s-count">{history.length ? `${history.length} đơn hàng` : 'Chưa có đơn hàng'}</p>
+      {history.map((o) => {
+        const st = STATUS[o.status] || STATUS.pending, d = timeOf(o);
+        return (
+          <div key={o.id} className="s-cust" style={{ cursor: 'default', alignItems: 'flex-start' }}>
+            <span className="s-name">
+              <b>{orderCode(o)} · {fmt(o.totalAmount)}đ</b>
+              {(o.items || []).map((x, i) => <small key={i}>{x.quantity || 1} {x.name}</small>)}
+              <small>{d ? `${hm(d)} · ${dmy(d)}` : ''}</small>
+            </span>
+            <span className={st.cls}>{st.label}</span>
+          </div>
+        );
+      })}
     </Page>
   );
 }
 
 // Sửa khách: đổi tên đặt hàng hoặc xoá khách (số điện thoại là mã tài khoản nên không đổi)
-export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true, kp = 'x' }) {
+export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true, kp = 'x', orders = [], branch = null }) {
   const { toast, confirm } = useUI();
+  // ví tiền chỉ chủ quán xem; đơn đã được lọc theo người xem (quán: món của quán, đối tác: món của đối tác)
+  const [wallet, setWallet] = useState(null);
+  useEffect(() => (branch ? undefined : watchWallet(customer.phone, (b) => setWallet(b || 0), () => {})), [customer.phone, branch]);
+  const history = useMemo(() => orders.filter((o) => o.customerPhone === customer.phone), [orders, customer.phone]);
   const [name, setName] = useDraft(kp, 'ec-name', customer.name);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -132,7 +151,7 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
 
   return (
     <Page
-      className="s-pg s-form" title="Sửa khách hàng" onBack={onBack}
+      className="s-pg s-form" onBack={onBack}
       footer={(
         <div style={{ display: 'flex', gap: 8 }}>
           {canDelete && <Btn kind="danger" onClick={remove} disabled={busy}>Xoá khách</Btn>}
@@ -143,6 +162,21 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
       <Field placeholder="Tên đặt hàng" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} aria-label="Tên đặt hàng" />
       <Field value={phoneText(customer.phone)} disabled aria-label="Số điện thoại" />
       {error && <p className="a-err">{error}</p>}
+      {!branch && wallet !== null && <div className="s-cust" style={{ cursor: 'default' }}><span className="s-name"><small>Ví tiền</small><b>{fmt(wallet)}đ</b></span></div>}
+      <p className="s-count">{history.length ? `${history.length} đơn hàng` : 'Chưa có đơn hàng'}</p>
+      {history.map((o) => {
+        const st = STATUS[o.status] || STATUS.pending, d = timeOf(o);
+        return (
+          <div key={o.id} className="s-cust" style={{ cursor: 'default', alignItems: 'flex-start' }}>
+            <span className="s-name">
+              <b>{orderCode(o)} · {fmt(o.totalAmount)}đ</b>
+              {(o.items || []).map((x, i) => <small key={i}>{x.quantity || 1} {x.name}</small>)}
+              <small>{d ? `${hm(d)} · ${dmy(d)}` : ''}</small>
+            </span>
+            <span className={st.cls}>{st.label}</span>
+          </div>
+        );
+      })}
     </Page>
   );
 }
