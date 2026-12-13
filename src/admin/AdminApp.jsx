@@ -217,7 +217,9 @@ const NAV = [['history', 'Đơn hàng'], ['order', 'Menu'], ['wallet', 'Ví ti�
 
 export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const { toast } = useUI();
-  const [tab, setTabState] = useState('history'); // nhập PIN xong vào thẳng tab Đơn hàng
+  // nhập PIN xong vào thẳng tab Đơn hàng; F5 thì quay lại đúng tab đang mở (nhớ trong sessionStorage)
+  const [tab, setTabState] = useState(() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } });
+  useEffect(() => { try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
   const [leaving, setLeaving] = useState(null);
   const panes = useRef({});
   const anims = useRef([]);
