@@ -422,9 +422,12 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const inSet = (x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name));
     return orders.map((o) => {
       if (!branch && !(o.branches && o.branches.length)) return o;
-      const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x) && !x.branch)); // x.branch: món của đối tác đã bị xoá
-      if (items.length === (o.items || []).length) return o;
-      return { ...o, items, fullAmount: o.totalAmount, totalAmount: items.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0) };
+      const amt = (xs) => xs.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0);
+      const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x)));
+      // món của đối tác đã xoá (items[].branch) về quán: vẫn hiện đơn nhưng không ghi nhận doanh thu
+      const dead = branch ? [] : items.filter((x) => x.branch);
+      if (items.length === (o.items || []).length && !dead.length) return o;
+      return { ...o, items, fullAmount: o.totalAmount, totalAmount: amt(items), ...(dead.length ? { revenueAmount: amt(items.filter((x) => !x.branch)) } : {}) };
     }).filter((o) => o.items.length);
   }, [orders, branch, mineIds, mineNames]);
   const named = useMemo(() => (scoped || []).map((o) => {
