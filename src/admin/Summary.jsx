@@ -304,9 +304,8 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
 
       <div className="a-card tk-exp">
         <h2 className="tk-h">Chi phí</h2>
-        <Num v={cur.exp} f={(x) => fmt(x)} className="tk-mid2" />
+        <div className="tk-exprow"><Num v={cur.exp} f={(x) => fmt(x)} className="tk-mid2" /><Delta pct={deltaOf(cur.exp, prev.exp)} invert /></div>
         <span className="tk-mute">chiếm <Num v={ratio} f={(x) => Math.round(x) + '%'} /> doanh thu</span>
-        <Delta pct={deltaOf(cur.exp, prev.exp)} invert label="so với tháng trước" />
         {/* thanh dài = doanh thu; mỗi nhóm chi phí chiếm phần tương ứng, phần còn lại (lợi nhuận) để trống */}
         <div className="tk-stack">
           {cats.map((c, i) => <span key={c.name + i} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
