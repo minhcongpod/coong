@@ -315,6 +315,9 @@ button.a-card:active{transform:scale(.97)}
 .o-echip.on{background:#fff;color:#000}
 .o-eacts{display:flex;gap:16px}
 .o-eacts .a-btn{flex:1}
+.o-sheet{max-height:calc(100% - 56px)}
+.o-ehead,.o-eacts{flex:none}
+.o-egrid{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
 .o-nrow{position:relative;display:flex;gap:16px;align-items:center;padding:16px;border-radius:32px;background:var(--s10);text-align:left;color:#fff;line-height:normal}
 .o-nrow .ni{flex:none;width:40px;height:40px;border-radius:100px;display:flex;align-items:center;justify-content:center;background:rgba(255,204,0,.16);color:var(--yellow)}
 .o-nrow.brew .ni{background:rgba(0,192,232,.16);color:var(--info)}

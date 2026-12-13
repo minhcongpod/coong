@@ -131,6 +131,9 @@ button.arow:active,.logout:active,.hrow:active{transform:scale(.97)}
 .egroup[data-k=hot] svg{width:24px;height:24px}
 .egroup[data-k=milk],.egx{grid-column:1/-1}.egx .echips{flex-wrap:wrap}.echips button.wide{width:auto;padding:0 16px}
 .egrid{display:grid;grid-template-columns:1fr 1fr;gap:24px 8px}
+#eSheet .sp{max-height:calc(100% - 56px);overflow:hidden}
+#eSheet .egrid{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#eSheet .eacts{flex:none}
 .egroup,.eqty{display:flex;flex-direction:column;gap:8px}
 .opt[hidden],.egroup[hidden]{display:none}
 .egroup label,.eqty label{font-size:14px;font-weight:700;color:rgba(255,255,255,.5)}
