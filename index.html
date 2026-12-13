@@ -988,7 +988,7 @@ const blobOf = s => { if (!s || !s.startsWith('data:')) return s || ''; if (blob
   blobs.set(s, u); return u; };
 function customDrink(m){
   const L = m.look || {}, o = m.opts || {}, top = L.top || '#6b7a1e', bot = L.bottom || '#2f3410';
-  const d = {id:m.kind, custom:true, rot:11.7, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
+  const d = {id:m.kind, custom:true, rot:11.7, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(260, Math.round(150/(L.aspect || 2/3))), spinX:290,
     sweet:!!o.sweet, cafe:m.kind === 'bac', milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, {stops:[[0, fb]], edge:0, photos:{card:ph, det:ph, ratio:1000/1700, base:'transparent'}, card:`url(${ph}) center/cover no-repeat ${fb}`, bg:`url(${ph}) center/cover no-repeat ${fb}`}); }
   else Object.assign(d, {stops:[[0, top], [.574, bot]], edge:.2, card:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`});
@@ -1307,6 +1307,7 @@ function centerDetail(){
     /* khối tên + nhãn + option đẩy lên 16px, cốc giữ nguyên */
     t.style.top = (T - 16) + 'px'; o.style.top = (T + 60 - 16) + 'px'; spin.style.top = Math.round(T + 39 + (310 - DRINKS[cur].spinH)/2) + 'px'; return;
   }
+  if (DRINKS[cur].custom) { t.style.top = '96px'; o.style.top = '161px'; spin.style.top = Math.round(c - DRINKS[cur].spinH/2) + 'px'; return; }   /* món tự thêm: tên món cách nút X / giỏ 20px, không căn giữa */
   t.style.top = Math.round(c - tb/2) + 'px'; o.style.top = Math.round(c - tb/2 + 65) + 'px';
   spin.style.top = Math.round(c - (DRINKS[cur].spinH || 310)/2) + 'px';
 }
