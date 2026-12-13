@@ -343,7 +343,6 @@ function OrderDetail({ o, onBack, users, branch }) {
         </div>
         {branch && cancelled && pay === 'awaiting' && (
           <>
-            <div className="a-kv"><span>Doanh thu</span><b className="y">Không ghi nhận (!)</b></div>
             <span className="h-refund">Đơn đã huỷ mà khách báo đã trả. Nhớ chuyển lại {fmt(o.totalAmount)}đ cho khách nhé</span>
           </>
         )}
