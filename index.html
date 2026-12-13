@@ -2572,7 +2572,7 @@ async function placeOrder(paid, claimed = false){
   } finally {
     placing = false;
     /* một tin Telegram cho khách gộp mọi đơn vừa đặt (quán và đối tác) */
-    if (told.length) api().then(a => a.notifyPlaced && a.notifyPlaced(session.phone, told, told[0].no)).catch(() => {});
+    if (told.length) api().then(a => a.notifyPlaced && a.notifyPlaced(session.phone, told)).catch(() => {});
   }
 }
 

@@ -104,12 +104,12 @@ window.CoongAPI = {
 
   /** Một tin cho khách sau khi đặt (giỏ tách theo bên bán thì gộp lại):
    *  📣 Bạn đã đặt thành công 1 Bạc / 1 Test. Coong và Test sẽ xác nhận đơn của bạn trong giây lát. */
-  notifyPlaced(phone, parts, no) {
+  notifyPlaced(phone, parts) {
     if (!parts.length) return;
     const its = parts.map((p) => itemsText(p.items)).join(' / ');
     const names = [...new Set(parts.map((p) => p.who || 'Coong'))];
     const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} và ${names[names.length - 1]}` : names[0];
-    tgToCustomer(phone, `📣 Bạn đã đặt thành công ${its}. ${who} sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(no).padStart(4, '0')}`);
+    tgToCustomer(phone, `📣 Bạn đã đặt thành công ${its}. ${who} sẽ xác nhận đơn của bạn trong giây lát.`, null); // không kèm nút Xem chi tiết
   },
   /** Trả về id và số của đơn vừa tạo */
   async placeOrder(order, quiet) {
