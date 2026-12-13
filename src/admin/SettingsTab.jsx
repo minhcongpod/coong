@@ -60,7 +60,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
           ['i-s-bell', 'Thông báo Telegram', 'telegram'],
         ].map(item)}
         <div className="s-item" role="group" aria-label="Khuyến mãi">
-          <Sym id="i-promo" size={20} />
+          <Sym id="i-s-promo" size={20} />
           <b>Khuyến mãi</b>
           <Toggle on={!!(shop.promo && shop.promo.on)} onChange={flipPromo} label="Bật khuyến mãi" />
           <button className="s-chev" aria-label="Mở trang Khuyến mãi" onClick={() => setPage('promo')}><Sym id="i-s-right" size={20} /></button>
@@ -230,15 +230,16 @@ function TimeRow({ label, value, onChange }) {
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
 // branch: giờ của đối tác (branches/{slug}), chỉ áp cho món của đối tác trong app khách
-// Ảnh khuyến mãi: cắt vuông giữa ảnh, thu còn 256px (hiện 32px trên app khách nên vẫn nét cả màn 3x), WebP chất lượng 85%.
+// Ảnh khuyến mãi: hiện ngang 60px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 180 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
 // Lưu thẳng trong meta/shop.promo.img (thường chỉ vài chục KB, giới hạn tài liệu 1MB).
 const shrinkPromo = (file) => new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
-    const side = Math.min(img.width, img.height), out = Math.min(256, side);
-    const c = document.createElement('canvas'); c.width = c.height = out;
+    const r = 60 / 32, sw = Math.min(img.width, img.height * r), sh = sw / r;
+    const W = Math.round(Math.min(180, sw)), H = Math.round(W / r);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
     URL.revokeObjectURL(img.src);
     let url = c.toDataURL('image/webp', 0.85);
     if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/png');
@@ -274,10 +275,10 @@ function PromoPage({ shop, onBack }) {
       <div className="b-card">
         <div className="b-qr">
           <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh khuyến mãi">
-            {img ? <img src={img} alt="Ảnh khuyến mãi" style={{ objectFit: 'cover', background: 'none' }} /> : <Sym id="i-promo" size={44} />}
+            {img ? <img src={img} alt="Ảnh khuyến mãi" style={{ objectFit: 'contain', background: 'none' }} /> : <Sym id="i-s-plus" size={32} />}
           </button>
-          <div className="b-qrt"><b>Ảnh khuyến mãi</b><small>{img ? 'Bấm vào ảnh để đổi' : 'Đang dùng icon % vàng'}</small>
-            <small className="b-hint">Ảnh tự cắt vuông và nén gọn, nên chọn ảnh vuông</small>
+          <div className="b-qrt"><b>Ảnh khuyến mãi</b>
+            <small className="b-hint">PNG, JPG hoặc WebP · ngang 60px, cao 32px (ảnh lớn tự thu nhỏ)</small>
             {img && <button type="button" className="b-del" onClick={() => setImg('')}>Bỏ ảnh (dùng icon %)</button>}</div>
           <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
         </div>
