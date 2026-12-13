@@ -102,10 +102,10 @@ function Gate() {
           unsubBranch = watchBranch(slug, (nb) => { if (!cancelled && nb) setBranch(nb); });
           return;
         }
+        setUid(user.uid); // đọc máy (watchDevice) song song với getSetup, không chờ nhau
         const setup = await getSetup();
         if (cancelled) return;
         if (!setup) { setErrorText('Quán chưa được thiết lập'); return setStage('error'); }
-        setUid(user.uid);
         setShopPhone(setup.adminPhone);
       } catch (e) { setErrorText(e.code || e.message); setStage('error'); }
     });

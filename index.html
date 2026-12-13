@@ -2942,9 +2942,10 @@ setInterval(checkUpdate, 60000);
   const known = api().then(a => a.session()).catch(() => null);
   const sp = $('#splash'), logo = vis('.slogo', sp), bg = $('.sbg', sp), al = vis('.alogo', authEl);
   logo.animate([{opacity:0, transform:'translateY(14px) scale(.92)'},{opacity:1, transform:'none'}], {duration:T(800), delay:T(300), easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'});
-  await wait(T(2000));
+  /* hide as soon as the logo intro (300ms delay + 800ms) has played AND the sign-in check is back, instead of a fixed 2s */
   const go = location.hash.slice(1);
-  const s = go === 'login' ? null : await known;
+  const [, s0] = await Promise.all([wait(T(1100)), go === 'login' ? null : known]);
+  const s = go === 'login' ? null : s0;
   if (s && s.phone !== pendingReset()) {
     startSession(s);
     homeIntro(300);
