@@ -1154,7 +1154,9 @@ function makeCard(d, i, append = true){
 const cards = DRINKS.map(makeCard);
 /* tên món tự thêm quá dài so với thẻ: thu nhỏ chữ cho vừa một dòng (tối thiểu 20px) */
 const fitH = h => { h.style.fontSize = ''; let z = 32; while (h.scrollWidth > h.clientWidth + 1 && z > 20) { z--; h.style.fontSize = z + 'px'; } };
-const fitTitles = () => $$('.card[data-custom] .top h3').forEach(fitH);
+/* món tự thêm: khung .cup lớn hơn ảnh nên đo/xoay theo chính ảnh, để cốc bay vào/ra thẻ khớp kích thước, không giật */
+const cupPivot = card => { const cup = $('.cup', card), im = 'custom' in card.dataset && cup && $('img', cup); if (im && im.offsetWidth) cup.style.transformOrigin = `${im.offsetLeft + im.offsetWidth/2}px ${im.offsetTop + im.offsetHeight/2}px`; return im && im.offsetWidth ? im : cup; };
+const fitTitles = () => { $$('.card[data-custom] .top h3').forEach(fitH); $$('.card[data-custom]').forEach(cd => { const im = $('.cup img', cd); if (im && !im.complete) im.addEventListener('load', () => cupPivot(cd), {once:true}); else cupPivot(cd); }); };
 fitTitles(); if (document.fonts) document.fonts.ready.then(fitTitles);
 
 /* lúc mới mở app, món theo mùa (Cacao) nằm chính giữa; không có thì món thứ hai như cũ */
@@ -1539,7 +1541,7 @@ async function openDetail(i){
   const card = cards[i], d = DRINKS[i];
   const cupEl = $('.cup', card);
   cupEl.style.transform = 'none';
-  const from = rectOf(cupEl);
+  const from = rectOf(cupPivot(card));
   cupEl.style.transform = `rotate(${d.rot ?? 11.7}deg)`;
   const cardR = rectOf(card);
 
@@ -1629,7 +1631,7 @@ async function closeDetail(){
   setFrame(0);
   const from = untransformedRect(spin);
   const cupEl = $('.cup', card);
-  cupEl.style.transform = 'none'; const to = rectOf(cupEl); cupEl.style.transform = `rotate(${d.rot ?? 11.7}deg)`;
+  cupEl.style.transform = 'none'; const to = rectOf(cupPivot(card)); cupEl.style.transform = `rotate(${d.rot ?? 11.7}deg)`;
   const cardR = rectOf(card);
 
   const parts = detailParts().reverse();

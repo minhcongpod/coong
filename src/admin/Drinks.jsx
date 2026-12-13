@@ -34,7 +34,9 @@ export const TONE = {
 };
 export const GRADS = [['#6b7a1e', '#2f3410'], ['#484848', '#1e1e1e'], ['#fed9ae', '#ffc077'], ['#e2e2e2', '#d9d0b7'], ['#c0392b', '#5a0f0f'], ['#2b5d8a', '#0f2236'], ['#f3a5b5', '#b4485e']];
 // meta (giống META ở trên) dựng từ look của món: ảnh cốc, nền 2 màu hoặc ảnh dọc 1000×1700, chữ sáng/tối
-export const metaOf = (m) => {
+export // món tự thêm: khung .cup lớn hơn ảnh (ảnh contain bên trong) nên đo/xoay theo chính ảnh, để cốc bay vào/ra thẻ khớp kích thước, không giật
+const cupPivot = (card) => { const cup = card.querySelector('.cup'), im = 'custom' in card.dataset && cup && cup.querySelector('img'); if (im && im.offsetWidth) cup.style.transformOrigin = `${im.offsetLeft + im.offsetWidth / 2}px ${im.offsetTop + im.offsetHeight / 2}px`; return im && im.offsetWidth ? im : cup; };
+const metaOf = (m) => {
   const L = m.look || {}, o = m.opts || {}, top = L.top || GRADS[0][0], bot = L.bottom || GRADS[0][1];
   const d = { name: m.name, custom: true, rot: 11.7, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(290, Math.round(175 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, { stops: [[0, fb]], edge: 0, photos: { card: ph, det: ph, ratio: 1000 / 1700, base: 'transparent' }, card: `url(${ph}) center/cover no-repeat ${fb}`, bg: `url(${ph}) center/cover no-repeat ${fb}` }); }
@@ -259,7 +261,7 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
 
   // tên món tự thêm quá dài: thu nhỏ chữ cho vừa một dòng (tối thiểu 20px)
   useLayoutEffect(() => {
-    const fit = () => { const c = carRef.current; if (!c) return; c.querySelectorAll('.card[data-custom] .top h3').forEach((h) => { h.style.fontSize = ''; let z = 32; while (h.scrollWidth > h.clientWidth + 1 && z > 20) { z -= 1; h.style.fontSize = z + 'px'; } }); };
+    const fit = () => { const c = carRef.current; if (!c) return; c.querySelectorAll('.card[data-custom] .top h3').forEach((h) => { h.style.fontSize = ''; let z = 32; while (h.scrollWidth > h.clientWidth + 1 && z > 20) { z -= 1; h.style.fontSize = z + 'px'; } }); c.querySelectorAll('.card[data-custom]').forEach((cd) => { const im = cd.querySelector('.cup img'); if (im && !im.complete) im.addEventListener('load', () => cupPivot(cd), { once: true }); else cupPivot(cd); }); };
     fit(); if (document.fonts) document.fonts.ready.then(fit);
   });
 
@@ -268,10 +270,10 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
     freeze(i) {
       const s = st.current; cancelAnimationFrame(s.raf); s.pos = Math.round(s.pos); s.vel = 0; s.layout && s.layout(); s.busy = true;
       const card = cards.current[i], cup = card.querySelector('.cup');
-      cup.style.transform = 'none'; const cupR = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`;
+      cup.style.transform = 'none'; const cupR = cupPivot(card).getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`;
       return { cardR: card.getBoundingClientRect(), cupR, pill: this.pill(i) };
     },
-    cardRect(i) { const card = cards.current[i], cup = card.querySelector('.cup'); cup.style.transform = 'none'; const c = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`; return { cardR: card.getBoundingClientRect(), cupR: c }; },
+    cardRect(i) { const card = cards.current[i], cup = card.querySelector('.cup'); cup.style.transform = 'none'; const c = cupPivot(card).getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`; return { cardR: card.getBoundingClientRect(), cupR: c }; },
     tops(i) { return [...cards.current[i].querySelectorAll('.top, .ribbon')]; },
     // bản sao chữ, chip và nhãn trên thẻ (Cacao) để mờ dần mượt cùng tấm nền
     topClone(i) {
