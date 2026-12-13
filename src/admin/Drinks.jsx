@@ -422,11 +422,23 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
 
   // tên món + option + ảnh nằm giữa hàng nút trên (X / giỏ) và hàng nút dưới (− / +)
   useLayoutEffect(() => {
-    const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts'), c = (76 + st.offsetHeight - 207) / 2;
-    const tb = 46 + 19 + op.offsetHeight;
-    if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = (T - 16) + 'px'; op.style.top = (T + 60 - 16) + 'px'; spin.current.style.top = Math.round(T + 39 + (310 - d.spinH) / 2) + 'px'; return; }   /* như app khách: khối tên + nhãn + option lên 16px, cốc xuống 20px */
-    if (d.custom) { t.style.top = '96px'; op.style.top = '161px'; spin.current.style.top = Math.round(c - d.spinH / 2 + 20) + 'px'; return; }   /* món tự thêm: tên món cách nút X / giỏ 20px, không căn giữa */
-    t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
+    const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts');
+    op.classList.remove('scroll', 'end', 'down'); op.style.maxHeight = ''; op.scrollTop = 0;
+    (() => {
+      const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts'), c = (76 + st.offsetHeight - 207) / 2;
+      const tb = 46 + 19 + op.offsetHeight;
+      if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = (T - 16) + 'px'; op.style.top = (T + 60 - 16) + 'px'; spin.current.style.top = Math.round(T + 39 + (310 - d.spinH) / 2) + 'px'; return; }   /* như app khách: khối tên + nhãn + option lên 16px, cốc xuống 20px */
+      if (d.custom) { t.style.top = '96px'; op.style.top = '161px'; spin.current.style.top = Math.round(c - d.spinH / 2 + 20) + 'px'; return; }   /* món tự thêm: tên món cách nút X / giỏ 20px, không căn giữa */
+      t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
+    })();
+    // như app khách: cụm lựa chọn không chạm phần lượn của nút −/+ (đỉnh phần lượn = cao màn − 259px), quá dài thì cuộn, mờ dần ở mép
+    if ((parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; op.style.top = '161px'; }
+    const top = parseFloat(op.style.top) || op.offsetTop, lim = st.offsetHeight - 259 - 18 - top;
+    if (op.scrollHeight <= lim + 1) return;
+    op.style.maxHeight = lim + 'px'; op.classList.add('scroll');
+    const sync = () => { const end = op.scrollTop + op.clientHeight >= op.scrollHeight - 4; op.classList.toggle('end', end); op.classList.toggle('down', op.scrollTop > 4); };
+    sync(); op.addEventListener('scroll', sync, { passive: true });
+    return () => op.removeEventListener('scroll', sync);
   }, [k, m.id, d.sweet, d.cafe, groups.length]);
 
   const parts = () => [...root.current.querySelectorAll('[data-a]')];
@@ -598,8 +610,8 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   // vuốt xuống để quay lại
   useEffect(() => {
     const det = root.current; let sw = null;
-    const down = (e) => { sw = e.target.closest('.dacts,.pm,.chip,button') ? null : { x: e.clientX, y: e.clientY }; };
-    const move = (e) => { if (!sw) return; const dy = e.clientY - sw.y, dx = e.clientX - sw.x; if (dy > 70 && dy > Math.abs(dx) * 1.4) { sw = null; closeRef.current(); } else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw = null; switchRef.current(dx < 0 ? 1 : -1); } };
+    const down = (e) => { sw = e.target.closest('.dacts,.pm,.chip,button') ? null : { x: e.clientX, y: e.clientY, opts: !!e.target.closest('.opts.scroll') }; };
+    const move = (e) => { if (!sw) return; const dy = e.clientY - sw.y, dx = e.clientX - sw.x; if (dy > 70 && dy > Math.abs(dx) * 1.4) { const o = sw.opts; sw = null; if (!o) closeRef.current(); } else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) { sw = null; switchRef.current(dx < 0 ? 1 : -1); } };
     const up = () => { sw = null; };
     det.style.touchAction = 'none';
     det.addEventListener('pointerdown', down); det.addEventListener('pointermove', move); det.addEventListener('pointerup', up); det.addEventListener('pointercancel', up);
