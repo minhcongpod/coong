@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, branchClosed, useKept } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -41,7 +41,12 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   // quán bật Hết hàng hoặc đang ngoài giờ mở cửa: 3 món hiện Hết hàng, không mở được món
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
-  const closed = shopClosed(shop);
+  // món của quán theo giờ của quán, món của đối tác theo giờ của đối tác đó (giờ quán không ảnh hưởng món đối tác)
+  const [brs, setBrs] = useState([]);
+  useEffect(() => { if (!branch) return watchBranches(setBrs, () => {}); }, [branch]);
+  const brOf = (slug) => (branch && branch.slug === slug ? branch : brs.find((b) => b.slug === slug));
+  const closedOf = (m) => (m && m.branch ? branchClosed(brOf(m.branch)) : shopClosed(shop));
+  const lineClosed = (l) => closedOf(menu.find((m) => m.id === l.menuId));
   useEffect(() => {
     if (!Object.keys(shop).length) return;
     try { shop.startDrink ? localStorage.setItem('coong-start', shop.startDrink) : localStorage.removeItem('coong-start'); } catch (e) {}
@@ -72,7 +77,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     if (i >= 0) setPage({ detail: i });
   }, [dive, menu]); // eslint-disable-line react-hooks/exhaustive-deps
   // món hết hàng: quán đang tạm hết/ngoài giờ mở cửa, hoặc món đã tắt trong menu
-  const isSold = (l) => !!closed || !menu.some((m) => m.id === l.menuId && m.active !== false);
+  const isSold = (l) => !!lineClosed(l) || !menu.some((m) => m.id === l.menuId && m.active !== false);
   const qtyOf = (id) => lines.filter((l) => l.menuId === id).reduce((n, l) => n + l.qty, 0);
   const count = lines.reduce((n, l) => n + l.qty, 0);
   const total = lines.reduce((n, l) => n + unitOf(l) * l.qty, 0);
@@ -84,8 +89,6 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const drinkText = [...new Set(['den', 'nau', 'bac', 'cacao', 'camcha', ...lines.map((l) => l.kind).filter(Boolean)])].map((k) => [k, lines.filter((l) => l.kind === k).reduce((n, l) => n + l.qty, 0)]).filter((x) => x[1] > 0).map(([k, n]) => `${n} ${SHORT[k] || (customOf(k) || {}).name || ''}`).join(' / ') || `${count}`;
 
   // Giỏ có món của quán và món đối tác thì tách thành đơn riêng cho từng bên (mỗi bên tự quản lý đơn của mình)
-  const [brs, setBrs] = useState([]);
-  useEffect(() => { if (!branch) return watchBranches(setBrs, () => {}); }, [branch]);
   const branchName = (slug) => (brs.find((b) => b.slug === slug) || {}).name;
   const ownerOf = (l) => (menu.find((m) => m.id === l.menuId) || {}).branch || '';
   // món của đối tác không ghi nợ được (như app khách): ẩn Ghi nợ, đang chọn Ghi nợ thì chuyển sang Chuyển khoản / Tiền mặt
@@ -259,7 +262,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
             <div className="a-foot">
               <div className="o-total">
                 <div className="o-sum"><span>Giá chỉ</span><b className="y">{fmt(total)}</b></div>
-                <Btn disabled={!!closed || lines.some(isSold)} onClick={() => { const out = lines.find(isSold); if (out) return toast(closed || `${shortOf(out.name)} đã hết hàng, bỏ món này khỏi giỏ nhé`); setPage('pay'); }}>Đặt hàng</Btn>
+                <Btn disabled={lines.some(isSold)} onClick={() => { const out = lines.find(isSold); if (out) return toast(lineClosed(out) || `${shortOf(out.name)} đã hết hàng, bỏ món này khỏi giỏ nhé`); setPage('pay'); }}>Đặt hàng</Btn>
               </div>
             </div>
           </>
@@ -281,11 +284,11 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   const det = page && page.detail != null ? drinks[page.detail] : null;
   return (
     <>
-      <DrinkHome ref={homeRef} startId={Object.keys(shop).length ? (shop.startDrink || '') : (() => { try { return localStorage.getItem('coong-start') || ''; } catch (e) { return ''; } })()} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={!!closed} soldText={shop.soldOut ? (shop.soldText || '').trim().slice(0, 25) : ''} onOpen={(i) => setPage({ detail: i })} />
+      <DrinkHome ref={homeRef} startId={Object.keys(shop).length ? (shop.startDrink || '') : (() => { try { return localStorage.getItem('coong-start') || ''; } catch (e) { return ''; } })()} items={drinks} count={count} unread={unread} onCart={openCart} onBell={() => setPage('notif')} sold={(m) => !!closedOf(m)} soldText={(m) => (shop.soldOut && !(m && m.branch) ? (shop.soldText || '').trim().slice(0, 25) : '')} onOpen={(i) => setPage({ detail: i })} />
       {det && (
         <DrinkDetail
           item={det} index={page.detail} items={drinks} onIndex={(i) => setPage({ detail: i })} home={homeRef.current} count={count}
-          onClose={() => setPage(null)} onCart={openCart} soldOut={!!closed}
+          onClose={() => setPage(null)} onCart={openCart} soldOut={!!closedOf(det.m)}
           onAdd={({ o, qty }) => { addLine(lineOf(det.m, o, qty)); toast(`Đã thêm ${qtyText(qty)} ${shortOf(det.m.name)}`, true); }}
           onBuy={({ o, qty }) => { addLine(lineOf(det.m, o, qty)); setPage('pay'); }}
         />

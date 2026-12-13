@@ -184,7 +184,13 @@ function PhoneLogin({ onFind, onLogin }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError('');
-    try { setWho(await onFind(phone)); } catch (err) { setError(err.code ? `Lỗi: ${err.code}` : err.message); } finally { setBusy(false); }
+    // iOS chỉ bật bàn phím khi focus nằm ngay trong lượt bấm: giữ bàn phím bằng một ô ẩn, sang màn PIN thì ô PIN nhận focus rồi bỏ ô ẩn
+    const keep = document.createElement('input');
+    keep.type = 'tel'; keep.inputMode = 'numeric'; keep.setAttribute('aria-hidden', 'true'); keep.tabIndex = -1;
+    keep.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0';
+    document.body.appendChild(keep); keep.focus();
+    const drop = () => setTimeout(() => keep.remove(), 600);
+    try { setWho(await onFind(phone)); } catch (err) { setError(err.code ? `Lỗi: ${err.code}` : err.message); const f = document.querySelector('.a-phone input'); f && f.focus(); } finally { setBusy(false); drop(); }
   };
   if (who) {
     return <Login title={who.title} create={!!(who.branch && who.branch.pinSet === false)} onLogin={(pin) => onLogin(pin, who)} onBack={() => setWho(null)} />;
@@ -194,8 +200,7 @@ function PhoneLogin({ onFind, onLogin }) {
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <form onSubmit={next} noValidate style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="a-title">Can’t sleep?</h1>
-          <p className="a-sub">Let’s get a sip</p>
+          <h1 className="a-title">Admin</h1>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label className="a-field a-phone" style={{ boxShadow: error ? 'inset 0 0 0 1.5px var(--err)' : 'none' }}>

@@ -16,6 +16,14 @@ const catOf = (t) => {
   return 4; // Khác, gồm cả Rút tiền
 };
 
+// đối tác: không chia nhóm như quán, mỗi khoản chi tự nhập (theo nội dung) là một dòng, khoản lớn trước
+const PALETTE = ['var(--yellow)', 'var(--ok)', 'var(--info)', '#ff2d92', '#ff9500', '#af52de', '#5ac8fa', '#ffcc00', '#34c759', '#8e8e93'];
+const branchCats = (ex) => {
+  const m = new Map();
+  ex.forEach((t) => { const k = (t.description || '').replace(/^\[[^\]]*\]\s*/, '').trim() || 'Khoản chi'; const key = k.toLowerCase(); const r = m.get(key) || { name: k, v: 0 }; r.v += t.amount || 0; m.set(key, r); });
+  return [...m.values()].sort((a, b) => b.v - a.v).map((r, i) => ({ ...r, color: PALETTE[i % PALETTE.length] }));
+};
+
 const day = (y, m, d) => new Date(y, m, d);
 const monthBuckets = (s) => {
   const n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate();
@@ -178,7 +186,7 @@ function useSaveImage(name) {
   return props;
 }
 
-export default function Summary({ orders, txs, users, onBack }) {
+export default function Summary({ orders, txs, users, onBack, branch }) {
   const [base, setBase] = useState(() => { const n = new Date(); return day(n.getFullYear(), n.getMonth(), 1); });
   const [ready, setReady] = useState(false);
   const custSave = useSaveImage('khach-hang-than-thiet');
@@ -206,9 +214,9 @@ export default function Summary({ orders, txs, users, onBack }) {
       cm.set(o.customerPhone, c);
     });
     const custs = [...cm.values()].sort((a, b) => b.cups - a.cups || b.paid - a.paid).slice(0, 10);
-    const cats = CATS.map(([name, color], i) => ({ name, color, v: sum(cur.ex.filter((t) => catOf(t) === i), (t) => t.amount) }));
+    const cats = branch ? branchCats(cur.ex) : CATS.map(([name, color], i) => ({ name, color, v: sum(cur.ex.filter((t) => catOf(t) === i), (t) => t.amount) }));
     return { cur, prev, series, prevSeries, drinks, custs, cats };
-  }, [orders, txs, users, base]);
+  }, [orders, txs, users, base, branch]);
 
   // các tháng có thể chọn: từ tháng có dữ liệu cũ nhất đến tháng hiện tại
   const months = useMemo(() => {
@@ -293,11 +301,12 @@ export default function Summary({ orders, txs, users, onBack }) {
         <span className="tk-mute">chiếm <Num v={ratio} f={(x) => Math.round(x) + '%'} /> doanh thu</span>
         {/* thanh dài = doanh thu; mỗi nhóm chi phí chiếm phần tương ứng, phần còn lại (lợi nhuận) để trống */}
         <div className="tk-stack">
-          {cats.map((c, i) => <span key={c.name} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
+          {cats.map((c, i) => <span key={c.name + i} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
           <span className="tk-rest" style={{ flexGrow: ready ? Math.max(0, cur.inc - cur.exp) : 0 }} />
         </div>
-        {cats.map((c) => (
-          <div key={c.name} className="tk-cat">
+        {branch && cats.length === 0 && <span className="tk-mute">Chưa có khoản chi trong tháng này.</span>}
+        {cats.map((c, i) => (
+          <div key={c.name + i} className="tk-cat">
             <i style={{ background: c.color }} />
             <span className="grow">{c.name}</span>
             <Num v={c.v} f={(x) => fmt(x)} className="tk-catv" />

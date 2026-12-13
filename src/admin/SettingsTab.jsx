@@ -38,7 +38,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
   if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} onAdd={branch ? null : () => setPage('newDish')} />;
   if (page === 'newDish') return <NewDish shop={shop} onBack={() => setPage('menu')} />;
-  if (page && page.dish && !branch && (page.dish.look || kindOfItem(page.dish))) return <NewDish dish={page.dish} shop={shop} onBack={() => setPage('menu')} />;
+  if (page && page.dish && (page.dish.look || kindOfItem(page.dish))) return <NewDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
   if (page && page.dish) return <EditDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
 
   const item = ([i, t, k]) => (
@@ -497,7 +497,7 @@ function Backup({ adminPhone, onBack }) {
   if (wipe) return <Wipe adminPhone={adminPhone} onBack={() => setWipe(false)} />;
   if (list) {
     return (
-      <Page className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
+      <Page key="bk-list" className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
@@ -512,7 +512,7 @@ function Backup({ adminPhone, onBack }) {
   }
 
   return (
-    <Page className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
+    <Page key="bk-main" className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>

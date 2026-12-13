@@ -175,10 +175,11 @@ service cloud.firestore {
     match /menu/{itemId} {
       allow read: if hasDevice();
       allow write: if isAdmin();
-      // chủ chi nhánh chỉ sửa món admin đã cấp cho chi nhánh mình (trường branch), không thêm/xoá món
+      // chủ chi nhánh chỉ sửa món admin đã cấp cho chi nhánh mình (trường branch), không thêm/xoá món;
+      // sửa được tên, giá, ảnh (look), tuỳ chọn (opts, groups, optPrice) như trang Sửa món của chủ quán
       allow update: if isBranch() && resource.data.get('branch', '') == myBranch()
         && request.resource.data.get('branch', '') == myBranch()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'price', 'oatPrice', 'upsize', 'active']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'kind', 'price', 'oatPrice', 'upsize', 'active', 'look', 'opts', 'groups', 'optPrice']);
     }
 
     // Chi nhánh: admin quản lý; ai đăng nhập cũng đọc được 1 chi nhánh (để trang /admin/{slug} biết SĐT chủ), chỉ admin xem danh sách

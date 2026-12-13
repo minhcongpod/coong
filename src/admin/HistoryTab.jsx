@@ -19,10 +19,11 @@ const MENU_ORDER = ['den', 'nau', 'bac', 'cacao', 'camcha'];
 const SHORT = { den: 'Đen', nau: 'Nâu', bac: 'Bạc', cacao: 'Cacao', camcha: 'Camcha' };
 // "3 Đen / 3 Nâu / 3 Bạc": mỗi loại một lần, theo thứ tự Đen, Nâu, Bạc
 export const summary = (o, sep = ' / ') => {
-  const by = new Map();
-  (o.items || []).forEach((x) => { const k = x.drink || kindOf(x.name) || x.name; by.set(k, (by.get(k) || 0) + (x.quantity || 1)); });
+  const by = new Map(), names = new Map();
+  (o.items || []).forEach((x) => { const k = x.drink || kindOf(x.name) || x.name; by.set(k, (by.get(k) || 0) + (x.quantity || 1)); if (!names.has(k) && x.name) names.set(k, x.name); });
   const rank = (k) => { const i = MENU_ORDER.indexOf(k); return i < 0 ? 99 : i; };
-  return [...by].sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, n]) => `${n} ${SHORT[k] || k}`).join(sep);
+  // món tự thêm: mã kind (vd mmxlad5kv) không có tên ngắn, dùng tên món trong đơn
+  return [...by].sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, n]) => `${n} ${SHORT[k] || names.get(k) || k}`).join(sep);
 };
 
 // nhóm theo thời gian: Hôm nay, Hôm qua, 7 ngày trước, Cũ hơn
