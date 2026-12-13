@@ -92,7 +92,15 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
     const d = new Date(nextAt), from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6).toISOString();
     setShownFrom(from); need(from);
   };
-  // 10 đơn một lần; bấm Xem thêm hiện 10 đơn tiếp, hết đơn đã tải thì tải đơn cũ hơn từ máy chủ
+  // Bấm Xem thêm mà quãng vừa mở không có đơn nào hiện được (vd. đơn chỉ có món đối tác, hoặc khác bộ lọc):
+  // tự lùi tiếp tới khi có đơn mới hiện ra, hoặc hết đơn cũ thì nút biến mất
+  const [asked, setAsked] = useState(null); // số đơn đang hiện lúc bấm
+  useEffect(() => {
+    if (asked === null || loadingOld) return;
+    if (list.length > asked || !nextAt) setAsked(null);
+    else showOlder();
+  }, [asked, loadingOld, list.length, nextAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setAsked(null); }, [filter]);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
   const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
@@ -173,7 +181,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
             </React.Fragment>
           );
         })}
-        {nextAt && <OlderBtn busy={loadingOld} onClick={showOlder} />}
+        {(asked !== null || (nextAt && !loadingOld)) && <OlderBtn busy={asked !== null} onClick={() => { setAsked(list.length); showOlder(); }} />}
         {list.length === 0 && (orders.length === 0 && !loading ? (
           <div className="a-empty">
             <div className="eico"><Sym id="i-list" size={44} /></div>
