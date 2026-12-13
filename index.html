@@ -568,6 +568,16 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 #detail[data-id=nau] .back,#detail[data-id=nau] .cartbtn,#detail[data-id=bac] .back,#detail[data-id=bac] .cartbtn{top:24px}
 .dtitle{left:27px;top:94px;font-size:44px;line-height:46px;font-weight:700;color:var(--title);margin:0}
 .opts{left:27px;top:159px;display:flex;flex-direction:column}
+/* nhiều lựa chọn: cụm lựa chọn cuộn được, dừng trước nút −/+ và phần lượn quanh; mờ dần ở mép dưới khi còn nội dung */
+.opts.scroll{overflow-y:auto;overflow-x:visible;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-right:12px;padding-bottom:20px;-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
+.opts.scroll::-webkit-scrollbar{display:none}
+.opts.scroll.end{-webkit-mask-image:none;mask-image:none}
+.opts.scroll.down{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 36px),transparent)}
+.opts.scroll.down.end{-webkit-mask-image:linear-gradient(transparent,#000 24px);mask-image:linear-gradient(transparent,#000 24px)}
+.optmore{left:27px;width:44px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--title);pointer-events:none;opacity:0;transition:opacity .25s}
+.optmore.on{opacity:.75}
+.optmore svg{width:22px;height:22px;animation:obob 1.6s ease-in-out infinite}
+@keyframes obob{0%,100%{transform:translateY(-3px)}50%{transform:translateY(3px)}}
 .opt[data-g]{margin-top:15px}.opt[data-g]>div{display:flex;flex-wrap:wrap;gap:8px;max-width:210px}.opt[data-g] .chip.wide{width:auto;padding:0 12px;white-space:nowrap;margin:0}.opt[data-k=hot]{margin-top:16px}.opt[data-k=hot] .chip svg{width:24px;height:24px}.opt[data-k=sweet]{margin-top:17px}.opt[data-k=cafe]{margin-top:15px}
 .opt label{display:block;font-size:16px;line-height:20px;margin-bottom:4px}
 #detail[data-id=den] .opt label{color:#fff}
@@ -762,6 +772,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
       <div class="opt" data-a="left" data-k="milk" hidden><label>Sữa</label><div><button class="chip wide on" data-v="0" aria-label="Sữa tươi">Sữa tươi</button><button class="chip wide val" data-v="1" aria-label="Sữa yến mạch">Yến mạch</button></div></div>
       <div class="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div><button class="chip on" data-v="0" aria-label="Ngọt 100%">100</button><button class="chip val" data-v="50" aria-label="Ngọt 50%">50</button><button class="chip val" data-v="1" aria-label="Ngọt 0%" id="sw0">0</button></div></div>
     </div>
+    <div class="abs optmore" id="optMore" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
     <div class="abs spin" id="spin" role="img"></div>
     <button class="abs circ pm minus" id="minus" aria-label="Giảm" data-a="l"><svg><use href="#i-minus"/></svg></button>
     <button class="abs circ pm plus" id="plus" aria-label="Tăng" data-a="r"><svg><use href="#i-plus"/></svg></button>
@@ -1303,7 +1314,26 @@ function sizeSpin(){
   spin.style.height = h + 'px'; spin.style.width = w + 'px'; spin.style.left = ((d.spinX ?? 261) - w/2) + 'px';
 }
 /* tên món + option + ảnh nằm giữa hàng nút trên (X / giỏ) và hàng nút dưới (− / +) */
-function centerDetail(){
+function centerDetail(){ centerDetail0(); fitOpts(); }
+/* cụm lựa chọn không chạm phần lượn của nút −/+ (đỉnh phần lượn ở 585px + DH): quá dài thì cuộn, kèm mũi tên nhún nhẹ báo còn lựa chọn bên dưới */
+const OPT_GAP = 18;
+function fitOpts(){
+  const o = $('#opts'), more = $('#optMore');
+  o.classList.remove('scroll', 'end', 'down'); o.style.maxHeight = ''; o.scrollTop = 0;
+  /* món có sẵn căn giữa theo chiều cao cụm lựa chọn: cụm quá dài thì giữ tên món sát hàng nút trên như món tự thêm */
+  const t = $('#dTitle'); if ((parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; o.style.top = '161px'; }
+  const top = parseFloat(o.style.top) || o.offsetTop, lim = 585 + DH - OPT_GAP - top;
+  if (o.scrollHeight <= lim + 1) { more.classList.remove('on'); return; }
+  o.style.maxHeight = lim + 'px'; o.classList.add('scroll');
+  more.style.top = (top + lim - 8) + 'px';
+  syncOptMore();
+}
+function syncOptMore(){
+  const o = $('#opts'), end = o.scrollTop + o.clientHeight >= o.scrollHeight - 4;
+  o.classList.toggle('end', end); o.classList.toggle('down', o.scrollTop > 4); $('#optMore').classList.toggle('on', o.classList.contains('scroll') && !end);
+}
+$('#opts').addEventListener('scroll', syncOptMore, {passive:true});
+function centerDetail0(){
   const c = (76 + 637 + DH) / 2, o = $('#opts'), t = $('#dTitle');
   const tb = 46 + 19 + o.offsetHeight;
   if (DRINKS[cur].tag) {   /* Camcha theo Figma: khối tên + nhãn + option cao 317px, cốc lệch xuống 7px */
@@ -1749,9 +1779,9 @@ async function switchDrink(dir){
 (() => {
   const det = $('#detail'); let sw = null;
   det.style.touchAction = 'none';
-  det.addEventListener('pointerdown', e => { sw = e.target.closest('.add,.pm,.chip,button') ? null : {x:e.clientX, y:e.clientY}; });
+  det.addEventListener('pointerdown', e => { sw = e.target.closest('.add,.pm,.chip,button') ? null : {x:e.clientX, y:e.clientY, opts:!!e.target.closest('#opts.scroll')}; });
   det.addEventListener('pointermove', e => { if (!sw) return; const dy = (e.clientY - sw.y)/S, dx = (e.clientX - sw.x)/S;
-    if (dy > 70 && dy > Math.abs(dx)*1.4) { sw = null; closeDetail(); }
+    if (dy > 70 && dy > Math.abs(dx)*1.4) { if (sw.opts) { sw = null; return; } sw = null; closeDetail(); }
     else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)*1.4) { sw = null; switchDrink(dx < 0 ? 1 : -1); } });
   ['pointerup','pointercancel'].forEach(ev => det.addEventListener(ev, () => { sw = null; }));
 })();
