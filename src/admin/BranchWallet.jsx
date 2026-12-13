@@ -55,7 +55,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
   // Tổng kết: chỉ đơn và sổ thu chi của đối tác
-  if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
+  if (page === 'summary') return <Summary branch orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
   if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx kp="bw" branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
