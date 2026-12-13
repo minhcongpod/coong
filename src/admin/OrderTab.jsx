@@ -295,7 +295,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
 }
 
 // Nhóm nút chọn: size, nóng/lạnh, ngọt, cafe (dùng ở Chi tiết và ở sheet sửa món)
-function Opts({ kind, o, set, cls }) {
+function Opts({ kind, o, set, cls, groups }) {
   const f = flagsOf(kind);
   const pick = (k, v) => set({ ...o, [k]: v });
   const chip = (k, v, label, content, solo) => (
@@ -308,6 +308,8 @@ function Opts({ kind, o, set, cls }) {
       {f.hot && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
       {f.cafe && <div className="op" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50')}</div></div>}
       {f.sweet && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50')}{(kind === 'bac' || f.custom || f.ov) && chip('sweet', 1, 'Ngọt 0%', '0')}</div></div>}
+      {(groups || []).map((gr, gi) => { const sel = (o.g && o.g[gi]) || 0; const setG = (v) => { const g = [...(o.g || [])]; while (g.length < groups.length) g.push(0); g[gi] = v; set({ ...o, g }); };
+        return <div className="op" data-k={'g' + gi} key={'g' + gi}><label>{gr.name}</label><div style={{ flexDirection: 'column', alignItems: 'flex-start' }}>{(gr.items || []).map((it, v) => <button key={v} style={{ width: 'auto', padding: '0 14px' }} className={`${cls} ${sel === v ? 'on' : ''}`} onClick={() => setG(v)} aria-pressed={sel === v}>{it.name}</button>)}</div></div>; })}
       {kind === 'den' && !f.ov && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 1, 'Ngọt 0%', '0', true)}</div></div>}
     </>
   );
@@ -324,7 +326,7 @@ function EditSheet({ line, onClose, onDelete, onSave }) {
           <span className="o-cthumb sm">{cupOf(line.kind) ? <img src={cupOf(line.kind)} alt="" draggable="false" /> : <Sym id="i-cup" size={32} />}</span>
           <b>{shortOf(line.name)}</b>
         </div>
-        <div className="o-egrid"><Opts kind={line.kind} o={o} set={setO} cls="o-echip" /></div>
+        <div className="o-egrid"><Opts kind={line.kind} o={o} set={setO} cls="o-echip" groups={line.groups} /></div>
         <div className="o-eacts">
           <Btn kind="danger" onClick={onDelete}>Xoá khỏi giỏ</Btn>
           <Btn onClick={() => onSave(o)}>Lưu lại</Btn>

@@ -2750,6 +2750,8 @@ function runRoute(tries = 0){
   const r = route; if (!r || deepOrder) return;
   if (busy && tries < 10) return setTimeout(() => runRoute(tries + 1), 400);
   if (r.a === 'restore' && keep.top === 'order' && !orders.length && tries < 10) return setTimeout(() => runRoute(tries + 1), 400);
+  /* món tự thêm chỉ có sau khi menu tải xong: chờ rồi mới mở lại đúng trang chi tiết */
+  if (r.a === 'restore' && keep.top === 'drink' && keep.drink && !DRINKS.some(d => d.id === keep.drink) && tries < 20) return setTimeout(() => runRoute(tries + 1), 400);
   route = null; history.replaceState(null, '', '/');
   if (r.a === 'restore') {
     if (keep.tab > 0 && keep.tab < 3) showTab(keep.tab);
