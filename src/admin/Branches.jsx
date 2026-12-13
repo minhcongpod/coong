@@ -23,7 +23,7 @@ export default function Branches({ menu, users, adminPhone, onBack }) {
   if (page && page.edit) return <BranchForm branch={page.edit} menu={menu} users={users} adminPhone={adminPhone} branches={list || []} onBack={() => setPage(null)} />;
   // Figma 578-3626: mỗi đối tác một dòng tên + mũi tên, nút Thêm đối tác ở cuối
   return (
-    <Page className="s-pg" title="Quản lý đối tác" onBack={onBack} footer={<button className="a-btn s-add" onClick={() => setPage('new')}>+ Thêm đối tác</button>}>
+    <Page className="s-pg" title="Quản lý đối tác" onBack={onBack} footer={<button className="a-btn s-add" onClick={() => setPage('new')}><Sym id="i-s-plus" size={20} />Thêm đối tác</button>}>
       {(list || []).map((b) => (
         <button key={b.slug} className="s-item" onClick={() => setPage({ edit: b })}>
           <b className="a-ell">{b.name}</b>
