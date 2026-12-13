@@ -401,6 +401,7 @@ const restT = (el) => (el.classList.contains('bulge') && el.dataset.a === 'r' ? 
 
 export function DrinkDetail({ item, index, items, onIndex, home, count, onClose, onAdd, onBuy, onCart, soldOut }) {
   const d = item.meta, k = item.id, m = item.m;
+  const glowC = d.custom || k === 'camcha' ? 'rgba(255,255,255,0)' : GLOW; // món tự thêm / Camcha: không phát sáng, cả lúc bay vào/ra chi tiết
   const extra = typeof m.upsize === 'number' ? m.upsize : XL_EXTRA;
   const root = useRef(null), stage = useRef(null), spin = useRef(null), fxRef = useRef(null), qtyBox = useRef(null), priceRef = useRef(null), cartBtn = useRef(null);
   const [o, setO] = useState({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 });
@@ -449,7 +450,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
       const veil = track(document.createElement('div')); veil.className = 'veil';
       placeVeil(veil, sr); const vm = makeVeil(d, false, cardR, sr, 32 * Sc); veil.innerHTML = vm.html; fx.appendChild(veil);
       const fly = track(document.createElement('img')); fly.className = 'fly'; fly.src = item.known ? imgOf(item) : '';
-      fly.style.width = to.width + 'px'; fly.style.height = to.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${GLOW})`;
+      fly.style.width = to.width + 'px'; fly.style.height = to.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${glowC})`;
       if (item.known) fx.appendChild(fly);
       const sx = from.width / to.width;
       const fromT = `translate(${from.left}px,${from.top}px) translate(${from.width / 2}px,${from.height / 2}px) rotate(${d.rot ?? 11.7}deg) translate(${-from.width / 2}px,${-from.height / 2}px) scale(${sx})`;
@@ -500,7 +501,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const veil = document.createElement('div'); veil.className = 'veil';
     const sr = rootRect(); placeVeil(veil, sr); const vm = makeVeil(d, true, cardR, sr, 32 * Sc); veil.innerHTML = vm.html;
     const fly = document.createElement('img'); fly.className = 'fly'; fly.src = item.known ? imgOf(item) : '';
-    fly.style.width = from.width + 'px'; fly.style.height = from.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${GLOW})`;
+    fly.style.width = from.width + 'px'; fly.style.height = from.height + 'px'; fly.style.filter = `drop-shadow(0 0 22px ${glowC})`;
     const sx = to.width / from.width;
     const toT = `translate(${to.left}px,${to.top}px) translate(${to.width / 2}px,${to.height / 2}px) rotate(${d.rot ?? 11.7}deg) translate(${-to.width / 2}px,${-to.height / 2}px) scale(${sx})`;
     const fromT = `translate(${from.left}px,${from.top}px)`;
@@ -511,7 +512,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     // thanh giá hiện dần ngay tại vị trí của nó, lớp blur vẽ tay hiện dần cùng
     const slideO = { duration: T(520), delay: T(720) * 0.3, easing: 'ease-out', fill: 'backwards' };
     const slideKF = [{ opacity: 0 }, { opacity: 1 }];
-    const glass = item.known ? pillGlass(pill, fly, GLOW, sx) : null;
+    const glass = item.known ? pillGlass(pill, fly, glowC, sx) : null;
     const pillA = pill.inner.animate(slideKF, slideO);
     if (glass) glass.bk.animate(slideKF, slideO);
     sp.style.opacity = 0; rootEl.style.visibility = 'hidden';
@@ -612,7 +613,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const sp = spin.current, fx = fxRef.current, Sc = S();
     const r = sp.getBoundingClientRect(), c = cartBtn.current.getBoundingClientRect();
     const ghost = document.createElement('div'); ghost.className = 'fly';
-    Object.assign(ghost.style, { width: r.width + 'px', height: r.height + 'px', backgroundImage: sp.style.backgroundImage, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', filter: `drop-shadow(0 0 12px ${GLOW})` });
+    Object.assign(ghost.style, { width: r.width + 'px', height: r.height + 'px', backgroundImage: sp.style.backgroundImage, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', filter: `drop-shadow(0 0 12px ${glowC})` });
     fx.appendChild(ghost);
     const s = (34 * Sc) / r.height;
     const ex = c.left + c.width / 2 - (r.width * s) / 2, ey = c.top + c.height / 2 - (r.height * s) / 2;
