@@ -186,7 +186,7 @@ export default function NewDish({ dish, shop, onBack }) {
         <div className="nd-prev">
           <DrinkHome ref={homeRef} items={pvItems} count={0} unread={0} onCart={() => {}} onBell={() => {}} onOpen={() => setPrev(0)} startId={pvItems[0].id} />
           {prev === 0 && <DrinkDetail item={pvItems[0]} index={0} items={pvItems} onIndex={() => {}} home={homeRef.current} count={0} onClose={() => setPrev('home')} onCart={() => {}} onAdd={() => {}} onBuy={() => {}} />}
-          {prev === 'home' && <button type="button" className="nd-eye nd-pvx" onClick={() => setPrev(null)} aria-label="Đóng xem trước"><Sym id="i-close" size={24} />Đóng</button>}
+          {prev === 'home' && <button type="button" className="o-bag nd-pvx" onClick={() => setPrev(null)} aria-label="Đóng xem trước"><Sym id="i-close" size={24} /></button>}
         </div>, document.querySelector('.a-device'))}
       <input ref={cupIn} type="file" accept="image/png,image/webp,image/*" hidden onChange={pickCup} />
       <input ref={bgIn} type="file" accept="image/*" hidden onChange={pickBg} />
