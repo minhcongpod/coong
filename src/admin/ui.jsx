@@ -62,14 +62,17 @@ export const blobOf = (s) => {
   blobs.set(s, u); return u;
 };
 const CUSTOM = new Map();
-export const setCustomMenu = (menu) => { CUSTOM.clear(); (menu || []).forEach((m) => { if (m.look && m.kind) CUSTOM.set(m.kind, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); }); };
+const OPTS = new Map(); // món có sẵn mà chủ quán đã bật/tắt lựa chọn
+export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
 export const customOf = (kind) => CUSTOM.get(kind);
 const KNOWN = ['den', 'nau', 'bac', 'cacao', 'camcha'];
 export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? `/${kind}.webp` : '');
 // tuỳ chọn của từng món: size, nóng/lạnh, ngọt, cafe, sữa
 export const flagsOf = (kind) => {
   const c = CUSTOM.get(kind);
-  if (c) return { custom: true, sweet: !!c.opts.sweet, cafe: false, milk: !!c.opts.milk, size: !!c.opts.size, hot: !!c.opts.hot };
+  if (c) return { custom: true, sweet: !!c.opts.sweet, cafe: kind === 'bac', milk: !!c.opts.milk, size: !!c.opts.size, hot: !!c.opts.hot };
+  const o = OPTS.get(kind);
+  if (o) return { ov: true, sweet: !!o.sweet, cafe: kind === 'bac', milk: !!o.milk, size: !!o.size, hot: !!o.hot };
   const milk = kind === 'camcha';
   return { sweet: kind === 'nau' || kind === 'bac' || kind === 'cacao' || kind === 'camcha', cafe: kind === 'bac', milk, size: !milk, hot: !milk };
 };

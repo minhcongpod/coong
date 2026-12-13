@@ -36,7 +36,7 @@ export const GRADS = [['#6b7a1e', '#2f3410'], ['#484848', '#1e1e1e'], ['#fed9ae'
 // meta (giống META ở trên) dựng từ look của món: ảnh cốc, nền 2 màu hoặc ảnh dọc 1000×1700, chữ sáng/tối
 export const metaOf = (m) => {
   const L = m.look || {}, o = m.opts || {}, top = L.top || GRADS[0][0], bot = L.bottom || GRADS[0][1];
-  const d = { name: m.name, custom: true, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(300, Math.round(200 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: false, milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
+  const d = { name: m.name, custom: true, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(300, Math.round(200 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, { stops: [[0, fb]], edge: 0, photos: { card: ph, det: ph, ratio: 1000 / 1700, base: 'transparent' }, card: `url(${ph}) center/cover no-repeat ${fb}`, bg: `url(${ph}) center/cover no-repeat ${fb}` }); }
   else Object.assign(d, { stops: [[0, top], [0.574, bot]], edge: 0.2, card: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)` });
   return d;
@@ -44,7 +44,10 @@ export const metaOf = (m) => {
 // món trong menu → món đã thiết kế (tên khác các món này dùng kiểu Đen), hoặc món tự thêm có look riêng
 export const drinkOf = (m) => {
   if (m.look && m.kind) return { m, id: m.kind, known: true, meta: metaOf(m) };
-  const k = kindOfItem(m); return { m, id: k || 'den', known: !!k, meta: META[k || 'den'] };
+  const k = kindOfItem(m), base = META[k || 'den'], o = m.opts;
+  // món có sẵn mà chủ quán đã bật/tắt lựa chọn
+  const meta = o && k ? { ...base, ov: true, noSize: !o.size, noHot: !o.hot, sweet: !!o.sweet, milk: !!o.milk } : base;
+  return { m, id: k || 'den', known: !!k, meta };
 };
 export const imgOf = (it) => it.meta.img || `/${it.id}.webp`;
 
@@ -628,11 +631,11 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
         <h1 className="abs dtitle" data-k="title" data-a="left">{m.name || d.name}</h1>
         <div className="abs opts" data-k="opts">
           {d.tag && <div className="opt" data-a="left" data-k="tag"><span>{d.tag}</span></div>}
-          {(f.custom ? !f.noSize : !f.milk) && <div className="opt" data-a="left" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={40} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={40} />, true)}</div></div>}
-          {(f.custom ? !f.noHot : !f.milk) && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
+          {(f.custom || f.ov ? !f.noSize : !f.milk) && <div className="opt" data-a="left" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={40} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={40} />, true)}</div></div>}
+          {(f.custom || f.ov ? !f.noHot : !f.milk) && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
           {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Sữa tươi', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
-          {(f.sweet || k === 'den') && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
+          {(f.custom || f.ov ? f.sweet : (f.sweet || k === 'den')) && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' && !f.ov ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
         </div>
         <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
         <button className="abs circ pm minus" data-a="l" aria-label="Giảm" {...minus.current}><Sym id="i-minus" size={32} /></button>

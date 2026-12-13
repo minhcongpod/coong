@@ -19,7 +19,7 @@ const O0 = { upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 }; // sweet/cafe: 0 =
 const pctOf = (v) => (v === 1 ? 0 : v || 100); // sweet: 1 = 0% (chỉ Bạc)
 const optText = (l) => {
   const f = flagsOf(l.kind), o = l.o;
-  if (f.custom) return [...(f.size ? [o.upsize ? 'XL' : 'L'] : []), ...(f.hot ? [o.hot ? 'Nóng' : 'Lạnh'] : []), ...(f.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường'].join(' / ');
+  if (f.custom || f.ov) return [...(f.size ? [o.upsize ? 'XL' : 'L'] : []), ...(f.hot ? [o.hot ? 'Nóng' : 'Lạnh'] : []), ...(f.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
   if (f.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${pctOf(o.sweet)}`].join(' / ');
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
@@ -306,7 +306,7 @@ function Opts({ kind, o, set, cls }) {
       {f.hot && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
       {f.cafe && <div className="op" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50')}</div></div>}
       {f.sweet && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50')}{kind === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0')}</div></div>}
-      {kind === 'den' && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 1, 'Ngọt 0%', '0', true)}</div></div>}
+      {kind === 'den' && !f.ov && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 1, 'Ngọt 0%', '0', true)}</div></div>}
     </>
   );
 }

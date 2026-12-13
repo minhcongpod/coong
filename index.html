@@ -466,9 +466,9 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .card[data-id=nau] .pricebar b,.card[data-id=bac] .pricebar b{color:#000}
 .card.sold[data-id] .pricebar b{color:#fff}
 /* món chủ quán tự thêm (Quản lý menu → Thêm món mới): màu chữ sáng/tối lấy từ biến đặt ngay trên thẻ */
-.card[data-custom] .pricebar b{color:var(--pb)}
+.card[data-custom][data-id] .pricebar b{color:var(--pb)}
 .card[data-custom] .surf{border-radius:32px;overflow:hidden}
-#detail[data-custom]{background:var(--dbg)}
+#detail[data-custom][data-id]{background:var(--dbg)}
 #detail[data-custom] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}
 /* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
 .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#495708}
@@ -983,7 +983,7 @@ const blobOf = s => { if (!s || !s.startsWith('data:')) return s || ''; if (blob
 function customDrink(m){
   const L = m.look || {}, o = m.opts || {}, top = L.top || '#6b7a1e', bot = L.bottom || '#2f3410';
   const d = {id:m.kind, custom:true, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
-    sweet:!!o.sweet, cafe:false, milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
+    sweet:!!o.sweet, cafe:m.kind === 'bac', milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, {stops:[[0, fb]], edge:0, photos:{card:ph, det:ph, ratio:1000/1700, base:'transparent'}, card:`url(${ph}) center/cover no-repeat ${fb}`, bg:`url(${ph}) center/cover no-repeat ${fb}`}); }
   else Object.assign(d, {stops:[[0, top], [.574, bot]], edge:.2, card:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`});
   return d;
@@ -994,8 +994,9 @@ function syncCustom(items){
   (items || []).forEach(m => { if (!m.look || !m.kind) return;
     const i = DRINKS.findIndex(d => d.id === m.kind);
     /* chủ quán sửa ảnh/nền của món: dựng lại thẻ đó, trừ khi khách đang xem chi tiết món này */
-    if (i >= 0) { const d = DRINKS[i]; if (!d.custom || d.v === m.look.v || (detail.style.visibility === 'visible' && cur === i)) return;
-      Object.assign(d, customDrink(m), {v:m.look.v}); const nu = makeCard(d, i, false); cards[i].replaceWith(nu); cards[i] = nu; added = true; return; }
+    if (i >= 0) { const d0 = DRINKS[i]; if (d0.v === m.look.v || (detail.style.visibility === 'visible' && cur === i)) return;
+      /* món có sẵn (Đen, Nâu...) được đổi ảnh/nền ở trang Sửa món: thay hẳn bằng kiểu món tự thêm */
+      const d = Object.assign(customDrink(m), {v:m.look.v}); DRINKS[i] = d; const nu = makeCard(d, i, false); cards[i].replaceWith(nu); cards[i] = nu; added = true; return; }
     const d = Object.assign(customDrink(m), {v:m.look.v}); DRINKS.push(d); N = DRINKS.length; if (typeof makeCard === 'function' && cards) { cards.push(makeCard(d, DRINKS.length - 1)); added = true; } });
   if (added && typeof layout === 'function') layout();
 }
@@ -1018,6 +1019,8 @@ function applyMenu(items){
     /* sold out: the owner switched every menu entry for this drink off */
     const all = items.filter(x => idOf(x) === d.id); d.out = !!(shop && shop.soldOut) || (all.length > 0 && !m) || (d.custom && !m);
     if (m && m.name && m.name !== d.name) { d.name = m.name; const c = cards[DRINKS.indexOf(d)]; if (c) { const h = $('h3', c); if (h) h.textContent = d.name; c.setAttribute('aria-label', 'Xem ' + d.name); } }
+    /* chủ quán bật/tắt lựa chọn (size, nóng, ngọt, sữa) cho món có sẵn */
+    if (m && m.opts && !d.custom) Object.assign(d, {ov:true, noSize:!m.opts.size, noHot:!m.opts.hot, sweet:!!m.opts.sweet, milk:!!m.opts.milk});
     if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, branch:m.branch || '', ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})});
     d.sold = closedOf(d) || d.out; });
   cards.forEach((c, i) => { const d = DRINKS[i]; c.classList.toggle('sold', !!d.sold); $('.pricebar b', c).textContent = soldLabel(d, closedOf(d)) || fmt(d.price); });
@@ -1292,7 +1295,7 @@ function setFrame(){ frame = 0; }
 /* which option chips a drink offers: Den = Ngot 0 only, Nau / Cacao = no Ngot 0, Bac = everything */
 const chipShown = (id, k, v) => { const p = +v === 0 ? 100 : +v;
   const cd = DRINKS.find(x => x.id === id);
-  if (cd && cd.custom) return k === 'sweet' ? cd.sweet && p !== 1 : k === 'cafe' ? false : k === 'milk' ? cd.milk : k === 'upsize' ? !cd.noSize : k === 'hot' ? !cd.noHot : true;
+  if (cd && (cd.custom || cd.ov)) return k === 'sweet' ? cd.sweet && (p !== 1 || id === 'bac') : k === 'cafe' ? !!cd.cafe  : k === 'milk' ? cd.milk : k === 'upsize' ? !cd.noSize : k === 'hot' ? !cd.noHot : true;
   if (k === 'sweet') return id === 'den' ? p === 1 : (id === 'nau' || id === 'cacao' || id === 'camcha') ? p !== 1 : true;
   if (k === 'cafe') return id === 'bac';
   if (k === 'milk') return id === 'camcha';
@@ -1776,7 +1779,7 @@ const cartEl = $('#cart'), clist = $('#clist');
 /* Đen is always unsweetened; only Bạc lets you pick the coffee amount */
 const sweetText = (o, d) => d.sweet ? `${o.sweet === 1 ? 0 : o.sweet || 100} ngọt` : 'Không đường';
 const optText = (o, id) => { const d = drink(id);
-  if (d.custom) return [...(d.noSize ? [] : [o.upsize ? 'XL' : 'L']), ...(d.noHot ? [] : [o.hot ? 'Nóng' : 'Lạnh']), ...(d.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), sweetText(o, d)].join(' / ');
+  if (d.custom || d.ov) return [...(d.noSize ? [] : [o.upsize ? 'XL' : 'L']), ...(d.noHot ? [] : [o.hot ? 'Nóng' : 'Lạnh']), ...(d.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
   if (d.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
 function addToCart(id, q, u, o = O0){
   const it = cartItems.find(x => x.id === id && x.unit === u && optText(x.o, id) === optText(o, id));
