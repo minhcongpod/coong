@@ -148,7 +148,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     const r = range(kind, new Date());
     const live = orders.filter((o) => isLive(o) && within(o, r));
     // doanh thu tính theo ngày đặt, gồm cả đơn khách chưa thanh toán
-    const paid = live.reduce((n, o) => n + (o.totalAmount || 0), 0);
+    const paid = live.reduce((n, o) => n + ((typeof o.revenueAmount === 'number' ? o.revenueAmount : o.totalAmount) || 0), 0);
     const inc = txs.filter((t) => extraIncome(t) && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
     // Chi phí, lợi nhuận và số cốc theo bộ lọc Ngày/Tháng/Năm; Ví tính tất cả thời gian
     const exp = txs.filter((t) => t.type === 'expense' && !t.excludeRevenue && within(t, r)).reduce((n, t) => n + (t.amount || 0), 0);
