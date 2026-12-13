@@ -42,7 +42,6 @@ export const Sym = ({ id, size = 24 }) => {
 // --- định dạng ---
 export const fmt = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const pad = (n) => String(n).padStart(2, '0');
-export const shortId = (id) => id.slice(-6).toUpperCase();
 // Mã đơn: số tăng dần (#1234); đơn cũ chưa có số thì lấy theo id
 export const orderCode = (o) => (typeof o.no === 'number' ? `#${String(o.no).padStart(4, '0')}` : `#CG${o.id.slice(-4).toUpperCase()}`);
 // Món nào có ảnh cốc riêng: khớp theo tên như app khách
@@ -88,12 +87,6 @@ export const flagsOf = (kind) => {
 export const timeOf = (rec) => (rec.createdAt ? new Date(rec.createdAt) : null);
 export const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const dmy = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-export const dayLabel = (d) => {
-  if (!d) return '';
-  const t = new Date();
-  if (d.toDateString() === t.toDateString()) return `Hôm nay · ${hm(d)}`;
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} · ${hm(d)}`;
-};
 export const phoneText = (p) => (p && p.length === 10 ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : p || '');
 export const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'vi');
 export const errText = (e) => (e && (e.code === 'permission-denied' ? 'Không có quyền thực hiện' : e.code || e.message)) || 'Lỗi';
@@ -268,10 +261,6 @@ export const Empty = ({ icon, title, text }) => (
 
 export const Field = ({ icon, error, ...p }) => (
   <label className={`a-field ${error ? 'err' : ''}`}>{icon && <Icon n={icon} />}<input {...p} /></label>
-);
-
-export const Kv = ({ k, children, cls }) => (
-  <div className={`a-kv ${cls || ''}`}><span>{k}</span><b>{children}</b></div>
 );
 
 // Quán tạm nghỉ: bật Hết hàng hoặc ngoài giờ mở cửa (giống app khách). Trả về câu báo, rỗng là đang mở.

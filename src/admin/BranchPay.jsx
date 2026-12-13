@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { qrSvg } from '../coong/qr';
-import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit, deleteField } from 'firebase/firestore';
+import { collection, getDocs, doc, setDoc, writeBatch, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '../firebase';
 import { saveBranchInfo, setBranchTg, setBranchBot, saveShopInfo, phoneTaken, setAdminPin } from '../db';
 import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';

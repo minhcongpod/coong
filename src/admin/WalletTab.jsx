@@ -1,10 +1,10 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
-import Summary from './Summary.jsx';
+const Summary = lazy(() => import('./Summary.jsx'));
 
 // Icon Tổng kết lấy từ Figma (biểu đồ cột có mũi tên đi lên)
 export const SummaryIcon = () => (
@@ -185,7 +185,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     ...(filter === 'expense' ? [] : pending),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
-  if (page === 'summary') return <Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
+  if (page === 'summary') return <Suspense fallback={null}><Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} /></Suspense>;
   if (page === 'unpaid') return <Unpaid orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && page.unpaid) return <Unpaid orders={unpaid.filter((o) => o.customerPhone === page.unpaid)} confirmed={confirmed.filter((o) => o.customerPhone === page.unpaid)} only focus onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx kp="w" users={users} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;

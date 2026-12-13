@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
 import { watchBranchTx } from '../db';
 import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import { AddTx, Unpaid, txLines, groupLabel, SummaryIcon } from './WalletTab.jsx';
-import Summary from './Summary.jsx';
+const Summary = lazy(() => import('./Summary.jsx'));
 
 // Ví tiền của đối tác: cùng giao diện Ví tiền của chủ quán, nhưng tách hẳn khỏi ví của quán.
 // - Ví = tiền các đơn có món đối tác đã thanh toán + khoản thu tự ghi − khoản chi tự ghi (mọi thời gian)
@@ -55,7 +55,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
 
   // Tổng kết: chỉ đơn và sổ thu chi của đối tác
-  if (page === 'summary') return <Summary branch orders={orders} txs={txs} users={users} onBack={() => setPage(null)} />;
+  if (page === 'summary') return <Suspense fallback={null}><Summary branch orders={orders} txs={txs} users={users} onBack={() => setPage(null)} /></Suspense>;
   if (page === 'unpaid') return <Unpaid branch={branch} orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
   if (page && (page.add || page.edit)) return <AddTx kp="bw" branch={branch} onBack={() => setPage(null)} initial={page.add} edit={page.edit} />;
 
