@@ -430,6 +430,7 @@ button.a-card:active{transform:scale(.97)}
 .s-add svg{color:#000}
 .s-form .a-body{gap:8px}
 .s-search{margin-bottom:8px}
+.s-fixsearch .a-back{margin-bottom:8px}/* ô tìm cố định, cách nút back 8px; danh sách tự cuộn bên dưới */
 
 /* Ví tiền theo Figma 91-5347: tiêu đề cách 16, 2 thẻ trên cách 8, còn lại cách 16; bộ lọc ngày/tháng/năm dạng bấm */
 .a-tab .w-body{gap:16px;margin-top:16px}
