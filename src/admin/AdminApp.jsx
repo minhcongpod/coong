@@ -119,16 +119,20 @@ function Gate() {
 
   // /admin: máy đang mở bằng mã đối tác (b-{slug}) thì theo dõi đối tác đó
   const devPhone = device ? device.phone || '' : '';
+  const [brFor, setBrFor] = useState(''); // mã đối tác mà branch đang giữ đã đọc xong (tránh nháy màn đăng nhập khi F5)
   useEffect(() => {
     if (slug) return;
     if (!devPhone.startsWith('b-')) { setBranch(null); return; }
     setBranch(undefined);
-    return watchBranch(devPhone.slice(2), (b) => setBranch(b || null), () => setBranch(null));
+    const done = (b) => { setBranch(b || null); setBrFor(devPhone); };
+    return watchBranch(devPhone.slice(2), done, () => done(null));
   }, [devPhone]);
 
   useEffect(() => {
     if (device === undefined || shopPhone === null) return;
     if (branch === undefined) return;
+    // F5 trên máy đối tác: chờ đọc xong hồ sơ đối tác rồi mới quyết định, không nháy qua màn đăng nhập
+    if (!slug && devPhone.startsWith('b-') && brFor !== devPhone) return;
     if (branch) {
       // đối tác chưa có PIN (mới tạo hoặc admin vừa đặt lại): khoá máy, đối tác tạo PIN mới
       const needPin = branch.pinSet === false;
@@ -137,7 +141,7 @@ function Gate() {
       return setStage(device && device.phone === branch.ownerPhone && !needPin && !stale ? 'ready' : 'locked');
     }
     setStage(device && shopPhone && device.phone === shopPhone ? 'ready' : 'locked');
-  }, [device, shopPhone, branch]);
+  }, [device, shopPhone, branch, brFor]);
 
   // Bước 1 (chỉ ở /admin): SĐT → chủ quán hoặc đối tác. Trả về { phone (mã đăng nhập), title, branch }
   const findPhone = async (raw) => {
@@ -223,8 +227,10 @@ const NAV = [['history', 'Đơn hàng'], ['order', 'Menu'], ['wallet', 'Ví ti�
 export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const { toast } = useUI();
   // nhập PIN xong vào thẳng tab Đơn hàng; F5 thì quay lại đúng tab đang mở (nhớ trong sessionStorage)
-  const [tab, setTabState] = useState(() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } });
-  useEffect(() => { try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
+  // F5 như app khách: vào tab Đơn hàng (trang chủ) trước, chạy xong hiệu ứng vào app rồi mới chuyển sang tab đang mở trước khi F5
+  const keptTab = useRef((() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } })());
+  const [tab, setTabState] = useState('history');
+  useEffect(() => { if (keptTab.current !== 'history') return; try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
   const [leaving, setLeaving] = useState(null);
   const panes = useRef({});
   const anims = useRef([]);
@@ -320,6 +326,11 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const t = setTimeout(() => setVeil(false), 520);
     return () => clearTimeout(t);
   }, [ready]);
+  useEffect(() => {
+    if (veil || keptTab.current === 'history') return;
+    const t = setTimeout(() => { const k = keptTab.current; keptTab.current = 'history'; setTab(k); }, 700);
+    return () => clearTimeout(t);
+  }, [veil]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const pane = panes.current.history;
     if (!ready || introDone.current) return;

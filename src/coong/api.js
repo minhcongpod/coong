@@ -102,8 +102,17 @@ window.CoongAPI = {
   /** Số dư ví tiền (null nếu quán chưa nạp cho khách này) */
   watchWallet: (phone, cb, onError) => watchWallet(phone, cb, onError),
 
+  /** Một tin cho khách sau khi đặt (giỏ tách theo bên bán thì gộp lại):
+   *  📣 Bạn đã đặt thành công 1 Bạc / 1 Test. Coong và Test sẽ xác nhận đơn của bạn trong giây lát. */
+  notifyPlaced(phone, parts) {
+    if (!parts.length) return;
+    const its = parts.map((p) => itemsText(p.items)).join(' / ');
+    const names = [...new Set(parts.map((p) => p.who || 'Coong'))];
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} và ${names[names.length - 1]}` : names[0];
+    tgToCustomer(phone, `📣 Bạn đã đặt thành công ${its}. ${who} sẽ xác nhận đơn của bạn trong giây lát.`, null); // không kèm nút Xem chi tiết
+  },
   /** Trả về id và số của đơn vừa tạo */
-  async placeOrder(order) {
+  async placeOrder(order, quiet) {
     const ref = await createOrder(order);
     const its = itemsText(order.items);
     const wl = order.payMethod === 'wallet' ? ' (đã trả bằng ví tiền)' : '';
@@ -111,7 +120,7 @@ window.CoongAPI = {
     const brs = branchesOfItems(order.items);
     if (brs.length && !hasShopItems(order.items)) tgToBranch(brs[0], `📣 ${order.customerName} đã đặt ${its}.`, `${APP_URL}/admin/${brs[0]}`, 'Xác nhận ngay');
     else tgToAdmin(`📣 ${order.customerName} đã đặt ${its}${wl}.`, `${APP_URL}/admin/order/?xacnhan=1#${String(ref.no).padStart(4, '0')}`, 'Xác nhận ngay');
-    tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
+    if (!quiet) tgToCustomer(order.customerPhone, `📣 Bạn đã đặt thành công ${its}. Coong sẽ xác nhận đơn của bạn trong giây lát.`, `${APP_URL}/order/#${String(ref.no).padStart(4, '0')}`);
     return { id: ref.id, no: ref.no };
   },
   /** Khách tự huỷ đơn đang chờ. Đơn đã thanh toán (ví, hoặc chuyển khoản/tiền mặt quán đã xác nhận) được hoàn đủ vào ví,

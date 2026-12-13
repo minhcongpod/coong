@@ -569,10 +569,10 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .dtitle{left:27px;top:94px;font-size:44px;line-height:46px;font-weight:700;color:var(--title);margin:0}
 .opts{left:27px;top:159px;display:flex;flex-direction:column}
 /* nhiều lựa chọn: cụm lựa chọn cuộn được, dừng trước nút −/+ và phần lượn quanh; mờ dần ở mép dưới khi còn nội dung */
-.opts.scroll{overflow-y:auto;overflow-x:visible;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-right:12px;padding-bottom:20px;-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent)}
+.opts.scroll{overflow-y:auto;overflow-x:visible;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-right:12px;padding-bottom:10px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .opts.scroll::-webkit-scrollbar{display:none}
 .opts.scroll.end{-webkit-mask-image:none;mask-image:none}
-.opts.scroll.down{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 36px),transparent)}
+.opts.scroll.down{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 14px),transparent)}
 .opts.scroll.down.end{-webkit-mask-image:linear-gradient(transparent,#000 24px);mask-image:linear-gradient(transparent,#000 24px)}
 .opt[data-g]{margin-top:15px}.opt[data-g]>div{display:flex;flex-wrap:wrap;gap:8px;max-width:210px}.opt[data-g] .chip.wide{width:auto;padding:0 12px;white-space:nowrap;margin:0}.opt[data-k=hot]{margin-top:16px}.opt[data-k=hot] .chip svg{width:24px;height:24px}.opt[data-k=sweet]{margin-top:17px}.opt[data-k=cafe]{margin-top:15px}
 .opt label{display:block;font-size:16px;line-height:20px;margin-bottom:4px}
@@ -614,9 +614,9 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .pm:active{transform:scale(.92)}
 .pm{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pm.minus{left:calc(22.5px - var(--gx,0px))}.pm.plus{left:calc(315.7px + var(--gx,0px))}
-.qty{left:130px;width:134px;bottom:168px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
+.qty{left:130px;width:134px;bottom:148px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
 .qty span{position:absolute;left:0;right:0}
-.dprice{left:197px;bottom:126px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dprice{left:197px;bottom:106px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .add{left:24px;bottom:24px;width:342px;height:68.56px;box-sizing:border-box;border-radius:32px;background:rgba(255,255,255,.1);--bw:1.2px;touch-action:none;overflow:hidden}
 .add .lbl{position:absolute;left:92px;right:76px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--lblc,var(--fg));white-space:nowrap}
 .add .chev{position:absolute;right:30px;top:26.34px;width:30px;height:16px;color:var(--fg)}
@@ -1311,12 +1311,14 @@ function sizeSpin(){
 /* tên món + option + ảnh nằm giữa hàng nút trên (X / giỏ) và hàng nút dưới (− / +) */
 function centerDetail(){ centerDetail0(); fitOpts(); }
 /* cụm lựa chọn không chạm phần lượn của nút −/+ (đỉnh phần lượn ở 585px + DH): quá dài thì cuộn, mờ dần ở mép báo còn lựa chọn */
-const OPT_GAP = 18;
+const OPT_GAP = -25;
 function fitOpts(){
   const o = $('#opts');
   o.classList.remove('scroll', 'end', 'down'); o.style.maxHeight = ''; o.scrollTop = 0;
   /* món có sẵn căn giữa theo chiều cao cụm lựa chọn: cụm quá dài thì giữ tên món sát hàng nút trên như món tự thêm */
-  const t = $('#dTitle'); if ((parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; o.style.top = '161px'; }
+  /* không vừa: đẩy tên món lên sát nút X / giỏ (cách 20px) trước, vẫn không vừa mới cuộn */
+  const t = $('#dTitle'), fits = () => o.scrollHeight <= 585 + DH - OPT_GAP - (parseFloat(o.style.top) || o.offsetTop) + 1;
+  if (!fits() || (parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; o.style.top = '161px'; }
   const top = parseFloat(o.style.top) || o.offsetTop, lim = 585 + DH - OPT_GAP - top;
   if (o.scrollHeight <= lim + 1) return;
   o.style.maxHeight = lim + 'px'; o.classList.add('scroll');
@@ -2549,13 +2551,14 @@ async function placeOrder(paid, claimed = false){
       sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Sữa tươi'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', ...(gText(d, x.o).length ? {extras:gText(d, x.o).join(', ')} : {}), opts:{...x.o}}; };
   /* giỏ có món của quán và món đối tác: tách thành đơn riêng cho từng bên */
   const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
-  const made = [];
+  const made = [], told = [];
   try {
     for (const g of groups) {
       const doc = {customerPhone:session.phone, customerName:session.name, items:g.list.map(toItem), note, totalAmount:g.list.reduce((n, x) => n + x.qty*x.unit, 0), status:'pending', paid:false, payMethod:payM};
       if (claimed) doc.paymentStatus = 'awaiting';
       if (paid && payM === 'wallet') { doc.paid = true; doc.paymentStatus = 'confirmed'; doc.paidAt = new Date().toISOString(); }
-      const {id, no} = await (await api()).placeOrder(doc);
+      const {id, no} = await (await api()).placeOrder(doc, true);
+      told.push({items:doc.items, who:g.owner ? ((brInfo[g.owner] || {}).name || 'đối tác') : ((shop && shop.name) || 'Coong'), no});
       const o = fromDb({...doc, id, no, branches:g.owner ? [g.owner] : undefined, hasShop:!g.owner, createdAt:new Date().toISOString()});
       if (!orders.some(x => x.id === id)) { orders.unshift(o); renderHistory(); }
       made.push(orders.find(x => x.id === id) || o);
@@ -2568,7 +2571,11 @@ async function placeOrder(paid, claimed = false){
   } catch (e) {
     if (made.length) { cart = cartItems.reduce((n, x) => n + x.qty, 0); syncBadges(); renderCart(); }
     toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : made.length ? `Đã gửi ${made.length} đơn, phần còn lại chưa gửi được, thử lại nhé` : 'Chưa gửi được đơn, thử lại nhé'); pSlide.reset();
-  } finally { placing = false; }
+  } finally {
+    placing = false;
+    /* một tin Telegram cho khách gộp mọi đơn vừa đặt (quán và đối tác) */
+    if (told.length) api().then(a => a.notifyPlaced && a.notifyPlaced(session.phone, told)).catch(() => {});
+  }
 }
 
 /* ---------- order placed ---------- */

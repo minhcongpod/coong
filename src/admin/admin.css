@@ -266,8 +266,8 @@ button.a-card:active{transform:scale(.97)}
 .d-cup img{height:310px;width:auto;display:block;filter:drop-shadow(0 0 16px rgba(255,255,255,.35))}
 .d-pm{bottom:155px;width:52px;height:52px;background:var(--round);color:var(--pm)}
 .d-pm.minus{left:23px}.d-pm.plus{right:23px}
-.d-qty{left:0;right:0;bottom:168px;height:58px;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
-.d-price{left:50%;bottom:126px;transform:translateX(-50%);background:var(--price);color:var(--priceT);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;white-space:nowrap}
+.d-qty{left:0;right:0;bottom:148px;height:58px;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
+.d-price{left:50%;bottom:106px;transform:translateX(-50%);background:var(--price);color:var(--priceT);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;white-space:nowrap}
 .d-acts{left:24px;right:24px;bottom:24px;height:60px;display:flex;gap:16px;z-index:2}
 .d-add{flex:none;width:60px;height:60px;border-radius:32px;background:var(--btn);color:var(--fg);display:flex;align-items:center;justify-content:center}
 .d-buy{flex:1;height:60px;border-radius:32px;background:#fff;color:#000;font-size:18px;font-weight:700}
