@@ -243,6 +243,11 @@ export const createOrder = async (order) => {
   }
 };
 
+// Lấy một đơn theo id (đơn cũ chưa nằm trong danh sách đã tải)
+export const getOrderById = async (id) => {
+  const s = await getDoc(doc(db, 'orders', id));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+};
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)
 export const deleteOrder = async (id, o) => {
   const b = writeBatch(db);
