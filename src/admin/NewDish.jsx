@@ -12,7 +12,7 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 const OPTS = [['size', 'Size'], ['hot', 'Nóng/Lạnh'], ['sweet', 'Ngọt'], ['milk', 'Sữa tươi/Yến mạch']];
 // tên món tối đa 8 ký tự: vừa một dòng trên thẻ (cỡ chữ 32px) mà không đẩy icon Nóng/Lạnh ra ngoài
 const NAME_MAX = 8;
-const OPT_MAX = 15; // tên lựa chọn và tên nhóm tối đa 15 ký tự
+const OPT_MAX = 10; // tên lựa chọn và tên nhóm tối đa 10 ký tự
 const SURF = '#1a1a1a'; // bg/surface (trắng 10% trên nền đen)
 const ADDABLE = ['size', 'hot', 'sweet'];
 // giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
