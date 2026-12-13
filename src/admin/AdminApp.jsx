@@ -198,9 +198,9 @@ function PhoneLogin({ onFind, onLogin }) {
           <p className="a-sub">Let’s get a sip</p>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label className="a-field" style={{ boxShadow: error ? 'inset 0 0 0 1.5px var(--err)' : 'none' }}>
+          <label className="a-field a-phone" style={{ boxShadow: error ? 'inset 0 0 0 1.5px var(--err)' : 'none' }}>
             <input type="tel" inputMode="numeric" placeholder="Số điện thoại" autoComplete="tel" maxLength={13} value={phone} aria-label="Số điện thoại" autoFocus
-              onChange={(e) => { setPhone(e.target.value); setError(''); }} style={{ flex: 1, minWidth: 0, background: 'none', border: 0, outline: 0, font: 'inherit', color: 'inherit', padding: 0 }} />
+              onChange={(e) => { setPhone(e.target.value); setError(''); }} />
           </label>
           {error && <p className="a-err" style={{ textAlign: 'center' }}>{error}</p>}
         </div>

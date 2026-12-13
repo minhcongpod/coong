@@ -91,6 +91,7 @@ button.a-card:active{transform:scale(.97)}
 .a-field.err{box-shadow:inset 0 0 0 1.5px var(--err)}
 .a-field input{flex:1;min-width:0;width:100%;background:none;border:0;outline:0;padding:0;margin:0;font:inherit;font-size:18px;font-weight:700;color:#fff;caret-color:#fff;-webkit-user-select:text;user-select:text}
 .a-field input::placeholder{color:var(--mute);font-weight:500}
+.a-field.a-phone input::placeholder{color:rgba(255,255,255,.5);font-weight:700}
 .a-field input:disabled{color:var(--mute)}
 .a-field svg{width:20px;height:20px;flex:none;color:var(--mute)}
 .a-lbl{font-size:14px;font-weight:700;color:var(--mute);padding-left:4px}
