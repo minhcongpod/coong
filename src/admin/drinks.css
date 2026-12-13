@@ -203,8 +203,8 @@
 @media (prefers-reduced-motion:reduce){.dr-detail .bgphoto,.dr-detail .snowfx::before,.dr-detail .snowfx::after{animation:none}}
 
 /* theme mặc định: không tuyết, không nhạc, nền Cacao đứng yên */
-html:not([data-theme=xmas]) .dr-home .homesnow,html:not([data-theme=xmas]) .dr-detail .snowfx,html:not([data-theme=xmas]) .dr-music{display:none!important}
-html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
+html:not([data-theme=xmas]):not([data-theme=tet]) .dr-home .homesnow,html:not([data-theme=xmas]):not([data-theme=tet]) .dr-detail .snowfx,html:not([data-theme=xmas]) .dr-music{display:none!important}
+html:not([data-theme=xmas]):not([data-theme=tet]) .dr-detail .bgphoto{animation:none}
 
 /* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
 .dr .card[data-id=camcha]{--t:#495708;--ib:rgba(255,255,255,.2);--ic:#495708}

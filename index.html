@@ -390,8 +390,8 @@ input{user-select:text;-webkit-user-select:text}
 .hlogo.lgd{height:52px;width:133px;margin-top:0}
 .lgd{display:none!important}   /* logo mới (.lgx) dùng cho mọi theme; logo cũ không còn hiện */
 /* theme mặc định: không tuyết, không nhạc, nền Cacao đứng yên */
-html:not([data-theme=xmas]) #home .homesnow,html:not([data-theme=xmas]) #detail .snowfx,html:not([data-theme=xmas]) .musicbtn{display:none!important}
-html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
+html:not([data-theme=xmas]):not([data-theme=tet]) #home .homesnow,html:not([data-theme=xmas]):not([data-theme=tet]) #detail .snowfx,html:not([data-theme=xmas]) .musicbtn{display:none!important}
+html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:none}
 .hello b{display:block;font-size:32px;line-height:46px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cartbtn{width:52px;height:52px;background:rgba(255,255,255,.1);top:24px;left:314px;color:#fff}
 .cartbtn svg{width:28px;height:28px}
@@ -1370,6 +1370,7 @@ const chipShown = (id, k, v) => { const p = +v === 0 ? 100 : +v;
 const THEMES = [
   {id:'default', name:'Mặc định', swatch:'linear-gradient(180deg,#4a4a4a,#111)'},
   {id:'xmas', name:'Giáng sinh', swatch:'radial-gradient(circle at 70% 25%,#ff5a6e,#ac0b0b 60%,#5a0000)'},
+  {id:'tet', name:'Tết', swatch:'radial-gradient(circle at 70% 25%,#ffd23f,#e03a1e 55%,#8a0f0f)'},
 ];
 function setTheme(id, save = true){
   if (!THEMES.some(t => t.id === id)) id = 'xmas';

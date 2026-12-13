@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { SYMS } from './symbols.js';
+import '../coong/tet';
 
 const PATHS = {
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
@@ -288,6 +289,7 @@ export const BellBtn = ({ n = 0, onClick }) => (
 export const THEMES = [
   { id: 'default', name: 'Mặc định', swatch: 'linear-gradient(180deg,#4a4a4a,#111)' },
   { id: 'xmas', name: 'Giáng sinh', swatch: 'radial-gradient(circle at 70% 25%,#ff5a6e,#ac0b0b 60%,#5a0000)' },
+  { id: 'tet', name: 'Tết', swatch: 'radial-gradient(circle at 70% 25%,#ffd23f,#e03a1e 55%,#8a0f0f)' },
 ];
 export const getTheme = () => {
   let id = 'xmas';
