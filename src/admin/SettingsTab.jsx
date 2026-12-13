@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import NewDish from './NewDish.jsx';
 import { BranchInfoPage, ShopInfoPage, BranchTgPage, BranchBackup } from './BranchPay.jsx';
 import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
@@ -22,12 +22,14 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const customers = customersOf(users);
   const back = () => setPage(null);
   const shopBack = branch ? back : () => setPage('shop'); // quán: các mục trong Quản lý quán quay về trang đó
+  const flipPromo = async (v) => { try { await saveShop({ promo: { ...(shop.promo || {}), on: v } }); } catch (e) { toast(errText(e)); } };
 
   const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
   if (page === 'branches') return <Branches menu={menu} users={users} adminPhone={adminPhone} onBack={back} />;
   if (page === 'customers') return <CustomerPicker users={users} onBack={back} onAdd={() => setPage('newCustomer')} onPick={(c) => setPage({ customer: c })} onEdit={(c) => setPage({ customer: c })} onChat={!branch} />;
   if (page === 'newCustomer') return <NewCustomer kp="s" users={users} onBack={() => setPage('customers')} onCreated={() => setPage('customers')} />;
   if (page && page.customer) return <EditCustomerForm kp="s" customer={page.customer} onBack={() => setPage('customers')} onSaved={() => setPage('customers')} onDeleted={() => setPage('customers')} canDelete={!branch} />;
+  if (!branch && page === 'promo') return <PromoPage shop={shop} onBack={shopBack} />;
   if (page === 'theme') return <ThemePage shop={shop} onBack={shopBack} />;
   if (page === 'hours') return <Hours shop={shop} branch={branch} onBack={shopBack} />;
   if (branch && page === 'info') return <BranchInfoPage branch={branch} menu={menu} onBack={back} />;
@@ -43,7 +45,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
 
   const item = ([i, t, k]) => (
     <button key={k} className="s-item" onClick={() => setPage(k)}>
-      <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
+      <Sym id={i} size={i === 'i-s-branch' ? 24 : i === 'i-s-theme' ? 16 : 20} />
       <b>{t}</b>
       <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
     </button>
@@ -57,6 +59,12 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
           ['i-s-theme', 'Theme', 'theme'],
           ['i-s-bell', 'Thông báo Telegram', 'telegram'],
         ].map(item)}
+        <div className="s-item" role="button" tabIndex={0} aria-label="Khuyến mãi" style={{ cursor: 'pointer' }} onClick={() => setPage('promo')} onKeyDown={(e) => { if (e.key === 'Enter') setPage('promo'); }}>
+          <Sym id="i-s-promo" size={24} />
+          <b>Khuyến mãi</b>
+          <Toggle on={!!(shop.promo && shop.promo.on)} onChange={flipPromo} label="Bật khuyến mãi" />
+          <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
+        </div>
       </div>
     </Page>
   );
@@ -222,6 +230,66 @@ function TimeRow({ label, value, onChange }) {
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
 // branch: giờ của đối tác (branches/{slug}), chỉ áp cho món của đối tác trong app khách
+// Ảnh khuyến mãi: hiện ngang 80px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 240 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
+// Lưu thẳng trong meta/shop.promo.img (thường chỉ vài chục KB, giới hạn tài liệu 1MB).
+const shrinkPromo = (file) => new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => {
+    const r = 80 / 32, sw = Math.min(img.width, img.height * r), sh = sw / r;
+    const W = Math.round(Math.min(240, sw)), H = Math.round(W / r);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+    URL.revokeObjectURL(img.src);
+    let url = c.toDataURL('image/webp', 0.85);
+    if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/png');
+    res(url);
+  };
+  img.onerror = rej;
+  img.src = URL.createObjectURL(file);
+});
+const fixLink = (v) => { const t = (v || '').trim(); return !t ? '' : /^https?:\/\//i.test(t) ? t : 'https://' + t; };
+
+// Quản lý quán > Khuyến mãi: ảnh icon (mặc định là dấu % vàng) và link mở ở trang mới trên app khách
+function PromoPage({ shop, onBack }) {
+  const { toast } = useUI();
+  const p = shop.promo || {};
+  const [img, setImg] = useState(p.img || '');
+  const [link, setLink] = useState(p.link || '');
+  const [busy, setBusy] = useState(false);
+  const file = useRef(null);
+  const pick = async (e) => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { setImg(await shrinkPromo(f)); } catch (err) { toast('Không đọc được ảnh, thử ảnh khác nhé'); }
+  };
+  const save = async () => {
+    const l = fixLink(link);
+    if (l) { try { new URL(l); } catch (e) { return toast('Link chưa đúng, kiểm tra lại nhé'); } }
+    if (p.on && !l) return toast('Đang bật khuyến mãi, nhập link nhé');
+    setBusy(true);
+    try { await saveShop({ promo: { ...p, img, link: l } }); toast('Đã lưu', true); onBack(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Page className="s-pg" title="Khuyến mãi" onBack={onBack} footer={<Btn onClick={save} disabled={busy}>Lưu lại</Btn>}>
+      <div className="b-card">
+        <div className="b-qr">
+          <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh khuyến mãi">
+            {img ? <img src={img} alt="Ảnh khuyến mãi" style={{ objectFit: 'contain', background: 'none' }} /> : <Sym id="i-s-plus" size={32} />}
+          </button>
+          <div className="b-qrt"><b>Ảnh khuyến mãi</b>
+            <small className="b-hint">JPG, PNG • 80×32px</small>
+            {img && <button type="button" className="b-del" onClick={() => setImg('')}>Bỏ ảnh</button>}</div>
+          <input ref={file} type="file" accept="image/jpeg,image/png" hidden onChange={pick} />
+        </div>
+        <hr />
+        <label className="b-line"><span>Link</span>
+          <input type="url" inputMode="url" placeholder="https://..." value={link} maxLength={500} aria-label="Link khuyến mãi" onChange={(e) => setLink(e.target.value)} /></label>
+      </div>
+    </Page>
+  );
+}
+
 function Hours({ shop, branch, onBack }) {
   const { toast } = useUI();
   if (branch) shop = branch;
