@@ -37,11 +37,13 @@ const extraIncome = (t) => t.type === 'income' && !t.customerPhone && !t.exclude
 const isExpense = (t) => t.type === 'expense' && !t.excludeRevenue;
 const sum = (a, f) => a.reduce((n, x) => n + (f(x) || 0), 0);
 const cupsOf = (o) => sum(o.items || [], (x) => x.quantity || 1);
+// doanh thu của đơn: đơn có món đối tác đã xoá chỉ tính phần của quán (revenueAmount)
+const revOf = (o) => (typeof o.revenueAmount === 'number' ? o.revenueAmount : o.totalAmount);
 const calc = (orders, txs, s, e) => {
   const inR = (r) => { const d = timeOf(r); return d && d >= s && d < e; };
   const os = orders.filter((o) => isLive(o) && inR(o));
   const ex = txs.filter((t) => isExpense(t) && inR(t));
-  const inc = sum(os, (o) => o.totalAmount) + sum(txs.filter((t) => extraIncome(t) && inR(t)), (t) => t.amount);
+  const inc = sum(os, revOf) + sum(txs.filter((t) => extraIncome(t) && inR(t)), (t) => t.amount);
   const exp = sum(ex, (t) => t.amount);
   return { os, ex, inc, exp, net: inc - exp, cups: sum(os, cupsOf) };
 };
@@ -200,6 +202,7 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
     const prevSeries = monthBuckets(pv).map((b) => ({ l: b.l, v: calc(orders, txs, b.s, b.e).net }));
     const dm = new Map();
     cur.os.forEach((o) => (o.items || []).forEach((x) => {
+      if (x.branch) return; // món đối tác đã xoá không tính vào món bán chạy
       const d = dm.get(x.name) || { name: x.name, cups: 0, rev: 0 };
       d.cups += x.quantity || 1; d.rev += (x.price || 0) * (x.quantity || 1);
       dm.set(x.name, d);
@@ -210,7 +213,7 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
       if (!o.customerPhone) return;
       const c = cm.get(o.customerPhone) || { phone: o.customerPhone, name: (users && users[o.customerPhone] && users[o.customerPhone].name) || o.customerName || 'Khách', cups: 0, paid: 0 };
       c.cups += cupsOf(o);
-      c.paid += o.totalAmount || 0; // tính cả đơn khách chưa trả
+      c.paid += revOf(o) || 0; // tính cả đơn khách chưa trả
       cm.set(o.customerPhone, c);
     });
     const custs = [...cm.values()].sort((a, b) => b.cups - a.cups || b.paid - a.paid).slice(0, 10);
