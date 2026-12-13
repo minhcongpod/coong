@@ -474,7 +474,7 @@ function Telegram({ onBack, customers = [] }) {
 
 // Sao lưu / khôi phục: lưu toàn bộ dữ liệu quán lên Firebase (collection backups), và nạp lại từ bản đã lưu.
 // Không gồm mã PIN và token Telegram (bí mật). Khôi phục chỉ ghi đè/bổ sung, không xóa dữ liệu mới hơn.
-const BK_COLS = ['orders', 'transactions', 'menu', 'wallets'];
+const BK_COLS = ['orders', 'transactions', 'menu', 'menuImg', 'wallets'];
 const BK_CHUNK = 250000; // ký tự mỗi phần (mỗi tài liệu Firestore tối đa 1MB)
 // Sao lưu lên chính Firebase: backups/{id} (thông tin) + backups/{id}/parts/{n} (nội dung JSON chia phần)
 async function makeBackup() {
@@ -549,13 +549,16 @@ function Backup({ adminPhone, onBack }) {
       (d.orders || []).forEach((r) => put(['orders'], r));
       (d.transactions || []).forEach((r) => put(['transactions'], r));
       (d.menu || []).forEach((r) => put(['menu'], r));
+      (d.menuImg || []).forEach((r) => put(['menuImg'], r));
       (d.wallets || []).forEach((r) => put(['wallets'], r));
       (d.users || []).filter((r) => r.role === 'customer').forEach((r) => put(['users'], r));
       if (d.shop) ops.push([doc(fdb, 'meta', 'shop'), d.shop]);
       if (d.counter) ops.push([doc(fdb, 'counters', 'orders'), d.counter]);
-      for (let i = 0; i < ops.length; i += 400) {
+      // mỗi lần ghi tối đa 400 bản ghi và khoảng 4 MB (ảnh món nặng)
+      for (let i = 0; i < ops.length;) {
         const b = writeBatch(fdb);
-        ops.slice(i, i + 400).forEach(([ref, val]) => b.set(ref, val));
+        let n = 0, size = 0;
+        while (i < ops.length && n < 400 && (n === 0 || size + JSON.stringify(ops[i][1]).length < 4e6)) { size += JSON.stringify(ops[i][1]).length; b.set(...ops[i]); i++; n++; }
         await b.commit();
       }
       toast(`Đã khôi phục ${ops.length} mục`, true);

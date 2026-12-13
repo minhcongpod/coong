@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, getDocs, onSnapshot, query, where, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment, deleteField,
+  collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment, deleteField,
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -9,7 +9,8 @@ import { db } from './firebase';
 // pins/{phone}        { pin }                      không đọc được từ app, chỉ quy tắc so sánh
 // devices/{uid}       { phone, pin, createdAt }    thiết bị đã mở khóa bằng PIN
 // meta/shop           { soldOut, soldText, openAt, closeAt, days, theme } quán tạm ngưng nhận đơn / giờ mở cửa 'HH:MM'
-// menu/{id}           { name, price, cost, image, active }
+// menu/{id}           { name, price, cost, image, active, look? }   look.cup / look.photo = 'img:mã' trỏ tới menuImg
+// menuImg/{mã}        { data }                    ảnh món dạng data: URL; mã = SHA-256 của ảnh, không bao giờ sửa
 // orders/{id}         { no, customerPhone, customerName, items, note, totalAmount, status, paid, createdAt }
 // counters/orders     { n }                        số đơn gần nhất; đơn mới lấy n + 1, đơn đầu tiên là #1234
 // transactions/{id}   { type, amount, description, customerPhone?, walletPhone?, createdAt }
@@ -59,10 +60,75 @@ export const watchShop = (cb, onError) =>
 
 export const saveShop = (patch) => setDoc(doc(db, 'meta', 'shop'), patch, { merge: true });
 
+// Ảnh món tự thêm (ảnh cốc, ảnh nền) rất nặng: cất riêng ở menuImg/{mã}, món chỉ giữ 'img:mã'.
+// Mã lấy từ nội dung ảnh nên ảnh không bao giờ đổi: máy đã tải một lần thì lần sau lấy từ bộ nhớ máy,
+// và đổi giá, hết hàng... không bắt mọi máy tải lại ảnh.
+const IMG = 'img:';
+const IMG_KEYS = ['cup', 'photo'];
+const imgMem = new Map();
+const imgId = async (data) => {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+  return [...new Uint8Array(h)].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+};
+const loadImg = (ref) => {
+  const id = ref.slice(IMG.length);
+  if (!imgMem.has(id)) {
+    const p = (async () => {
+      const r = doc(db, 'menuImg', id);
+      try { const c = await getDocFromCache(r); if (c.exists()) return c.data().data || ''; } catch (e) { /* chưa có trên máy */ }
+      const s = await getDoc(r);
+      return s.exists() ? s.data().data || '' : '';
+    })();
+    imgMem.set(id, p);
+    p.catch(() => imgMem.delete(id));
+  }
+  return imgMem.get(id);
+};
+const hasImgRef = (m) => m.look && IMG_KEYS.some((k) => typeof m.look[k] === 'string' && m.look[k].startsWith(IMG));
+const withImgs = async (m) => {
+  if (!hasImgRef(m)) return m;
+  const look = { ...m.look };
+  await Promise.all(IMG_KEYS.map(async (k) => { if (typeof look[k] === 'string' && look[k].startsWith(IMG)) look[k] = await loadImg(look[k]).catch(() => ''); }));
+  return { ...m, look };
+};
+// Ảnh dạng data: trong look → cất vào menuImg (nếu chưa có), thay bằng 'img:mã'
+const stashImgs = async (look) => {
+  if (!look) return look;
+  const out = { ...look };
+  await Promise.all(IMG_KEYS.map(async (k) => {
+    const v = out[k];
+    if (typeof v !== 'string' || !v.startsWith('data:')) return;
+    const id = await imgId(v), r = doc(db, 'menuImg', id);
+    if (!(await getDoc(r)).exists()) await setDoc(r, { data: v });
+    imgMem.set(id, Promise.resolve(v));
+    out[k] = IMG + id;
+  }));
+  return out;
+};
+
 // Món mới nhất đã tải (để gắn đối tác vào đơn lúc đặt)
 let menuCache = [];
-export const watchMenu = (cb, onError) =>
-  onSnapshot(collection(db, 'menu'), (snap) => { menuCache = toList(snap); cb(toList(snap).sort((a, b) => a.name.localeCompare(b.name, 'vi'))); }, onError);
+export const watchMenu = (cb, onError) => {
+  let seq = 0;
+  return onSnapshot(collection(db, 'menu'), async (snap) => {
+    const n = ++seq, raw = toList(snap);
+    menuCache = raw;
+    const list = raw.some(hasImgRef) ? await Promise.all(raw.map(withImgs)) : raw;
+    if (n === seq) cb(list.sort((a, b) => a.name.localeCompare(b.name, 'vi')));
+  }, onError);
+};
+// Một lần: món cũ còn ảnh nằm thẳng trong dữ liệu món thì chuyển ảnh sang menuImg
+export const moveMenuImages = async () => {
+  const snap = await getDocs(collection(db, 'menu'));
+  let n = 0;
+  for (const d of snap.docs) {
+    const look = d.data().look;
+    if (!look || !IMG_KEYS.some((k) => typeof look[k] === 'string' && look[k].startsWith('data:'))) continue;
+    await updateDoc(d.ref, { look: await stashImgs(look) });
+    n++;
+  }
+  return n;
+};
 
 export const hasShopItems = (items, menu = menuCache) => {
   const by = new Map(menu.map((m) => [m.id, m.branch]));
@@ -84,6 +150,31 @@ export const watchOrders = (phone, isAdmin, cb, onError) => {
   return onSnapshot(q, (snap) => cb(toList(snap).sort(byNewest)), onError);
 };
 
+// App chủ quán không tải hết đơn từ trước tới nay: chỉ đơn từ ngày `since` trở đi (since rỗng = tất cả),
+// cộng mọi đơn chưa thanh toán và đơn đang chờ dù cũ bao lâu (để công nợ, thông báo luôn đủ).
+export const watchShopOrders = (since, cb, onError) => {
+  const ref = collection(db, 'orders'), parts = [{}, {}, {}], got = [false, false, false];
+  const emit = () => {
+    if (!got.every(Boolean)) return;
+    const all = new Map();
+    parts.forEach((m) => Object.values(m).forEach((o) => all.set(o.id, o)));
+    cb([...all.values()].sort(byNewest));
+  };
+  const on = (i, q) => onSnapshot(q, (snap) => { parts[i] = Object.fromEntries(toList(snap).map((o) => [o.id, o])); got[i] = true; emit(); }, onError);
+  const subs = [
+    on(0, since ? query(ref, where('createdAt', '>=', since)) : ref),
+    since ? on(1, query(ref, where('paid', '==', false))) : (got[1] = true, null),
+    since ? on(2, query(ref, where('status', '==', 'pending'))) : (got[2] = true, null),
+  ];
+  return () => subs.forEach((u) => u && u());
+};
+// Ngày của đơn mới nhất trước `since` (null = không còn đơn cũ hơn), để nút Xem thêm biết lùi tới đâu
+export const lastOrderBefore = async (since) => {
+  if (!since) return null;
+  const snap = await getDocs(query(collection(db, 'orders'), where('createdAt', '<', since), orderBy('createdAt', 'desc'), limit(1)));
+  return snap.empty ? null : snap.docs[0].data().createdAt || null;
+};
+
 export const watchTransactions = (cb, onError) =>
   onSnapshot(collection(db, 'transactions'), (snap) => cb(toList(snap).sort(byNewest)), onError);
 
@@ -96,8 +187,10 @@ export const watchUsers = (cb, onError) =>
 
 // --- Menu ---
 // look: null = xoá ảnh/nền tự tạo (5 món gốc luôn dùng thẻ gốc)
-export const saveMenuItem = ({ id, ...data }) =>
-  id ? updateDoc(doc(db, 'menu', id), data.look === null ? { ...data, look: deleteField() } : data) : addDoc(collection(db, 'menu'), { ...data, active: true });
+export const saveMenuItem = async ({ id, ...data }) => {
+  if (data.look) data = { ...data, look: await stashImgs(data.look) };
+  return id ? updateDoc(doc(db, 'menu', id), data.look === null ? { ...data, look: deleteField() } : data) : addDoc(collection(db, 'menu'), { ...data, active: true });
+};
 
 export const deleteMenuItem = (id) => deleteDoc(doc(db, 'menu', id));
 

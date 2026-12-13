@@ -25,6 +25,14 @@ const ExportIcon = () => (
 
 const EXPORT_RANGES = [['this', 'Tháng này'], ['prev', 'Tháng trước'], ['year', 'Năm nay'], ['all', 'Tất cả']];
 const iso = (d) => d.toISOString();
+// Ngày bắt đầu của khoảng xuất file ('' = tất cả); covers: đơn đã tải (từ `from`) đủ cho khoảng đó chưa
+const exportFrom = (key) => {
+  const now = new Date();
+  return key === 'this' ? iso(new Date(now.getFullYear(), now.getMonth(), 1))
+    : key === 'prev' ? iso(new Date(now.getFullYear(), now.getMonth() - 1, 1))
+    : key === 'year' ? iso(new Date(now.getFullYear(), 0, 1)) : '';
+};
+const covers = (loaded, from) => loaded === '' || (loaded != null && from !== '' && loaded <= from);
 // File JSON để tổng kết theo khách (số cốc, số tiền đã trả) làm tin cảm ơn; đơn huỷ được đánh dấu cancelled và không tính vào tổng
 const buildExport = (orders, users, chats, rangeKey) => {
   const now = new Date();
@@ -104,13 +112,17 @@ const extraIncome = (t) => t.type === 'income' && !t.customerPhone && !t.exclude
 const qtyText = (n) => String(n).padStart(2, '0');
 
 // Tab Thống kê: số đơn, doanh thu, chi tiêu, đơn chưa thanh toán, thu chi
-export default function WalletTab({ orders, txs, users, unread, onBell, focus, onOpenOrder }) {
+export default function WalletTab({ orders, txs, users, unread, onBell, focus, onOpenOrder, need = () => {}, ordersFrom = '' }) {
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useKept('w-page', null, (p) => (typeof p === 'string' || (p && (p.unpaid || p.add || p.edit)) ? p : null), 'w-'); // unpaid | { add }
   const [expOpen, setExpOpen] = useState(false);
+  // Xuất file cần đơn của cả khoảng đã chọn: chưa tải tới thì xin tải thêm, tải xong mới xuất
+  const [waitExp, setWaitExp] = useState(null);
   const doExport = async (key) => {
     setExpOpen(false);
+    const from = exportFrom(key);
+    if (!covers(ordersFrom, from)) { need(from); setWaitExp(key); toast('Đang tải đơn cũ để xuất…', true); return; }
     try {
       let chats = {};
       try { chats = await tgChatMap(); } catch (e) { /* không đọc được chatId thì vẫn xuất */ }
@@ -141,6 +153,12 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
       recordPaidOrder(o, orderCode(o)).catch(() => healed.current.delete(o.id));
     });
   }, [orders, txs]);
+  useEffect(() => {
+    if (waitExp && covers(ordersFrom, exportFrom(waitExp))) { const k = waitExp; setWaitExp(null); doExport(k); }
+  }, [waitExp, ordersFrom, orders]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lọc theo Năm cần đơn từ đầu năm; trang Tổng kết cần tất cả
+  useEffect(() => { if (kind !== 'day') need(iso(range(kind, new Date())[0])); }, [kind, need]);
+  useEffect(() => { if (page === 'summary') need(''); }, [page, need]);
   // Chủ quán bấm thông báo "Khách hàng báo đã thanh toán": mở thẳng đơn chưa thanh toán của khách đó
   useEffect(() => { if (focus && focus.phone) setPage({ unpaid: focus.phone }); }, [focus]);
 

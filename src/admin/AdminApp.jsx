@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
+import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchShopOrders, lastOrderBefore, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates, moveMenuImages } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText, setCustomMenu, clearKept } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -276,6 +276,21 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const [users, setUsersRaw] = useState(null); // null: chưa tải
   const setUsers = setUsersRaw;
   const [txs, setTxs] = useState([]);
+  // Đơn của quán: chỉ tải từ `since` (ISO, rỗng = tất cả). Nút Xem thêm lùi thêm 1 tháng;
+  // Thống kê theo năm, Tổng kết, Xuất file tự xin thêm phần cần.
+  const [since, setSince] = useState(() => {
+    const n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), b = new Date(n.getTime() - 30 * 86400000);
+    return (a < b ? a : b).toISOString();
+  });
+  const [loadedSince, setLoadedSince] = useState(null);
+  const [older, setOlder] = useState(null); // ngày của đơn mới nhất còn chưa tải
+  const need = useCallback((iso) => setSince((s) => (s === '' || (iso && iso >= s) ? s : iso)), []);
+  // Xem thêm: tải tiếp khoảng 1 tháng tính từ đơn cũ gần nhất chưa tải (bỏ qua quãng không có đơn)
+  const moreOld = useCallback(() => {
+    if (!older) return;
+    const d = new Date(older);
+    need(new Date(d.getFullYear(), d.getMonth() - 1, d.getDate()).toISOString());
+  }, [older, need]);
 
   const [shop, setShop] = useState({});
   // đối tác: hồ sơ đối tác theo thời gian thực (Hết hàng, tên)
@@ -305,13 +320,20 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const ex = menu.find((m) => /cam ?cha|matcha/i.test(m.name || ''));
     if (ex && ex.price === 29000 && typeof ex.oatPrice !== 'number') { camchaFix.current = true; saveMenuItem({ id: ex.id, price: 25000, oatPrice: 29000 }).catch(() => { camchaFix.current = false; }); }
   }, [menu]);
+  // một lần: ảnh món cũ nằm thẳng trong menu → chuyển sang menuImg để khách không phải tải lại ảnh mỗi lần
+  const imgMoved = useRef(false);
+  useEffect(() => {
+    if (branch || imgMoved.current || !got.current.menu) return;
+    imgMoved.current = true;
+    moveMenuImages().catch(() => { imgMoved.current = false; });
+  }, [menu]);
   // một lần: đưa khoản thu của đơn đã xác nhận về ngày tạo đơn (khoản cũ ghi theo ngày xác nhận)
   const migrating = useRef(false);
   useEffect(() => {
-    if (branch || migrating.current || !got.current.shop || shop.payDateMigrated || !orders || !orders.length || !txs.length) return;
+    if (branch || since !== '' || migrating.current || !got.current.shop || shop.payDateMigrated || !orders || !orders.length || !txs.length) return;
     migrating.current = true;
     migratePayDates(orders, txs).then((n) => { if (n) toast(`Đã chuyển ${n} khoản thu về ngày tạo đơn`, true); }).catch(() => { migrating.current = false; });
-  }, [orders, txs, shop]);
+  }, [orders, txs, shop, since]);
   const [track, setTrack] = useState(null); // { id, n }: mở chi tiết đơn vừa đặt
   const [payFocus, setPayFocus] = useState(null); // { phone, n }: mở trang Chưa thanh toán của một khách
   const [notif, setNotif] = useState(false); // trang Thông báo mở từ chuông ở các tab
@@ -375,13 +397,21 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
       watchBranch(branch0.slug, (b) => b && setBranchLive(b), fail),
     ] : [
       watchMenu((m) => { got.current.menu = true; setCustomMenu(m); setMenu(m); }, fail),
-      watchOrders(null, true, setOrders, fail),
       watchUsers(setUsers, fail),
       watchTransactions(setTxs, fail),
       watchShop((s) => { got.current.shop = true; setShop(s); }, fail),
     ];
     return () => subs.forEach((u) => u && u());
   }, [toast]);
+
+  useEffect(() => {
+    if (branch0) return undefined;
+    const fail = (e) => toast(errText(e));
+    const stop = watchShopOrders(since, (os) => { setOrders(os); setLoadedSince(since); }, fail);
+    let live = true;
+    lastOrderBefore(since).then((v) => live && setOlder(v)).catch(() => live && setOlder(null));
+    return () => { live = false; stop(); };
+  }, [since, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Link từ Telegram: /admin/order/#1234, /admin/wallet, /admin/menu/bac, /admin/account (?pay=SĐT mở trang chưa thanh toán của khách)
   const deep = useRef(branch0 ? null : (() => {
@@ -438,7 +468,8 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   }), [scoped, users]);
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
-  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch };
+  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
+    need: branch ? () => {} : need, ordersFrom: branch ? '' : (loadedSince === since ? since : null), older: !branch && !!older, moreOld, loadingOld: !branch && loadedSince !== since };
 
   return (
     <>

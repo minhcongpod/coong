@@ -334,3 +334,7 @@ export function useMore(list, key, step = 10) {
   }, [n, more, step]);
   return [list.slice(0, n), more ? <div ref={ref} className="a-more" style={{ height: 1 }} aria-hidden="true" /> : null];
 }
+// Nút "Xem thêm" ở cuối danh sách đơn: tải thêm đơn cũ hơn (chữ vàng, không nền)
+export const OlderBtn = ({ busy, onClick }) => (
+  <button type="button" className="a-older" onClick={onClick} disabled={busy}>{busy ? 'Đang tải…' : 'Xem thêm'}</button>
+);

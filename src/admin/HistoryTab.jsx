@@ -11,7 +11,7 @@ const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept, useMore } from './ui.jsx';
+import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept, useMore, OlderBtn } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -76,7 +76,7 @@ const diffOpts = (o) => {
 };
 
 // branch: đối tác ngoài xem — chỉ nhận đơn / hoàn thành / huỷ đơn chưa trả; không thu tiền, hoàn tiền, xoá đơn, nhắn Telegram
-export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch }) {
+export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch, older, moreOld, loadingOld }) {
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useKept('h-open', null);
   const closeTimer = useRef(null);
@@ -165,6 +165,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
           );
         })}
         {more}
+        {!more && older && <OlderBtn busy={loadingOld} onClick={moreOld} />}
         {list.length === 0 && (orders.length === 0 && !loading ? (
           <div className="a-empty">
             <div className="eico"><Sym id="i-list" size={44} /></div>
