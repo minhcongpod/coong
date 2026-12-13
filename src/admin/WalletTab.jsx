@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import Summary from './Summary.jsx';
 
@@ -107,7 +107,7 @@ const qtyText = (n) => String(n).padStart(2, '0');
 export default function WalletTab({ orders, txs, users, unread, onBell, focus, onOpenOrder }) {
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(null); // unpaid | { add }
+  const [page, setPage] = useKept('w-page', null, (p) => (typeof p === 'string' || (p && p.unpaid) ? p : null)); // unpaid | { add }
   const [expOpen, setExpOpen] = useState(false);
   const doExport = async (key) => {
     setExpOpen(false);

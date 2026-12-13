@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { watchBranches, phoneTaken, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
 import { PayFields, cleanPay } from './BranchPay.jsx';
-import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText } from './ui.jsx';
+import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText, useKept } from './ui.jsx';
 
 // Quản lý đối tác: chủ quán ngoài gửi món lên app bán. Mỗi đối tác có trang riêng coongcafe.web.app/admin/{slug},
 // đối tác mở link lần đầu tự tạo PIN (admin chỉ đặt lại, không xem được); đối tác chỉ thấy đơn, món và sổ thu chi của đối tác mình.
@@ -15,7 +15,7 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export default function Branches({ menu, users, adminPhone, onBack }) {
   const [list, setList] = useState(null);
-  const [page, setPage] = useState(null); // 'new' | { edit: branch }
+  const [page, setPage] = useKept('b-page', null, (p) => (p === 'new' ? p : null)); // 'new' | { edit: branch }
   const { toast } = useUI();
   useEffect(() => watchBranches(setList, (e) => toast(errText(e))), [toast]);
 
