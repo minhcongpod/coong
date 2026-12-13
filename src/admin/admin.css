@@ -637,7 +637,8 @@ button.a-card:active{transform:scale(.97)}
 /* Thêm món mới (Figma "Thêm món mới"): thẻ xem trước, nhóm dòng nhập, bảng trượt Ảnh cốc / Nền */
 .nd-group{flex:none;display:flex;flex-direction:column;border-radius:32px;background:var(--s10);overflow:hidden}
 .nd-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0 24px;font-size:18px;font-weight:700}
-.nd-row+.nd-row{border-top:1px solid var(--s10)}
+.nd-row{position:relative}
+.nd-row+.nd-row::before{content:'';position:absolute;top:0;left:24px;right:24px;height:1px;background:var(--s10)}
 .nd-row>span{flex:none;white-space:nowrap}
 .nd-row input{flex:1;min-width:0;background:none;border:0;outline:0;font:inherit;color:#fff;text-align:right;padding:0;caret-color:#fff}
 .nd-row input::placeholder{color:var(--mute);font-weight:500}
