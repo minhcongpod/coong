@@ -284,7 +284,7 @@ export function BranchBackup({ branch, onBack }) {
   };
   if (list) {
     return (
-      <Page className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
+      <Page key="bk-list" className="s-pg" title="Khôi phục" sub="Chọn bản sao lưu" onBack={() => setList(null)}>
         <div className="a-body s-list" style={{ gap: 8 }}>
           {list.map((bk) => (
             <button key={bk.id} className="a-card" disabled={busy} onClick={() => restore(bk)} aria-label={`Khôi phục bản ${fmtBk(bk.createdAt)}`}>
@@ -298,7 +298,7 @@ export function BranchBackup({ branch, onBack }) {
     );
   }
   return (
-    <Page className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
+    <Page key="bk-main" className="s-pg" title="Sao lưu dữ liệu" sub="Tự động mỗi ngày, tối đa 7 ngày." onBack={onBack}>
       <div className="a-body s-list" style={{ gap: 12 }}>
         <Btn onClick={backup} disabled={busy}>{busy ? 'Đang xử lý...' : 'Sao lưu ngay'}</Btn>
         <Btn onClick={openList} disabled={busy}>Khôi phục từ bản đã lưu</Btn>

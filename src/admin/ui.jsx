@@ -235,7 +235,15 @@ export const Page = ({ title, sub, head, onBack, children, footer, className = '
     if (!el || !el.animate) return onBack();
     leaving.current = true;
     const a = el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 340, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-    a.finished.catch(() => {}).then(() => { backAt = Date.now(); onBack(); });
+    a.finished.catch(() => {}).then(() => {
+      backAt = Date.now(); onBack();
+      // trang cha dùng lại cùng Page này (vd. Khôi phục → Sao lưu): bỏ hiệu ứng trượt ra, hiện lại thay vì để màn đen
+      setTimeout(() => {
+        if (ref.current !== el || !el.isConnected) return;
+        a.cancel(); leaving.current = false;
+        el.animate([{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+      }, 0);
+    });
   };
   backRef.current = back;
   return (
