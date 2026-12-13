@@ -165,6 +165,7 @@ await t('chủ chi nhánh không phải admin: không đọc sổ thu chi quán'
 await t('chủ chi nhánh không đọc ví khách', assertFails(getDoc(doc(brDb, 'wallets', A))));
 await t('chủ chi nhánh không đọc sao lưu', assertFails(getDocs(collection(brDb, 'backups'))));
 await t('chủ chi nhánh không ghi cấu hình quán', assertFails(setDoc(doc(brDb, 'meta/shop'), { soldOut: true }, { merge: true })));
+await t('chủ chi nhánh không ghi khuyến mãi (meta/shop.promo)', assertFails(setDoc(doc(brDb, 'meta/shop'), { promo: { on: true, link: 'https://x.vn' } }, { merge: true })));
 await t('chủ chi nhánh đọc menu (tất cả món)', assertSucceeds(getDocs(collection(brDb, 'menu'))));
 await t('chủ chi nhánh sửa giá món được cấp', assertSucceeds(updateDoc(doc(brDb, 'menu/camcha'), { price: 26000 })));
 await t('chủ chi nhánh bật/tắt món được cấp (Hết hàng)', assertSucceeds(updateDoc(doc(brDb, 'menu/camcha'), { active: false })));
