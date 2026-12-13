@@ -11,7 +11,7 @@ const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept, useMore } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -82,7 +82,8 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   const closeTimer = useRef(null);
   useEffect(() => { if (track) { clearTimeout(closeTimer.current); setOpenId(track.id); } }, [track]);
 
-  const list = orders.filter((o) => filter === 'all' || o.status === filter);
+  const all = orders.filter((o) => filter === 'all' || o.status === filter);
+  const [list, more] = useMore(all, filter);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
   const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
@@ -163,6 +164,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
             </React.Fragment>
           );
         })}
+        {more}
         {list.length === 0 && (orders.length === 0 && !loading ? (
           <div className="a-empty">
             <div className="eico"><Sym id="i-list" size={44} /></div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, branchClosed, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, branchClosed, useKept, useMore } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -373,7 +373,7 @@ export const claimGroups = (orders) => {
 };
 
 export function Notifs({ orders, onBack, onOpen, onPay }) {
-  const list = orders.slice(0, 30);
+  const [list, more] = useMore(orders, 0);
   const claims = claimGroups(orders);
   return (
     <Page title="Thông báo" onBack={onBack} closeIcon>
@@ -392,6 +392,7 @@ export function Notifs({ orders, onBack, onOpen, onPay }) {
           </button>
         );
       })}
+      {more}
       {list.length === 0 && claims.length === 0 && <Empty icon="bell" title="Chưa có thông báo" text="Trạng thái đơn hàng sẽ được báo ở đây." />}
     </Page>
   );
