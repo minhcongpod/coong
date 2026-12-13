@@ -168,6 +168,8 @@ await t('chủ chi nhánh không ghi cấu hình quán', assertFails(setDoc(doc(
 await t('chủ chi nhánh đọc menu (tất cả món)', assertSucceeds(getDocs(collection(brDb, 'menu'))));
 await t('chủ chi nhánh sửa giá món được cấp', assertSucceeds(updateDoc(doc(brDb, 'menu/camcha'), { price: 26000 })));
 await t('chủ chi nhánh bật/tắt món được cấp (Hết hàng)', assertSucceeds(updateDoc(doc(brDb, 'menu/camcha'), { active: false })));
+await t('chủ chi nhánh sửa ảnh và tuỳ chọn món được cấp', assertSucceeds(updateDoc(doc(brDb, 'menu/camcha'), { look: { top: '#000' }, opts: { size: true }, groups: [], optPrice: { hot: [0, 0] } })));
+await t('chủ chi nhánh không sửa giá vốn', assertFails(updateDoc(doc(brDb, 'menu/camcha'), { cost: 1 })));
 await t('chủ chi nhánh không sửa món của quán', assertFails(updateDoc(doc(brDb, 'menu/den'), { price: 1 })));
 await t('chủ chi nhánh không tự cấp thêm món', assertFails(updateDoc(doc(brDb, 'menu/den'), { branch: 'camcha' })));
 await t('chủ chi nhánh không đổi chi nhánh của món', assertFails(updateDoc(doc(brDb, 'menu/camcha'), { branch: 'tra' })));

@@ -66,7 +66,8 @@ async function makeBg(file) {
 const toneOf = (top) => (lum([1, 3, 5].map((i) => parseInt(top.slice(i, i + 2), 16))) > 0.62 ? 'dark' : 'light');
 
 const urlToData = (u) => fetch(u).then((r) => r.blob()).then((b) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }));
-export default function NewDish({ dish, shop, onBack }) {
+// branch: đối tác sửa món được cấp ở trang y hệt chủ quán, chỉ bỏ Món của, Ưu tiên và Xoá món (việc của chủ quán)
+export default function NewDish({ dish, shop, onBack, branch }) {
   const { toast, confirm } = useUI();
   const edit = !!(dish && dish.id);
   // 5 món có sẵn (Đen, Nâu, Bạc, Cacao, Camcha) cũng sửa ở trang này: chưa đổi ảnh/nền thì giữ nguyên thiết kế gốc
@@ -105,7 +106,7 @@ export default function NewDish({ dish, shop, onBack }) {
   const [prev, setPrev] = useState(null); // null: tắt · 'home': thẻ món · 0: trang chi tiết
   const homeRef = useRef(null);
   const cupIn = useRef(null), bgIn = useRef(null);
-  useEffect(() => watchBranches(setBranches, () => {}), []);
+  useEffect(() => (branch ? undefined : watchBranches(setBranches, () => {})), [branch]);
 
   const keep = built; // 5 món gốc: khoá thẻ gốc, không đổi ảnh/nền
   const bg = keep ? META[bkind].card : look.photo ? `url(${blobOf(look.photo)}) center/cover no-repeat ${look.base || look.bottom}` : `linear-gradient(180deg,${look.top} 0%,${look.bottom} 57.4%)`;
@@ -169,7 +170,7 @@ export default function NewDish({ dish, shop, onBack }) {
       <Page
         className="s-pg nd-pg" onBack={onBack}
         head={<><h1 className="nd-title">{edit ? 'Sửa món' : 'Thêm món'}</h1><button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg></button></>}
-        footer={edit && !built
+        footer={edit && !built && !branch
           ? <div className="nd-foot"><Btn kind="danger" onClick={remove}>Xoá món</Btn><Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang lưu…' : 'Lưu lại'}</Btn></div>
           : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? (edit ? 'Đang lưu…' : 'Đang thêm…') : edit ? 'Lưu lại' : 'Thêm món'}</Btn>}
       >
@@ -200,11 +201,11 @@ export default function NewDish({ dish, shop, onBack }) {
           {<button type="button" className="nd-row nd-link nd-addopt" onClick={() => openGroup(-1)}><svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span>Thêm lựa chọn</span></button>}
         </div>
 
-        <label className="nd-group"><span className="nd-row"><span>Món của</span><span className="nd-val">{owner ? ((branches.find((b) => b.slug === owner) || {}).name || owner) : 'Coong'}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg></span></span>
+        {!branch && <label className="nd-group"><span className="nd-row"><span>Món của</span><span className="nd-val">{owner ? ((branches.find((b) => b.slug === owner) || {}).name || owner) : 'Coong'}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg></span></span>
           <select className="nd-sel" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Món của"><option value="">Coong</option>{branches.map((b) => <option key={b.slug} value={b.slug}>{b.name || b.slug}</option>)}</select>
-        </label>
+        </label>}
 
-        <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>
+        {!branch && <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>}
       </Page>
 
       {pvItems && document.querySelector('.a-stage') && createPortal(

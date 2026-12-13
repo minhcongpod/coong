@@ -38,7 +38,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   if (page === 'backup') return <Backup adminPhone={adminPhone} onBack={back} />;
   if (page === 'menu') return <MenuList menu={mine} shop={shop} onBack={back} onOpen={(m) => setPage({ dish: m })} onAdd={branch ? null : () => setPage('newDish')} />;
   if (page === 'newDish') return <NewDish shop={shop} onBack={() => setPage('menu')} />;
-  if (page && page.dish && !branch && (page.dish.look || kindOfItem(page.dish))) return <NewDish dish={page.dish} shop={shop} onBack={() => setPage('menu')} />;
+  if (page && page.dish && (page.dish.look || kindOfItem(page.dish))) return <NewDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
   if (page && page.dish) return <EditDish dish={page.dish} shop={shop} branch={branch} onBack={() => setPage('menu')} />;
 
   const item = ([i, t, k]) => (
