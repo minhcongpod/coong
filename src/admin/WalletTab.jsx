@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
-import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, deleteOrder, saveBranchTx, deleteBranchTx } from '../db';
+import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, deleteOrder, getOrderById, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft, useMore } from './ui.jsx';
@@ -146,10 +146,11 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     return {
       onPointerDown: (e) => {
         const p = press.current; p.fired = false; clearTimeout(p.t);
-        const od = orderByIdRef.current.get(orderId);
         p.t = setTimeout(async () => {
           p.fired = true;
-          if (!od) return toast('Đơn cũ chưa tải, bấm Xem thêm rồi thử lại');
+          let od = orderByIdRef.current.get(orderId);
+          if (!od) { try { od = await getOrderById(orderId); } catch (err) { return toast(errText(err)); } }
+          if (!od) return toast('Đơn này không còn nữa');
           if (await confirm({ title: 'Xoá đơn hàng', ok: 'Xoá đơn', danger: true })) deleteOrder(od.id, od).catch((err) => toast(errText(err)));
         }, 600);
       },
