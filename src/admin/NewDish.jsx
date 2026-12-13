@@ -12,6 +12,7 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 const OPTS = [['size', 'Size'], ['hot', 'Nóng/Lạnh'], ['sweet', 'Ngọt'], ['milk', 'Sữa tươi/Yến mạch']];
 // tên món tối đa 8 ký tự: vừa một dòng trên thẻ (cỡ chữ 32px) mà không đẩy icon Nóng/Lạnh ra ngoài
 const NAME_MAX = 8;
+const OPT_MAX = 15; // tên lựa chọn và tên nhóm tối đa 15 ký tự
 const SURF = '#1a1a1a'; // bg/surface (trắng 10% trên nền đen)
 const ADDABLE = ['size', 'hot', 'sweet'];
 // giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
@@ -228,7 +229,7 @@ export default function NewDish({ dish, shop, onBack }) {
               </>
             ) : sheet === 'grp' && gd ? (
               <>
-                <input className="nd-gname" type="text" placeholder="Tên lựa chọn" maxLength={20} value={gd.name} onChange={(e) => setGd((d) => ({ ...d, name: e.target.value }))} aria-label="Tên lựa chọn" />
+                <input className="nd-gname" type="text" placeholder="Tên lựa chọn" maxLength={OPT_MAX} value={gd.name} onChange={(e) => setGd((d) => ({ ...d, name: e.target.value }))} aria-label="Tên lựa chọn" />
                 {gd.i < 0 && !gd.name && ADDABLE.some((k) => !opts[k]) && (
                   <div className="nd-sugg">{OPTS.filter(([k]) => ADDABLE.includes(k) && !opts[k]).map(([k, t]) => <button type="button" key={k} onClick={() => { opt(k)(true); setSheet(''); setGd(null); }}>{t}</button>)}</div>
                 )}
@@ -236,7 +237,7 @@ export default function NewDish({ dish, shop, onBack }) {
                   {gd.items.map((x, j) => (
                     <div className="nd-row nd-item" key={j}>
                       <button type="button" className="nd-x" onClick={() => setGd((d) => ({ ...d, items: d.items.filter((_, n) => n !== j) }))} aria-label="Bỏ"><svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-                      <input type="text" placeholder="Lựa chọn" maxLength={20} value={x.name} onChange={(e) => gItem(j, 'name', e.target.value)} />
+                      <input type="text" placeholder="Lựa chọn" maxLength={OPT_MAX} value={x.name} onChange={(e) => gItem(j, 'name', e.target.value)} />
                       <input className="nd-price" type="tel" inputMode="numeric" placeholder="0" value={x.price ? fmt(Number(x.price)) : ''} onChange={(e) => gItem(j, 'price', digits(e.target.value))} />
                     </div>
                   ))}
