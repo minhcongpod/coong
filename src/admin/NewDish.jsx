@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { saveMenuItem, saveShop, deleteMenuItem, watchBranches } from '../db';
 import { Sym, Page, Btn, Toggle, Seg, fmt, blobOf, useUI, errText, kindOfItem, flagsOf } from './ui.jsx';
-import { GRADS, META } from './Drinks.jsx';
+import { createPortal } from 'react-dom';
+import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
 // Thêm món mới / sửa món tự thêm (theo Figma "Thêm món mới"): một trang, thẻ xem trước ở trên cùng.
 // Ảnh cốc và ảnh nền thu nhỏ ngay trên máy rồi lưu thẳng vào menu/{id} (data URL), không cần kho ảnh riêng.
@@ -75,6 +76,8 @@ export default function NewDish({ dish, shop, onBack }) {
   const [branches, setBranches] = useState([]);
   const [sheet, setSheet] = useState(''); // 'cup' | 'bg'
   const [busy, setBusy] = useState('');
+  const [prev, setPrev] = useState(null); // null: tắt · 'home': thẻ món · 0: trang chi tiết
+  const homeRef = useRef(null);
   const cupIn = useRef(null), bgIn = useRef(null);
   useEffect(() => watchBranches(setBranches, () => {}), []);
 
@@ -92,6 +95,16 @@ export default function NewDish({ dish, shop, onBack }) {
   };
   const setGrad = ([top, bottom]) => { setTouched(true); setLook((l) => ({ ...l, top, bottom, photo: '', base: '', text: toneOf(top) })); };
   const opt = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
+
+  // xem trước đúng như app khách: thẻ món trên trang chủ, bấm thẻ để mở trang chi tiết
+  const draft = () => {
+    const p = Number(price) || 0, o = { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk };
+    const m = { id: 'nd-preview', name: name.trim() || 'Tên món', kind: dkind || 'mpreview', price: p, upsize: opts.size ? Number(upsize) || 0 : 0, ...(opts.milk ? { oatPrice: Number(oat) || p } : {}), opts: o };
+    if (!keep) m.look = { cup: look.cup, aspect: look.aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}) };
+    if (keep && !look.cup) m.kind = bkind;
+    return [drinkOf(m)];
+  };
+  const pvItems = prev != null ? draft() : null;
 
   const save = async () => {
     const p = Number(price);
@@ -126,6 +139,7 @@ export default function NewDish({ dish, shop, onBack }) {
     <>
       <Page
         className="s-pg nd-pg" title={edit ? 'Sửa món' : 'Món mới'} onBack={onBack}
+        head={<button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Xem trước</button>}
         footer={edit && !built
           ? <div className="nd-foot"><Btn kind="danger" onClick={remove}>Xoá món</Btn><Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang lưu…' : 'Lưu lại'}</Btn></div>
           : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? (edit ? 'Đang lưu…' : 'Đang thêm…') : edit ? 'Lưu lại' : 'Thêm món'}</Btn>}
@@ -168,6 +182,12 @@ export default function NewDish({ dish, shop, onBack }) {
         <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>
       </Page>
 
+      {pvItems && document.querySelector('.a-device') && createPortal(
+        <div className="nd-prev">
+          <DrinkHome ref={homeRef} items={pvItems} count={0} unread={0} onCart={() => {}} onBell={() => {}} onOpen={() => setPrev(0)} startId={pvItems[0].id} />
+          {prev === 0 && <DrinkDetail item={pvItems[0]} index={0} items={pvItems} onIndex={() => {}} home={homeRef.current} count={0} onClose={() => setPrev('home')} onCart={() => {}} onAdd={() => {}} onBuy={() => {}} />}
+          {prev === 'home' && <button type="button" className="nd-eye nd-pvx" onClick={() => setPrev(null)} aria-label="Đóng xem trước"><Sym id="i-close" size={24} />Đóng</button>}
+        </div>, document.querySelector('.a-device'))}
       <input ref={cupIn} type="file" accept="image/png,image/webp,image/*" hidden onChange={pickCup} />
       <input ref={bgIn} type="file" accept="image/*" hidden onChange={pickBg} />
       {sheet && (
