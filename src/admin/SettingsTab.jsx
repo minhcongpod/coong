@@ -22,6 +22,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   const customers = customersOf(users);
   const back = () => setPage(null);
   const shopBack = branch ? back : () => setPage('shop'); // quán: các mục trong Quản lý quán quay về trang đó
+  const flipPromo = async (v) => { try { await saveShop({ promo: { ...(shop.promo || {}), on: v } }); } catch (e) { toast(errText(e)); } };
 
   const mine = branch ? menu.filter((m) => m.branch === branch.slug) : menu;
   if (page === 'branches') return <Branches menu={menu} users={users} adminPhone={adminPhone} onBack={back} />;
@@ -84,7 +85,6 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
   ];
   const soldOut = branch ? !!branch.soldOut : !!shop.soldOut;
   // đối tác: Hết hàng chỉ tắt các món được cấp cho đối tác, không đụng tới món của quán
-  const flipPromo = async (v) => { try { await saveShop({ promo: { ...(shop.promo || {}), on: v } }); } catch (e) { toast(errText(e)); } };
   const flipSold = async (v) => { try { if (branch) await setBranchSoldOut(branch.slug, v, mine); else await saveShop({ soldOut: v }); } catch (e) { toast(errText(e)); } };
   return (
     <>
