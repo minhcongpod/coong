@@ -227,8 +227,10 @@ const NAV = [['history', 'Đơn hàng'], ['order', 'Menu'], ['wallet', 'Ví ti�
 export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const { toast } = useUI();
   // nhập PIN xong vào thẳng tab Đơn hàng; F5 thì quay lại đúng tab đang mở (nhớ trong sessionStorage)
-  const [tab, setTabState] = useState(() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } });
-  useEffect(() => { try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
+  // F5 như app khách: vào tab Đơn hàng (trang chủ) trước, chạy xong hiệu ứng vào app rồi mới chuyển sang tab đang mở trước khi F5
+  const keptTab = useRef((() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } })());
+  const [tab, setTabState] = useState('history');
+  useEffect(() => { if (keptTab.current !== 'history') return; try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
   const [leaving, setLeaving] = useState(null);
   const panes = useRef({});
   const anims = useRef([]);
@@ -324,6 +326,11 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const t = setTimeout(() => setVeil(false), 520);
     return () => clearTimeout(t);
   }, [ready]);
+  useEffect(() => {
+    if (veil || keptTab.current === 'history') return;
+    const t = setTimeout(() => { const k = keptTab.current; keptTab.current = 'history'; setTab(k); }, 700);
+    return () => clearTimeout(t);
+  }, [veil]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const pane = panes.current.history;
     if (!ready || introDone.current) return;
