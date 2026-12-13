@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'rea
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, deleteOrder, getOrderById, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft, useMore } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft, useMore, OlderBtn } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 const Summary = lazy(() => import('./Summary.jsx'));
 
@@ -226,7 +226,17 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     ...txs.filter((t) => (filter === 'all' || t.type === filter) && !(t.orderId && unpaidIds.has(t.orderId))),
     ...(filter === 'expense' ? [] : pending),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
-  const [shown, more] = useMore(list, filter);
+  const [shown, hasMore, showMore] = useMore(list, filter, 30, true);
+  // kéo gần tới cuối thì tự hiện thêm; nút Xem thêm để bấm khi trình duyệt không tự tải
+  const moreRef = useRef(null);
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!el || !hasMore) return undefined;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) showMore(); }, { root: el.closest('.a-body'), rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown.length, hasMore]); // eslint-disable-line react-hooks/exhaustive-deps
+  const more = hasMore ? <OlderBtn ref={moreRef} onClick={showMore} /> : null;
 
   if (page === 'summary') return <Suspense fallback={null}><Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} /></Suspense>;
   if (page === 'unpaid') return <Unpaid orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
