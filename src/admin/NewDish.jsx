@@ -173,7 +173,6 @@ export default function NewDish({ dish, shop, onBack }) {
         <div className="nd-group">
           <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên món" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="nd-row"><span>Giá</span><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} /></label>
-          <label className="nd-row"><span>Upsize</span><input type="tel" inputMode="numeric" placeholder="0" value={Number(upsize) ? '+' + fmt(Number(upsize)) : ''} onChange={(e) => setUpsize(digits(e.target.value))} /></label>
           {opts.milk && <label className="nd-row"><span>Giá yến mạch</span><input type="tel" inputMode="numeric" placeholder={price ? fmt(Number(price)) : '0'} value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} /></label>}
         </div>
 
