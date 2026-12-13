@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { saveMenuItem, saveShop, deleteMenuItem, watchBranches } from '../db';
-import { Sym, Page, Btn, Toggle, Seg, fmt, blobOf, useUI, errText, kindOfItem, flagsOf } from './ui.jsx';
+import { Sym, Page, Btn, Toggle, fmt, blobOf, useUI, errText, kindOfItem, flagsOf } from './ui.jsx';
 import { createPortal } from 'react-dom';
 import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -115,7 +115,6 @@ export default function NewDish({ dish, shop, onBack }) {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     setBusy('bg'); try { const r = await makeBg(f); setLook((l) => ({ ...l, ...r })); setTouched(true); setBgSet(true); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
   };
-  const setGrad = ([top, bottom]) => { setTouched(true); setBgSet(true); setLook((l) => ({ ...l, top, bottom, photo: '', base: '', text: toneOf(top) })); };
   const opt = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
 
   // xem trước đúng như app khách: thẻ món trên trang chủ, bấm thẻ để mở trang chi tiết
@@ -132,6 +131,7 @@ export default function NewDish({ dish, shop, onBack }) {
     const p = Number(price);
     if (!name.trim()) return toast('Nhập tên món');
     if (!(p > 0)) return toast('Nhập giá bán');
+    if (!edit && !look.photo) { setSheet('bg'); return toast('Thêm ảnh nền'); }
     if (!look.cup && !built) { setSheet('cup'); return toast('Thêm ảnh cốc'); }
     const kind = edit ? dkind : `m${Date.now().toString(36)}`;
     setBusy('save');
@@ -263,20 +263,11 @@ export default function NewDish({ dish, shop, onBack }) {
             })() : (
               <>
                 <h3>Nền</h3>
-                <Seg items={[['grad', 'Màu'], ['photo', 'Ảnh']]} value={look.photo || sheet === 'bg-photo' || keep ? 'photo' : 'grad'} onChange={(v) => (v === 'grad' ? setGrad([look.top, look.bottom]) : setSheet('bg-photo'))} />
-                {look.photo || sheet === 'bg-photo' ? (
-                  <>
-                    <div className="nd-pv nd-bgpv" style={look.photo ? { background: `url(${blobOf(look.photo)}) center/cover no-repeat` } : keep ? { background: META[bkind].card } : undefined}>
-                      {!look.photo && !keep && <Sym id="i-s-theme" size={48} />}
-                      <button type="button" className="nd-pill" onClick={() => bgIn.current.click()} disabled={!!busy}>{busy === 'bg' ? 'Đang xử lý…' : look.photo ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
-                    </div>
-                    <p className="nd-note">Ảnh dọc 1000 × 1700 px · JPG/WebP, dưới 400 KB</p>
-                  </>
-                ) : (
-                  <div className="nd-grads">
-                    {GRADS.map((g) => <button type="button" key={g[0]} className={look.top === g[0] && !look.photo ? 'on' : ''} style={{ background: `linear-gradient(180deg,${g[0]},${g[1]})` }} onClick={() => setGrad(g)} aria-label="Màu nền" />)}
-                  </div>
-                )}
+                <p className="nd-note nd-sub">Ảnh dọc 1000 × 1700 px · JPG/WebP, dưới 400 KB</p>
+                <button type="button" className="nd-bgbox" onClick={() => bgIn.current.click()} disabled={!!busy} aria-label={look.photo || keep ? 'Đổi ảnh nền' : 'Chọn ảnh nền'}
+                  style={look.photo ? { background: `url(${blobOf(look.photo)}) center/cover no-repeat` } : keep ? { background: META[bkind].card } : bgSet ? { background: bg } : undefined}>
+                  {busy === 'bg' ? <span className="nd-pill nd-pillc">Đang xử lý…</span> : look.photo || keep || bgSet ? <span className="nd-pill nd-pillc">Đổi ảnh</span> : <svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
+                </button>
               </>
             )}
             {!(sheet === 'grp' || sheet.startsWith('opt:')) && <Btn onClick={() => setSheet('')}>Xong</Btn>}

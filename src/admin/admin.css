@@ -698,3 +698,8 @@ label.nd-group{position:relative}
 .nd-additem{color:#fff}
 .nd-sugg{display:flex;flex-wrap:wrap;gap:8px}
 .nd-sugg button{height:36px;padding:0 14px;border-radius:100px;background:var(--s10);color:#fff;font-size:14px;font-weight:700;border:0}
+
+/* Nền: chỉ up ảnh dọc */
+.nd-sub{text-align:left;margin-top:-8px}
+.nd-bgbox{position:relative;width:100%;height:320px;border-radius:32px;border:0;background:#0d0d0d;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.nd-pillc{position:static;transform:none;display:flex;align-items:center}
