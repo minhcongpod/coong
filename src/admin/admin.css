@@ -409,6 +409,7 @@ button.a-card:active{transform:scale(.97)}
 .s-pg .a-back{margin-bottom:16px}
 .s-pg .a-title{line-height:normal}
 .s-pg .a-body{margin-top:16px}
+.s-pg.s-shop .s-list{margin-top:0}/* cách tiêu đề như Quản lý menu */
 .s-pg .a-foot .a-btn{height:52px;font-size:18px}
 .s-dishcard{flex:none;display:flex;align-items:center;gap:16px;padding:16px 24px;border-radius:32px;background:var(--s10);cursor:pointer}
 .s-thumb{flex:none;width:50px;height:50px;border-radius:62.5px;background:var(--s10);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:7.5px;box-sizing:border-box}
@@ -430,6 +431,7 @@ button.a-card:active{transform:scale(.97)}
 .s-add svg{color:#000}
 .s-form .a-body{gap:8px}
 .s-search{margin-bottom:8px}
+.s-fixsearch .a-back{margin-bottom:8px}/* ô tìm cố định, cách nút back 8px; danh sách tự cuộn bên dưới */
 
 /* Ví tiền theo Figma 91-5347: tiêu đề cách 16, 2 thẻ trên cách 8, còn lại cách 16; bộ lọc ngày/tháng/năm dạng bấm */
 .a-tab .w-body{gap:16px;margin-top:16px}

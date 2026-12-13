@@ -51,7 +51,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
     </button>
   );
   if (!branch && page === 'shop') return (
-    <Page className="s-pg" title="Quản lý quán" onBack={back}>
+    <Page className="s-pg s-shop" title="Quản lý quán" onBack={back}>
       <div className="s-list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {[
           ['i-s-branch', 'Thông tin quán', 'info'],

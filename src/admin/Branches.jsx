@@ -88,7 +88,7 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
 
   // Figma 578-3668: thẻ tên + link, thẻ đối tác (đăng nhập), rồi danh sách món được cấp
   return (
-    <Page className="s-pg s-form b-form" title={isNew ? 'Đối tác mới' : 'Sửa đối tác'} onBack={onBack}
+    <Page className="s-pg s-form b-form" onBack={onBack}
       footer={<div style={{ display: 'flex', gap: 8 }}>{!isNew && <Btn kind="danger" onClick={remove} disabled={busy}>Xóa đối tác</Btn>}<Btn onClick={save} disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu lại'}</Btn></div>}>
       <div className="b-card">
         <label className="b-line"><span>Số điện thoại</span>
