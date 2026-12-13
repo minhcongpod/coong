@@ -83,7 +83,8 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
   useEffect(() => { if (track) { clearTimeout(closeTimer.current); setOpenId(track.id); } }, [track]);
 
   const all = orders.filter((o) => filter === 'all' || o.status === filter);
-  const [list, more] = useMore(all, filter);
+  // 10 đơn một lần; bấm Xem thêm hiện 10 đơn tiếp, hết đơn đã tải thì tải đơn cũ hơn từ máy chủ
+  const [list, more, showMore] = useMore(all, filter, 10, true);
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
   const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
@@ -164,8 +165,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
             </React.Fragment>
           );
         })}
-        {more}
-        {!more && older && <OlderBtn busy={loadingOld} onClick={moreOld} />}
+        {more ? <OlderBtn onClick={showMore} /> : older && <OlderBtn busy={loadingOld} onClick={() => { moreOld(); showMore(); }} />}
         {list.length === 0 && (orders.length === 0 && !loading ? (
           <div className="a-empty">
             <div className="eico"><Sym id="i-list" size={44} /></div>
