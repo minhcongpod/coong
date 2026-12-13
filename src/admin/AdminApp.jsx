@@ -435,7 +435,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   }), [scoped, users]);
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
-  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: branch ? () => setTab('history') : () => setNotif(true), onPay: openClaim, branch };
+  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch };
 
   return (
     <>

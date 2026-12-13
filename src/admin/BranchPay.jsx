@@ -39,10 +39,10 @@ export function PayFields({ value, onChange }) {
     <div className="b-card">
       <div className="b-qr">
         <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
-          {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <Icon n="upload" size={30} />}
+          {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <Icon n="plus" size={30} />}
         </button>
-        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Upload QR'}</small>
-          <small className="b-hint">PNG, JPG hoặc WebP · tối đa 600 × 600 px (ảnh lớn tự thu nhỏ)</small>
+        <div className="b-qrt"><b>QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Upload QR'}</small>
+          <small className="b-hint">JPG, PNG • 600x600px</small>
           {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
       </div>
