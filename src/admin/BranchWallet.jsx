@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
 import { watchBranchTx } from '../db';
-import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept } from './ui.jsx';
+import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useMore } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import { AddTx, Unpaid, txLines, groupLabel, SummaryIcon } from './WalletTab.jsx';
 const Summary = lazy(() => import('./Summary.jsx'));
@@ -53,6 +53,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
     ...(filter === 'expense' ? [] : paidRows),
     ...(filter === 'expense' ? [] : pendRows),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
+  const [shown, more] = useMore(list, filter);
 
   // Tổng kết: chỉ đơn và sổ thu chi của đối tác
   if (page === 'summary') return <Suspense fallback={null}><Summary branch orders={orders} txs={txs} users={users} onBack={() => setPage(null)} /></Suspense>;
@@ -103,11 +104,11 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
         </div>
         <div className="w-sticky"><Seg items={[['all', 'Tất cả'], ['income', 'Thu'], ['expense', 'Chi']]} value={filter} onChange={setFilter} /></div>
         <div className="w-list">
-          {list.map((t, i) => {
+          {shown.map((t, i) => {
             const inc = t.type === 'income';
             const d = timeOf(t);
             const g = groupLabel(d);
-            const head = i === 0 || g !== groupLabel(timeOf(list[i - 1]));
+            const head = i === 0 || g !== groupLabel(timeOf(shown[i - 1]));
             if (t.pending) {
               return (
                 <React.Fragment key={t.id}>
@@ -137,6 +138,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
               </React.Fragment>
             );
           })}
+          {more}
         </div>
         {list.length === 0 && <Empty icon="wallet" title="Chưa có khoản nào" text="Bấm + để ghi khoản thu hoặc chi." />}
       </div>

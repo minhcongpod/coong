@@ -2173,6 +2173,20 @@ function ago(d){
   if (sameDay(d, new Date())) return `Hôm nay, ${hm(d)}`;
   return `${dmy(d)}, ${hm(d)}`;
 }
+/* danh sách dài: hiện 10 mục, kéo tới cuối thì tải thêm 10 (tổng số liệu vẫn tính từ cả danh sách) */
+function lazyList(el, arr, add, step = 10){
+  let n = 0, io = null, want = el._cnt || step;   /* làm mới giữa chừng (đơn đổi trạng thái) thì giữ số mục đã tải */
+  const mark = document.createElement('div'); mark.style.height = '1px'; mark.setAttribute('aria-hidden', 'true');
+  const more = () => {
+    for (const end = Math.min(want, arr.length); n < end; n++) add(arr[n], arr[n - 1]);
+    el._cnt = n; want = n + step;
+    if (mark.parentNode) mark.remove();
+    if (n < arr.length) { el.appendChild(mark); io.unobserve(mark); io.observe(mark); }
+  };
+  if (el._lazy) el._lazy.disconnect();
+  io = el._lazy = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(); }, {rootMargin:'240px'});
+  more();
+}
 const hlist = $('#hlist');
 let hFilter = 'all';
 /* the white pill follows the chosen filter, whose width depends on its label */
@@ -2182,10 +2196,9 @@ function renderHistory(){
   renderLast();
   hlist.innerHTML = '';
   const shown = orders.filter(hMatch);
-  let lastWk = '';
-  shown.forEach(o => {
+  lazyList(hlist, shown, (o, prev) => {
     const wk = weekLabel(o.at);
-    if (wk !== lastWk) { lastWk = wk; const h = document.createElement('div'); h.className = 'hsec'; h.textContent = wk; hlist.appendChild(h); }
+    if (!prev || wk !== weekLabel(prev.at)) { const h = document.createElement('div'); h.className = 'hsec'; h.textContent = wk; hlist.appendChild(h); }
     const r = document.createElement('button'); r.className = 'hrow';
     r.innerHTML = `<div class="t"><span class="n"><b></b></span><span class="st ${o.status}">${ST[o.status]}</span></div><div class="t"><span class="hp"><svg class="${o.paid ? 'paid' : 'due'}"><use href="#${o.paid ? 'i-paid' : 'i-due'}"/></svg>${fmt(oTotal(o))}</span><small>${listWhen(o.at)}</small></div>`;
     r.querySelector('.n b').textContent = oSummary(o);
@@ -2203,7 +2216,7 @@ $('#hGo').addEventListener('click', () => showTab(0));
 $$('#hSeg button').forEach((b, k) => b.addEventListener('click', () => {
   hFilter = b.dataset.f; $$('#hSeg button').forEach(x => x.classList.toggle('on', x === b));
   hPill();
-  renderHistory(); hlist.scrollTop = 0;
+  hlist._cnt = 0; renderHistory(); hlist.scrollTop = 0;
   $$('.hrow', hlist).forEach((r, j) => r.animate([{opacity:0, transform:'translateY(10px)'},{opacity:1, transform:'none'}], {duration:T(360), delay:T(j*30), easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'}));
 }));
 
@@ -2388,8 +2401,8 @@ const seenSet = () => { try { return new Set(JSON.parse(store.get(seenKey()) || 
 /* one notification per order, for its latest status; a status that changes while the app is open pops a toast */
 function syncNotifs(prev){
   const seen = seenSet();
-  notifs = orders.slice(0, 30).map(o => { const [title, body] = NT[o.status](o), key = o.id + ':' + o.status;
-    return {title, body, at:o.at, read:seen.has(key), order:o.code, kind:o.status, key}; });
+  notifs = orders.map((o, i) => { const [title, body] = NT[o.status](o), key = o.id + ':' + o.status;
+    return {title, body, at:o.at, read:i >= 30 || seen.has(key), order:o.code, kind:o.status, key}; });
   if (!orders.length) notifs = [{title:'Chào bạn mới!', body:'Vuốt thẻ để chọn ly, giữ nút + để thêm nhanh nhiều ly.', at:new Date(), read:true, kind:'info'}];
   renderNotifs();
   if (!prev) return;
@@ -2401,7 +2414,7 @@ function notifyPop(title){
 }
 function renderNotifs(){
   nlist.innerHTML = '';
-  notifs.forEach(n => {
+  lazyList(nlist, notifs, n => {
     const r = document.createElement('button'); r.className = `nrow ${n.kind}${n.read ? '' : ' new'}`;
     r.innerHTML = `<span class="ni"><svg><use href="#${n.kind === 'info' ? 'i-star' : n.kind === 'cancel' ? 'i-x' : 'i-cup'}"/></svg></span><div><b></b><small>${ago(n.at)}</small></div>`;
     $('b', r).textContent = n.title;

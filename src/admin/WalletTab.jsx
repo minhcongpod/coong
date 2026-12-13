@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'rea
 import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft, useMore } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 const Summary = lazy(() => import('./Summary.jsx'));
 
@@ -184,6 +184,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
     ...txs.filter((t) => (filter === 'all' || t.type === filter) && !(t.orderId && unpaidIds.has(t.orderId))),
     ...(filter === 'expense' ? [] : pending),
   ].sort((x, y) => String(y.createdAt || '').localeCompare(String(x.createdAt || '')));
+  const [shown, more] = useMore(list, filter);
 
   if (page === 'summary') return <Suspense fallback={null}><Summary orders={orders} txs={txs} users={users} onBack={() => setPage(null)} /></Suspense>;
   if (page === 'unpaid') return <Unpaid orders={unpaid} confirmed={confirmed} onOpen={onOpenOrder} onBack={() => setPage(null)} />;
@@ -243,11 +244,11 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
         </div>
         <div className="w-sticky"><Seg items={[['all', 'Tất cả'], ['income', 'Thu'], ['expense', 'Chi']]} value={filter} onChange={setFilter} /></div>
         <div className="w-list">
-        {list.map((t, i) => {
+        {shown.map((t, i) => {
           const inc = t.type === 'income';
           const d = timeOf(t);
           const g = groupLabel(d);
-          const head = i === 0 || g !== groupLabel(timeOf(list[i - 1]));
+          const head = i === 0 || g !== groupLabel(timeOf(shown[i - 1]));
           if (t.pending) {
             return (
               <React.Fragment key={t.id}>
@@ -278,6 +279,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
             </React.Fragment>
           );
         })}
+        {more}
         </div>
         {list.length === 0 && <Empty icon="wallet" title="Chưa có khoản nào" text="Bấm Thu hoặc Chi để ghi." />}
       </div>
