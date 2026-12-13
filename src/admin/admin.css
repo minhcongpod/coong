@@ -692,7 +692,7 @@ label.nd-group{position:relative}
 .nd-item{gap:8px}
 .nd-item>span{flex:1}
 .nd-item input{flex:1;text-align:left;font-weight:700}
-.nd-item input.nd-price{flex:none;width:96px;text-align:right;color:var(--mute)}
+.nd-item input.nd-price{flex:none;width:96px;text-align:right;color:#fff}
 .nd-item small{font-size:18px;color:var(--mute);font-weight:500}
 .nd-ic{flex:none;width:20px;height:20px}
 .nd-x{flex:none;width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0}
