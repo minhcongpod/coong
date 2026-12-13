@@ -698,7 +698,7 @@ label.nd-group{position:relative}
 .nd-x{flex:none;width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0}
 .nd-additem{color:#fff}
 .nd-sugg{display:flex;flex-wrap:wrap;gap:8px}
-.nd-sugg button{height:36px;padding:0 14px;border-radius:100px;background:var(--s10);color:#fff;font-size:14px;font-weight:700;border:0}
+.nd-sugg button{height:40px;padding:0 16px;border-radius:100px;background:var(--s10);color:#fff;font-size:16px;font-weight:700;border:0}
 
 /* Nền: chỉ up ảnh dọc */
 .nd-shead{display:flex;flex-direction:column;gap:8px}.nd-shead h3{line-height:30px}
