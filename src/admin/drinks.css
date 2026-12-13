@@ -66,7 +66,7 @@
 .dr-detail[data-id=nau] .back,.dr-detail[data-id=nau] .cartbtn,.dr-detail[data-id=bac] .back,.dr-detail[data-id=bac] .cartbtn{top:24px}
 .dr .dtitle{left:27px;top:94px;font-size:44px;line-height:46px;font-weight:700;color:var(--title);margin:0}
 .dr .opts{left:27px;top:159px;display:flex;flex-direction:column}
-.dr .opts.scroll{overflow-y:auto;overflow-x:visible;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-right:12px;padding-bottom:10px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+.dr .opts.scroll{overflow-y:auto;overflow-x:visible;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-right:12px;padding-left:16px;margin-left:-16px;padding-bottom:10px;-webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
 .dr .opts.scroll::-webkit-scrollbar{display:none}
 .dr .opts.scroll.end{-webkit-mask-image:none;mask-image:none}
 .dr .opts.scroll.down{-webkit-mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 24px,#000 calc(100% - 14px),transparent)}
