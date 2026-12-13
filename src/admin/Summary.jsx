@@ -218,6 +218,10 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
     });
     const custs = [...cm.values()].sort((a, b) => b.cups - a.cups || b.paid - a.paid).slice(0, 10);
     const cats = branch ? branchCats(cur.ex) : CATS.map(([name, color], i) => ({ name, color, v: sum(cur.ex.filter((t) => catOf(t) === i), (t) => t.amount) }));
+    // so với tháng trước, theo từng nhóm chi phí
+    const pc = branch ? branchCats(prev.ex) : CATS.map(([name], i) => ({ name, v: sum(prev.ex.filter((t) => catOf(t) === i), (t) => t.amount) }));
+    const pm = new Map(pc.map((c) => [c.name.toLowerCase(), c.v]));
+    cats.forEach((c) => { c.pv = pm.get(c.name.toLowerCase()) || 0; });
     return { cur, prev, series, prevSeries, drinks, custs, cats };
   }, [orders, txs, users, base, branch]);
 
@@ -302,6 +306,7 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
         <h2 className="tk-h">Chi phí</h2>
         <Num v={cur.exp} f={(x) => fmt(x)} className="tk-mid2" />
         <span className="tk-mute">chiếm <Num v={ratio} f={(x) => Math.round(x) + '%'} /> doanh thu</span>
+        <Delta pct={deltaOf(cur.exp, prev.exp)} invert label="so với tháng trước" />
         {/* thanh dài = doanh thu; mỗi nhóm chi phí chiếm phần tương ứng, phần còn lại (lợi nhuận) để trống */}
         <div className="tk-stack">
           {cats.map((c, i) => <span key={c.name + i} style={{ flexGrow: ready && cur.exp ? c.v : 0, background: c.color, transitionDelay: `${i * 90}ms` }} />)}
@@ -312,6 +317,7 @@ export default function Summary({ orders, txs, users, onBack, branch }) {
           <div key={c.name + i} className="tk-cat">
             <i style={{ background: c.color }} />
             <span className="grow">{c.name}</span>
+            {(c.v || c.pv) ? <span className="tk-catd"><Delta pct={deltaOf(c.v, c.pv)} invert /></span> : null}
             <Num v={c.v} f={(x) => fmt(x)} className="tk-catv" />
             <span className="tk-mute tk-pct">{cur.exp ? Math.round((c.v / cur.exp) * 100) : 0}%</span>
           </div>
