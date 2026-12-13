@@ -992,7 +992,9 @@ const DRINKS = [
 DRINKS.forEach(d => { if (d.xmas) { d.card = `${d.cardShade},${d.photo} ${d.posCard} no-repeat #ac0b0b`; d.bg = `${d.bgShade},${d.photo} ${d.posDet} no-repeat #ac0b0b`; } });
 let N = DRINKS.length; const FRAMES = 24;
 /* ảnh cốc của món: món có sẵn nằm ở /{id}.webp, món tự thêm mang ảnh riêng */
-const imgOf = d => (d && d.img) || (d && d.custom ? '' : `/${d ? d.id : 'den'}.webp`);
+/* file trong public/: bản build đổi sang /v/{mã}/tên để máy nhớ lâu (xem vite.config.js) */
+const pub = n => (window.__V && window.__V[n]) || '/' + n;
+const imgOf = d => (d && d.img) || (d && d.custom ? '' : pub(`${d ? d.id : 'den'}.webp`));
 /* món chủ quán tự thêm: menu/{id} có look (ảnh cốc, nền 2 màu hoặc ảnh, chữ sáng/tối) và opts (size, nóng, ngọt, sữa) */
 const TONE = {
   light:{card:{'--t':'#fff','--ib':'rgba(255,255,255,.15)','--ic':'#fff','--pb':'#fff'},
@@ -1408,7 +1410,7 @@ function fillDetail(i){
   if (d.custom) { detail.dataset.custom = ''; Object.entries(TONE[d.tone].det).forEach(([k, v]) => detail.style.setProperty(k, v)); detail.style.setProperty('--dbg', d.bg); } else delete detail.dataset.custom;
   restartBgFx();
   $('#dTitle').textContent = d.name;
-  spin.style.backgroundImage = `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(d)})`; spin.setAttribute('aria-label', d.name);
+  spin.style.backgroundImage = `url(${d.detailImg ? pub(`${d.detailImg}.webp`) : imgOf(d)})`; spin.setAttribute('aria-label', d.name);
   sizeSpin();
   setFrame(0);
   qty = 1; Object.keys(opts).forEach(k => opts[k] = 0); opts.g = (d.groups || []).map(() => 0);

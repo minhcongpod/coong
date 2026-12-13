@@ -1,6 +1,6 @@
 import { createPortal, flushSync } from 'react-dom';
 import React, { useRef, useEffect, useLayoutEffect, useState, forwardRef, useImperativeHandle } from 'react';
-import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf, groupsOf, gExtra, opExtra } from './ui.jsx';
+import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf, pub, groupsOf, gExtra, opExtra } from './ui.jsx';
 import './drinks.css';
 
 // Trang chủ (3 thẻ đồ uống) và màn chi tiết: bê nguyên từ app khách, kể cả hiệu ứng.
@@ -51,7 +51,7 @@ export const drinkOf = (m) => {
   const meta = o && k ? { ...base, ov: true, noSize: !o.size, noHot: !o.hot, sweet: !!o.sweet, milk: !!o.milk } : base;
   return { m, id: k || 'den', known: !!k, meta };
 };
-export const imgOf = (it) => it.meta.img || `/${it.id}.webp`;
+export const imgOf = (it) => it.meta.img || pub(`${it.id}.webp`);
 
 const rootRect = () => document.querySelector('.a-device').getBoundingClientRect();
 const untransformedRect = (el) => { const p = el.style.transform; el.style.transform = 'none'; const r = el.getBoundingClientRect(); el.style.transform = p; return r; };
@@ -665,7 +665,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
             <div className="opt" data-a="left" data-g={gi} key={'g' + gi}><label>{g.name}</label><div>{g.items.map((it, j) => { const on = ((o.g || [])[gi] || 0) === j; return <button key={j} className={`chip wide${on ? ' on' : ''}${j ? ' val' : ''}`} aria-pressed={on} aria-label={`${g.name} ${it.name}`} onClick={(e) => { e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' }); setO((x) => { const a = (x.g || []).slice(); a[gi] = j; return { ...x, g: a }; }); }}>{it.name}</button>; })}</div></div>
           ))}
         </div>
-        <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
+        <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? pub(`${d.detailImg}.webp`) : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
         <button className="abs circ pm minus" data-a="l" aria-label="Giảm" {...minus.current}><Sym id="i-minus" size={32} /></button>
         <button className="abs circ pm plus" data-a="r" aria-label="Tăng" {...plus.current}><Sym id="i-plus" size={32} /></button>
         <div className="abs qty" data-k="qty" data-a="up" ref={qtyBox} dangerouslySetInnerHTML={{ __html: '<span>01</span>' }} />

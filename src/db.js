@@ -152,8 +152,9 @@ export const watchOrders = (phone, isAdmin, cb, onError) => {
 
 // App chủ quán không tải hết đơn từ trước tới nay: chỉ đơn từ ngày `since` trở đi (since rỗng = tất cả),
 // cộng mọi đơn chưa thanh toán và đơn đang chờ dù cũ bao lâu (để công nợ, thông báo luôn đủ).
-export const watchShopOrders = (since, cb, onError) => {
-  const ref = collection(db, 'orders'), parts = [{}, {}, {}], got = [false, false, false];
+// slug: app đối tác, chỉ đơn có món của đối tác đó (cần chỉ mục ghép trong firestore.indexes.json)
+export const watchShopOrders = (since, cb, onError, slug) => {
+  const ref = slug ? query(collection(db, 'orders'), where('branches', 'array-contains', slug)) : collection(db, 'orders'), parts = [{}, {}, {}], got = [false, false, false];
   const emit = () => {
     if (!got.every(Boolean)) return;
     const all = new Map();
@@ -169,9 +170,10 @@ export const watchShopOrders = (since, cb, onError) => {
   return () => subs.forEach((u) => u && u());
 };
 // Ngày của đơn mới nhất trước `since` (null = không còn đơn cũ hơn), để nút Xem thêm biết lùi tới đâu
-export const lastOrderBefore = async (since) => {
+export const lastOrderBefore = async (since, slug) => {
   if (!since) return null;
-  const snap = await getDocs(query(collection(db, 'orders'), where('createdAt', '<', since), orderBy('createdAt', 'desc'), limit(1)));
+  const ref = slug ? query(collection(db, 'orders'), where('branches', 'array-contains', slug)) : collection(db, 'orders');
+  const snap = await getDocs(query(ref, where('createdAt', '<', since), orderBy('createdAt', 'desc'), limit(1)));
   return snap.empty ? null : snap.docs[0].data().createdAt || null;
 };
 

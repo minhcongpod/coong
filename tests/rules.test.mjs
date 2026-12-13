@@ -307,6 +307,9 @@ await t('admin ghi đè ảnh món (khôi phục)', assertSucceeds(setDoc(doc(ad
 await t('admin lọc đơn theo ngày', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('createdAt', '>=', '2026-01-01')))));
 await t('admin lọc đơn chưa thanh toán', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('paid', '==', false)))));
 await t('admin lọc đơn đang chờ', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('status', '==', 'pending')))));
+await t('đối tác lọc đơn của mình theo ngày', assertSucceeds(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'moc'), where('createdAt', '>=', '2026-01-01')))));
+await t('đối tác lọc đơn chưa thanh toán của mình', assertSucceeds(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'moc'), where('paid', '==', false)))));
+await t('đối tác không lọc đơn của đối tác khác', assertFails(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'tra'), where('createdAt', '>=', '2026-01-01')))));
 await t('khách không lọc đơn của mọi người theo ngày', assertFails(getDocs(query(collection(aDb, 'orders'), where('createdAt', '>=', '2026-01-01')))));
 
 console.log(`\n${pass} ok, ${fail} fail`);

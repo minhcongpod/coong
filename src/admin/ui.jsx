@@ -74,7 +74,9 @@ const OPTS = new Map(); // món có sẵn mà chủ quán đã bật/tắt lựa
 export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k && !['den', 'nau', 'bac', 'cacao', 'camcha'].includes(k)) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
 export const customOf = (kind) => CUSTOM.get(kind);
 const KNOWN = ['den', 'nau', 'bac', 'cacao', 'camcha'];
-export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? `/${kind}.webp` : '');
+// Đường dẫn file trong public/: bản build đổi sang /v/{mã}/tên (máy nhớ lâu, đổi ảnh thì mã đổi); chạy dev thì giữ /tên
+export const pub = (n) => (window.__V && window.__V[n]) || '/' + n;
+export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? pub(`${kind}.webp`) : '');
 // tuỳ chọn của từng món: size, nóng/lạnh, ngọt, cafe, sữa
 export const flagsOf = (kind) => {
   const c = CUSTOM.get(kind);

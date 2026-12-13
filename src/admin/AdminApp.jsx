@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
 import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
-import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchShopOrders, lastOrderBefore, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates, moveMenuImages } from '../db';
+import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchDevice, unlockDevice, lockDevice, watchShopOrders, lastOrderBefore, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates, moveMenuImages } from '../db';
 import './admin.css';
 import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText, setCustomMenu, clearKept } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
@@ -391,7 +391,6 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const subs = branch0 ? [
       // đối tác: chỉ đơn có món của đối tác, không có sổ thu chi của quán
       watchMenu((m) => { got.current.menu = true; setCustomMenu(m); setMenu(m); }, fail),
-      watchBranchOrders(branch0.slug, setOrders, fail),
       watchUsers(setUsers, fail),
       watchShop((s) => { got.current.shop = true; setShop(s); }, fail),
       watchBranch(branch0.slug, (b) => b && setBranchLive(b), fail),
@@ -404,12 +403,14 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     return () => subs.forEach((u) => u && u());
   }, [toast]);
 
+  // Đơn: chủ quán và đối tác đều chỉ tải đơn gần đây (đối tác lọc theo món của mình).
+  // Truy vấn của đối tác cần chỉ mục ghép; chỉ mục chưa có (failed-precondition) thì quay về tải hết như trước.
   useEffect(() => {
-    if (branch0) return undefined;
-    const fail = (e) => toast(errText(e));
-    const stop = watchShopOrders(since, (os) => { setOrders(os); setLoadedSince(since); }, fail);
+    const slug = branch0 ? branch0.slug : undefined;
+    const fail = (e) => { if (slug && since && e && e.code === 'failed-precondition') setSince(''); else toast(errText(e)); };
+    const stop = watchShopOrders(since, (os) => { setOrders(os); setLoadedSince(since); }, fail, slug);
     let live = true;
-    lastOrderBefore(since).then((v) => live && setOlder(v)).catch(() => live && setOlder(null));
+    lastOrderBefore(since, slug).then((v) => live && setOlder(v)).catch(() => live && setOlder(null));
     return () => { live = false; stop(); };
   }, [since, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -469,14 +470,14 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
   const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
-    need: branch ? () => {} : need, ordersFrom: branch ? '' : (loadedSince === since ? since : null), older: !branch && !!older, moreOld, loadingOld: !branch && loadedSince !== since };
+    need, ordersFrom: loadedSince === since ? since : null, older: !!older, moreOld, loadingOld: loadedSince !== since };
 
   return (
     <>
       {veil && <Splash out={ready} />}
       <div className="a-tab" ref={(e) => { panes.current.order = e; }} hidden={tab !== 'order' && leaving !== 'order'}><OrderTab {...data} dive={dive} onTrack={(id) => { setTrack({ id, n: Date.now() }); setTab('history'); }} /></div>
       <div className="a-tab" ref={(e) => { panes.current.history = e; }} hidden={tab !== 'history' && leaving !== 'history'}><HistoryTab {...data} track={track} onClose={() => { const t = backTo.current; backTo.current = null; if (t) { setTab(t); return true; } return false; }} onGoOrder={() => setTab('order')} /></div>
-      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}>{branch ? <BranchWallet {...data} branch={branch} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} /> : <WalletTab {...data} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} />}</div>
+      <div className="a-tab" ref={(e) => { panes.current.wallet = e; }} hidden={tab !== 'wallet' && leaving !== 'wallet'}>{branch ? <BranchWallet {...data} branch={branch} active={tab === 'wallet'} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} /> : <WalletTab {...data} focus={payFocus} onOpenOrder={(id) => { backTo.current = 'wallet'; setTrack({ id, n: Date.now() }); setTab('history'); }} />}</div>
       <div className="a-tab" ref={(e) => { panes.current.settings = e; }} hidden={tab !== 'settings' && leaving !== 'settings'}><SettingsTab {...data} adminPhone={adminPhone} onLogout={onLogout} /></div>
       {notif && (
         <div className="a-tab a-over">
