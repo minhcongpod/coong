@@ -11,7 +11,7 @@ const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, STATUS, isLive, useUI, errText, BellBtn, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Seg, fmt, hm, dmy, timeOf, phoneText, payLabel, payState, orderCode, kindOf, cupOf, STATUS, isLive, useUI, errText, BellBtn, useKept } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -60,8 +60,9 @@ export const tellCustomer = async (o, patch, refunded = 0, branch = null) => {
 // Option của món (size / nóng-lạnh / ngọt / cafe) khi khác mặc định L / Lạnh / 100 ngọt / 100 cafe, để pha không nhầm
 const optOf = (x) => {
   const k = x.drink || kindOf(x.name), clean = (v) => String(v || '').replace(/%/g, '');
-  if (k === 'camcha') return [x.milk || 'Sữa tươi', clean(x.sweetness) || '100 ngọt'];
-  return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : [])];
+  const ex = x.extras ? String(x.extras).split(', ') : []; // nhóm lựa chọn tự đặt
+  if (k === 'camcha') return [x.milk || 'Sữa tươi', clean(x.sweetness) || '100 ngọt', ...ex];
+  return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : []), ...ex];
 };
 const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'], camcha: ['Sữa tươi', '100 ngọt'] };
 // Chỉ liệt kê phần khác mặc định; đơn nhiều món thì thêm tên món phía trước
@@ -317,13 +318,13 @@ function OrderDetail({ o, onBack, users, branch }) {
           const kind = x.drink || kindOf(x.name);
           return (
             <div key={i} className="o-item">
-              <span className="o-thumb">{kind ? <img src={`/${kind}.webp`} alt="" /> : <Sym id="i-cup" size={22} />}</span>
+              <span className="o-thumb">{cupOf(kind) ? <img src={cupOf(kind)} alt="" /> : <Sym id="i-cup" size={22} />}</span>
               <span className="grow" style={{ minWidth: 0 }}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                   <b className="a-t">{qtyText(x.quantity || 1)} x {x.name}</b>
                   <b className="a-t a-num">{fmt(x.price * (x.quantity || 1))}</b>
                 </span>
-                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, (x.drink || kindOf(x.name)) === 'bac' && x.ice].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
+                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, (x.drink || kindOf(x.name)) === 'bac' && x.ice, x.extras].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
               </span>
             </div>
           );

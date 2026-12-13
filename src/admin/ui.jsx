@@ -50,7 +50,40 @@ export const kindOf = (name) => {
   return n.includes('bạc') ? 'bac' : n.includes('đen') ? 'den' : n.includes('nâu') ? 'nau' : /ca ?cao/.test(n) ? 'cacao' : /cam ?cha|matcha/.test(n) ? 'camcha' : '';
 };
 // Món trong menu: ưu tiên kind lưu khi chủ quán đổi tên, không thì khớp theo tên
+// nhóm lựa chọn chủ quán tự đặt trên món (menu/{id}.groups): o.g là chỉ số lựa chọn trong từng nhóm
+export const groupsOf = (m) => (m && Array.isArray(m.groups) ? m.groups.filter((g) => g && g.name && Array.isArray(g.items) && g.items.length) : []);
+export const gPick = (groups, o) => (groups || []).map((g, i) => g.items[((o && o.g) || [])[i] || 0] || g.items[0]);
+export const gExtra = (groups, o) => gPick(groups, o).reduce((n, it) => n + ((it && it.price) || 0), 0);
+export const gText = (groups, o) => gPick(groups, o).map((it) => it && it.name).filter(Boolean);
+// giá cộng thêm của lựa chọn có sẵn (menu/{id}.optPrice): hot [Lạnh, Nóng], sweet [100, 50, 0]
+export const opExtra = (p, o) => { if (!p || !o) return 0; const sw = o.sweet === 50 ? 1 : o.sweet === 1 ? 2 : 0;
+  return (Number((p.hot || [])[o.hot ? 1 : 0]) || 0) + (Number((p.sweet || [])[sw]) || 0); };
 export const kindOfItem = (m) => (m && m.kind) || kindOf(m && m.name);
+// Món chủ quán tự thêm (Quản lý menu → Thêm món mới): menu/{id} có kind riêng, look (ảnh cốc, nền) và opts (size, nóng, ngọt, sữa).
+// Ảnh lưu dạng data URL trong Firestore, đổi sang blob URL một lần cho gọn.
+const blobs = new Map();
+export const blobOf = (s) => {
+  if (!s || !s.startsWith('data:')) return s || '';
+  if (blobs.has(s)) return blobs.get(s);
+  let u = s;
+  try { const [h, b] = s.split(','), bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); u = URL.createObjectURL(new Blob([a], { type: h.slice(5).split(';')[0] })); } catch (e) { /* giữ data URL */ }
+  blobs.set(s, u); return u;
+};
+const CUSTOM = new Map();
+const OPTS = new Map(); // món có sẵn mà chủ quán đã bật/tắt lựa chọn
+export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k && !['den', 'nau', 'bac', 'cacao', 'camcha'].includes(k)) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
+export const customOf = (kind) => CUSTOM.get(kind);
+const KNOWN = ['den', 'nau', 'bac', 'cacao', 'camcha'];
+export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? `/${kind}.webp` : '');
+// tuỳ chọn của từng món: size, nóng/lạnh, ngọt, cafe, sữa
+export const flagsOf = (kind) => {
+  const c = CUSTOM.get(kind);
+  if (c) return { custom: true, sweet: !!c.opts.sweet, cafe: kind === 'bac', milk: !!c.opts.milk, size: !!c.opts.size, hot: !!c.opts.hot };
+  const o = OPTS.get(kind);
+  if (o) return { ov: true, sweet: !!o.sweet, cafe: kind === 'bac', milk: !!o.milk, size: !!o.size, hot: !!o.hot };
+  const milk = kind === 'camcha';
+  return { sweet: kind === 'nau' || kind === 'bac' || kind === 'cacao' || kind === 'camcha', cafe: kind === 'bac', milk, size: !milk, hot: !milk };
+};
 export const timeOf = (rec) => (rec.createdAt ? new Date(rec.createdAt) : null);
 export const hm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const dmy = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
