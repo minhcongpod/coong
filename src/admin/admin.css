@@ -664,7 +664,7 @@ button.a-card:active{transform:scale(.97)}
 .nd-eye svg{width:26px;height:26px}
 .nd-prev{position:absolute;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:24px 24px 0;overflow:hidden;animation:ndfade .2s ease-out}
 .nd-prev .o-head>*,.nd-prev .homesnow,.nd-prev .dr-music,.nd-prev .dots,.nd-prev .glint,.nd-prev .snowpile{visibility:hidden}
-.nd-prev .nd-pvx{position:absolute;top:24px;right:24px;z-index:80;color:#fff}
+.nd-prev .nd-pvx{position:absolute;top:24px;right:24px;margin:0;z-index:80;color:#fff}/* y như nút X trang Thông báo / Giỏ hàng */
 
 .nd-pg .a-back{margin-bottom:0}
 .nd-pg .a-body{margin-top:16px;gap:16px}

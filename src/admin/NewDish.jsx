@@ -206,12 +206,12 @@ export default function NewDish({ dish, shop, onBack }) {
         <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>
       </Page>
 
-      {pvItems && document.querySelector('.a-device') && createPortal(
+      {pvItems && document.querySelector('.a-stage') && createPortal(
         <div className="nd-prev">
           <DrinkHome ref={homeRef} items={pvItems} count={0} unread={0} onCart={() => {}} onBell={() => {}} onOpen={() => setPrev(0)} startId={pvItems[0].id} />
           {prev === 0 && <DrinkDetail item={pvItems[0]} index={0} items={pvItems} onIndex={() => {}} home={homeRef.current} count={0} onClose={() => setPrev('home')} onCart={() => {}} onAdd={() => {}} onBuy={() => {}} />}
-          {prev === 'home' && <button type="button" className="o-bag nd-pvx" onClick={() => setPrev(null)} aria-label="Đóng xem trước"><Sym id="i-close" size={24} /></button>}
-        </div>, document.querySelector('.a-device'))}
+          {prev === 'home' && <button type="button" className="a-back nd-pvx" onClick={() => setPrev(null)} aria-label="Đóng xem trước"><Sym id="i-close" size={28} /></button>}
+        </div>, document.querySelector('.a-stage'))}
       <input ref={cupIn} type="file" accept="image/png,image/webp,image/*" hidden onChange={pickCup} />
       <input ref={bgIn} type="file" accept="image/*" hidden onChange={pickBg} />
       {sheet && (
