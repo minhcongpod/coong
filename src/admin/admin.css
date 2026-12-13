@@ -409,7 +409,7 @@ button.a-card:active{transform:scale(.97)}
 .s-pg .a-back{margin-bottom:16px}
 .s-pg .a-title{line-height:normal}
 .s-pg .a-body{margin-top:16px}
-.s-pg.s-shop .a-body{margin-top:8px}
+.s-pg.s-shop .s-list{margin-top:0}/* cách tiêu đề như Quản lý menu */
 .s-pg .a-foot .a-btn{height:52px;font-size:18px}
 .s-dishcard{flex:none;display:flex;align-items:center;gap:16px;padding:16px 24px;border-radius:32px;background:var(--s10);cursor:pointer}
 .s-thumb{flex:none;width:50px;height:50px;border-radius:62.5px;background:var(--s10);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;padding-top:7.5px;box-sizing:border-box}
