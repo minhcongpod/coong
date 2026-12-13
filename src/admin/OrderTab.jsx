@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, useUI, errText, shopClosed, useKept } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -46,10 +46,10 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
     try { shop.startDrink ? localStorage.setItem('coong-start', shop.startDrink) : localStorage.removeItem('coong-start'); } catch (e) {}
   }, [shop.startDrink, shop]);
   const { toast } = useUI();
-  const [customer, setCustomer] = useState(null);
-  const [lines, setLines] = useState([]); // { menuId, name, kind, price, extra, qty, o }
-  const [page, setPage] = useState(null); // { detail } | cart | pay | pick | newCustomer | { edit } | { done } | notif
-  const [pay, setPay] = useState('debt');
+  const [customer, setCustomer] = useKept('o-customer', null);
+  const [lines, setLines] = useKept('o-lines', []); // { menuId, name, kind, price, extra, qty, o }
+  const [page, setPage] = useKept('o-page', null, (p) => (typeof p === 'string' && ['cart', 'pay', 'pick', 'notif'].includes(p)) || (p && typeof p.detail === 'number') ? p : null); // { detail } | cart | pay | pick | newCustomer | { edit } | { done } | notif
+  const [pay, setPay] = useKept('o-pay', 'debt');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState(-1); // dòng đang chỉnh trong giỏ

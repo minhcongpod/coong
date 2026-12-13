@@ -266,3 +266,13 @@ export const setTheme = (id) => {
   window.dispatchEvent(new Event('coong-theme'));
 };
 if (typeof document !== 'undefined') document.documentElement.dataset.theme = getTheme();
+
+// F5 giữ nguyên trang đang mở: state nhớ trong sessionStorage (đóng tab hoặc đăng xuất thì bỏ).
+// pack(v) trả về giá trị cần lưu (hoặc null để không lưu).
+const KEPT = 'coong-admin-keep-';
+export const clearKept = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} };
+export function useKept(key, init, pack = (v) => v) {
+  const [v, set] = useState(() => { try { const s = sessionStorage.getItem(KEPT + key); return s == null ? init : JSON.parse(s); } catch (e) { return init; } });
+  useEffect(() => { try { const p = pack(v); if (p == null) sessionStorage.removeItem(KEPT + key); else sessionStorage.setItem(KEPT + key, JSON.stringify(p)); } catch (e) {} }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [v, set];
+}
