@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { watchBranches, phoneTaken, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
 import { PayFields, cleanPay } from './BranchPay.jsx';
-import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText, useKept } from './ui.jsx';
+import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText, useKept, useDraft } from './ui.jsx';
 
 // Quản lý đối tác: chủ quán ngoài gửi món lên app bán. Mỗi đối tác có trang riêng coongcafe.web.app/admin/{slug},
 // đối tác mở link lần đầu tự tạo PIN (admin chỉ đặt lại, không xem được); đối tác chỉ thấy đơn, món và sổ thu chi của đối tác mình.
@@ -15,7 +15,7 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export default function Branches({ menu, users, adminPhone, onBack }) {
   const [list, setList] = useState(null);
-  const [page, setPage] = useKept('b-page', null, (p) => (p === 'new' ? p : null)); // 'new' | { edit: branch }
+  const [page, setPage] = useKept('b-page', null, (p) => (p === 'new' || (p && p.edit) ? p : null), 'b-'); // 'new' | { edit: branch }
   const { toast } = useUI();
   useEffect(() => watchBranches(setList, (e) => toast(errText(e))), [toast]);
 
@@ -40,12 +40,12 @@ const priceText = (m) => (typeof m.oatPrice === 'number' ? `${fmt(m.price)} · $
 function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
   const { toast, confirm } = useUI();
   const isNew = !branch;
-  const [name, setName] = useState(branch ? branch.name : '');
-  const [phone, setPhone] = useState(branch ? branch.phone || '' : '');
+  const [name, setName] = useDraft('b', 'br-name', branch ? branch.name : '');
+  const [phone, setPhone] = useDraft('b', 'br-phone', branch ? branch.phone || '' : '');
   const slug = branch ? branch.slug : slugify(name);
-  const [pay, setPay] = useState(branch ? branch.pay || {} : {});
-  const [pinSet, setPinSet] = useState(branch ? branch.pinSet !== false : false);
-  const [picked, setPicked] = useState(() => menu.filter((m) => branch && m.branch === branch.slug).map((m) => m.id));
+  const [pay, setPay] = useDraft('b', 'br-pay', branch ? branch.pay || {} : {});
+  const [pinSet, setPinSet] = useDraft('b', 'br-pinSet', branch ? branch.pinSet !== false : false);
+  const [picked, setPicked] = useDraft('b', 'br-picked', () => menu.filter((m) => branch && m.branch === branch.slug).map((m) => m.id));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 

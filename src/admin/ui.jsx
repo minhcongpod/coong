@@ -271,8 +271,16 @@ if (typeof document !== 'undefined') document.documentElement.dataset.theme = ge
 // pack(v) trả về giá trị cần lưu (hoặc null để không lưu).
 const KEPT = 'coong-admin-keep-';
 export const clearKept = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} };
-export function useKept(key, init, pack = (v) => v) {
+export const clearDrafts = (pre) => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(KEPT + 'd-' + pre)).forEach((k) => sessionStorage.removeItem(k)); } catch (e) {} };
+// drafts: giá trị đang nhập dở trong form; bỏ khi trang cha đổi sang trang khác (xem useKept, tham số draftPre)
+export function useKept(key, init, pack = (v) => v, draftPre) {
   const [v, set] = useState(() => { try { const s = sessionStorage.getItem(KEPT + key); return s == null ? init : JSON.parse(s); } catch (e) { return init; } });
-  useEffect(() => { try { const p = pack(v); if (p == null) sessionStorage.removeItem(KEPT + key); else sessionStorage.setItem(KEPT + key, JSON.stringify(p)); } catch (e) {} }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = useRef(true);
+  useEffect(() => {
+    try { const p = pack(v); if (p == null) sessionStorage.removeItem(KEPT + key); else sessionStorage.setItem(KEPT + key, JSON.stringify(p)); } catch (e) {}
+    if (draftPre && !first.current) clearDrafts(draftPre);
+    first.current = false;
+  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   return [v, set];
 }
+export const useDraft = (kp, name, init) => useKept('d-' + kp + '-' + name, init);
