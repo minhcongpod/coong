@@ -7,6 +7,8 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 // Thêm món mới / sửa món tự thêm (theo Figma "Thêm món mới"): một trang, thẻ xem trước ở trên cùng.
 // Ảnh cốc và ảnh nền thu nhỏ ngay trên máy rồi lưu thẳng vào menu/{id} (data URL), không cần kho ảnh riêng.
 
+// lựa chọn có sẵn cho món: tên trên trang, các nút khách thấy ở trang chi tiết
+const OPTS = [['size', 'Size L / XL', 'L · XL'], ['hot', 'Nóng / Lạnh', 'Lạnh · Nóng'], ['sweet', 'Ngọt 100 / 50', '100 · 50'], ['milk', 'Sữa tươi / Yến mạch', 'Sữa tươi · Yến mạch']];
 const CUP_H = 900, CUP_W = 600, BG_W = 1000, BG_H = 1700;
 const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
 const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
@@ -62,8 +64,9 @@ export default function NewDish({ dish, shop, onBack }) {
   // 5 món có sẵn (Đen, Nâu, Bạc, Cacao, Camcha) cũng sửa ở trang này: chưa đổi ảnh/nền thì giữ nguyên thiết kế gốc
   const bkind = edit && !dish.look ? kindOfItem(dish) : '', built = !!(bkind && META[bkind]);
   const F = built ? flagsOf(bkind) : null;
-  const L0 = (dish && dish.look) || {}, O = (dish && dish.opts) || (F ? { size: !!F.size, hot: !!F.hot, sweet: !!F.sweet, milk: !!F.milk } : { size: true, hot: true, sweet: true, milk: false });
+  const L0 = (dish && dish.look) || {}, O = (dish && dish.opts) || (F ? { size: !!F.size, hot: !!F.hot, sweet: !!F.sweet, milk: !!F.milk } : { size: false, hot: false, sweet: false, milk: false });
   const [touched, setTouched] = useState(false); // đã đổi ảnh cốc hoặc nền
+  const [bgSet, setBgSet] = useState(edit); // món mới: thẻ Ảnh món xám tới khi chọn nền
   const [name, setName] = useState(dish ? dish.name || '' : '');
   const [price, setPrice] = useState(dish && dish.price ? String(dish.price) : '');
   const [upsize, setUpsize] = useState(dish && typeof dish.upsize === 'number' ? String(dish.upsize) : '5000');
@@ -91,9 +94,9 @@ export default function NewDish({ dish, shop, onBack }) {
   };
   const pickBg = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-    setBusy('bg'); try { const r = await makeBg(f); setLook((l) => ({ ...l, ...r })); setTouched(true); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
+    setBusy('bg'); try { const r = await makeBg(f); setLook((l) => ({ ...l, ...r })); setTouched(true); setBgSet(true); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
   };
-  const setGrad = ([top, bottom]) => { setTouched(true); setLook((l) => ({ ...l, top, bottom, photo: '', base: '', text: toneOf(top) })); };
+  const setGrad = ([top, bottom]) => { setTouched(true); setBgSet(true); setLook((l) => ({ ...l, top, bottom, photo: '', base: '', text: toneOf(top) })); };
   const opt = (k) => (v) => setOpts((o) => ({ ...o, [k]: v }));
 
   // xem trước đúng như app khách: thẻ món trên trang chủ, bấm thẻ để mở trang chi tiết
@@ -138,46 +141,40 @@ export default function NewDish({ dish, shop, onBack }) {
   return (
     <>
       <Page
-        className="s-pg nd-pg" title={edit ? 'Sửa món' : 'Món mới'} onBack={onBack}
-        head={<button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg></button>}
+        className="s-pg nd-pg" onBack={onBack}
+        head={<><h1 className="nd-title">{edit ? 'Sửa món' : 'Thêm món'}</h1><button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg></button></>}
         footer={edit && !built
           ? <div className="nd-foot"><Btn kind="danger" onClick={remove}>Xoá món</Btn><Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang lưu…' : 'Lưu lại'}</Btn></div>
           : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? (edit ? 'Đang lưu…' : 'Đang thêm…') : edit ? 'Lưu lại' : 'Thêm món'}</Btn>}
       >
-        <div className="nd-hero" style={{ background: bg, color: fg }}>
-          <div className="nd-info">
-            <div><b>{name.trim() || 'Tên món'}</b><small>{price ? fmt(Number(price)) : '0'}</small></div>
-            <div className="nd-acts">
-              <button type="button" onClick={() => setSheet('cup')}><Sym id="i-s-cup" size={16} />Ảnh cốc</button>
-              <button type="button" onClick={() => setSheet('bg')}><Sym id="i-s-theme" size={16} />Nền</button>
-            </div>
-          </div>
-          {cupSrc ? <img className="nd-cup" src={cupSrc} alt="" /> : <button type="button" className="nd-cup nd-add" onClick={() => setSheet('cup')} aria-label="Thêm ảnh cốc"><Sym id="i-plus" size={28} /></button>}
-        </div>
-
         <div className="nd-group">
-          <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên món" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="nd-row"><span>Giá</span><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} /></label>
-          {opts.size && <label className="nd-row"><span>Upsize</span><input type="tel" inputMode="numeric" placeholder="0" value={upsize ? '+' + fmt(Number(upsize)) : ''} onChange={(e) => setUpsize(digits(e.target.value))} /></label>}
+          <label className="nd-row"><span>Upsize</span><input type="tel" inputMode="numeric" placeholder="0" value={Number(upsize) ? '+' + fmt(Number(upsize)) : ''} onChange={(e) => setUpsize(digits(e.target.value))} /></label>
           {opts.milk && <label className="nd-row"><span>Giá yến mạch</span><input type="tel" inputMode="numeric" placeholder={price ? fmt(Number(price)) : '0'} value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} /></label>}
         </div>
 
-        <div className="nd-sec">
-          <h4>Lựa chọn</h4>
-          <div className="nd-group">
-            <div className="nd-row"><span>Size L / XL</span><Toggle on={!!opts.size} onChange={opt('size')} label="Size L / XL" /></div>
-            <div className="nd-row"><span>Nóng / Lạnh</span><Toggle on={!!opts.hot} onChange={opt('hot')} label="Nóng / Lạnh" /></div>
-            <div className="nd-row"><span>Ngọt 100 / 50</span><Toggle on={!!opts.sweet} onChange={opt('sweet')} label="Độ ngọt" /></div>
-            <div className="nd-row"><span>Sữa tươi / Yến mạch</span><Toggle on={!!opts.milk} onChange={opt('milk')} label="Sữa" /></div>
+        <div className="nd-hero" style={bgSet ? { background: bg, color: fg } : undefined}>
+          <div className="nd-info">
+            <b>Ảnh món</b>
+            <div className="nd-acts">
+              <button type="button" onClick={() => setSheet('bg')}><Sym id="i-s-theme" size={16} />Nền</button>
+              <button type="button" onClick={() => setSheet('cup')}><Sym id="i-s-cup" size={16} />Cốc</button>
+            </div>
           </div>
+          {cupSrc ? <img className="nd-cup" src={cupSrc} alt="" onClick={() => setSheet('cup')} /> : <button type="button" className="nd-add" onClick={() => setSheet('cup')} aria-label="Thêm ảnh cốc"><Sym id="i-plus" size={24} /></button>}
         </div>
 
-        {branches.length > 0 && (
-          <div className="nd-sec">
-            <h4>Món của</h4>
-            <Seg items={[['', 'Coong'], ...branches.map((b) => [b.slug, b.name || b.slug])]} value={owner} onChange={setOwner} scroll={branches.length > 1} />
-          </div>
-        )}
+        <div className="nd-group">
+          {OPTS.filter(([k]) => opts[k]).map(([k, t]) => (
+            <button type="button" key={k} className="nd-row nd-link" onClick={() => setSheet('opt:' + k)}><span>{t}</span><Sym id="i-s-right" size={20} /></button>
+          ))}
+          {OPTS.some(([k]) => !opts[k]) && <button type="button" className="nd-row nd-link nd-addopt" onClick={() => setSheet('opt')}><Sym id="i-s-plus" size={20} /><span>Thêm lựa chọn</span></button>}
+        </div>
+
+        <label className="nd-group"><span className="nd-row"><span>Món của</span><span className="nd-val">{owner ? ((branches.find((b) => b.slug === owner) || {}).name || owner) : 'Coong'}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg></span></span>
+          <select className="nd-sel" value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Món của"><option value="">Coong</option>{branches.map((b) => <option key={b.slug} value={b.slug}>{b.name || b.slug}</option>)}</select>
+        </label>
 
         <div className="nd-group"><div className="nd-row"><span>Ưu tiên</span><Toggle on={first} onChange={setFirst} label="Ưu tiên" /></div></div>
       </Page>
@@ -202,6 +199,19 @@ export default function NewDish({ dish, shop, onBack }) {
                   <button type="button" className="nd-pill" onClick={() => cupIn.current.click()} disabled={!!busy}>{busy === 'cup' ? 'Đang xử lý…' : cupSrc ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
                 </div>
                 <p className="nd-note">Ảnh cốc 600 × 900 px · PNG/WebP nền trong suốt</p>
+              </>
+            ) : sheet === 'opt' ? (
+              <>
+                <h3>Thêm lựa chọn</h3>
+                <div className="nd-group">
+                  {OPTS.filter(([k]) => !opts[k]).map(([k, t, v]) => <button type="button" key={k} className="nd-row nd-link" onClick={() => { opt(k)(true); setSheet(''); }}><span>{t}</span><small>{v}</small></button>)}
+                </div>
+              </>
+            ) : sheet.startsWith('opt:') ? (
+              <>
+                <h3>{(OPTS.find(([k]) => 'opt:' + k === sheet) || [])[1]}</h3>
+                <p className="nd-note">Khách chọn: {(OPTS.find(([k]) => 'opt:' + k === sheet) || [])[2]}</p>
+                <Btn kind="danger" onClick={() => { opt(sheet.slice(4))(false); setSheet(''); }}>Xoá lựa chọn</Btn>
               </>
             ) : (
               <>
