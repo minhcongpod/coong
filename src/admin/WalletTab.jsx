@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
-import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, saveBranchTx, deleteBranchTx } from '../db';
+import { updateOrder, saveTx, removeTx, recordPaidOrder, markPaid, markPaidBranch, deleteOrder, saveBranchTx, deleteBranchTx } from '../db';
 import { CustomerPicker } from './Customers.jsx';
 import { tgToCustomer, tgDebt, tgChatMap, APP_URL } from '../telegram';
 import { Icon, Sym, Page, Btn, Seg, Chip, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept, useDraft, useMore } from './ui.jsx';
@@ -136,7 +136,29 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
       toast(`Đã xuất ${data.customers.length} khách`);
     } catch (e) { toast('Không xuất được: ' + errText(e)); }
   };
-  const { toast } = useUI();
+  const { toast, confirm } = useUI();
+  // nhấn giữ dòng gắn với đơn để xoá đơn (giống nhấn giữ card ở tab Đơn)
+  const orderByIdRef = useRef(new Map());
+  const press = useRef({ t: 0, fired: false });
+  const endPress = () => clearTimeout(press.current.t);
+  const pressProps = (orderId) => {
+    if (!orderId) return {};
+    return {
+      onPointerDown: (e) => {
+        const p = press.current; p.fired = false; clearTimeout(p.t);
+        const od = orderByIdRef.current.get(orderId);
+        p.t = setTimeout(async () => {
+          p.fired = true;
+          if (!od) return toast('Đơn cũ chưa tải, bấm Xem thêm rồi thử lại');
+          if (await confirm({ title: 'Xoá đơn hàng', ok: 'Xoá đơn', danger: true })) deleteOrder(od.id, od).catch((err) => toast(errText(err)));
+        }, 600);
+      },
+      onPointerUp: endPress, onPointerLeave: endPress, onPointerCancel: endPress,
+      onPointerMove: (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) endPress(); },
+      onContextMenu: (e) => e.preventDefault(),
+    };
+  };
+  const tapGuard = (fn) => () => { if (press.current.fired) { press.current.fired = false; return; } fn(); };
   // Đơn đã thanh toán mà chưa có khoản thu trong lịch sử (do lỗi ghi trước đó): ghi bù khoản thu, mỗi đơn một lần
   const healed = useRef(new Set());
   useEffect(() => {
@@ -185,6 +207,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
   // Khoản thu bị ẩn nếu đơn của nó đang chưa thanh toán (đã hoàn tác); đơn chưa thanh toán hiện thành thẻ vàng theo khách
   const unpaidIds = new Set(orders.filter((o) => !o.paid).map((o) => o.id));
   const orderById = useMemo(() => new Map(orders.map((o) => [o.id, o])), [orders]);
+  orderByIdRef.current = orderById;
   // mỗi đơn chưa thanh toán là một thẻ vàng riêng
   const pending = useMemo(() => orders.filter((o) => isLive(o) && !o.paid).map((o) => ({ id: 'unpaid_' + o.id, pending: true, name: o.customerName || 'Khách', code: orderCode(o), orderId: o.id, sum: summary(o), amount: o.totalAmount || 0, createdAt: o.createdAt })), [orders]);
   // Đơn khách trả bằng ví tiền không tạo khoản thu (tiền đã vào Ví lúc nạp): chỉ hiện thêm dòng trong lịch sử, không tính vào số liệu
@@ -271,7 +294,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
             return (
               <React.Fragment key={t.id}>
                 {head && <h2 className="h-head">{g}</h2>}
-                <button className="w-tx w-pend" onClick={() => onOpenOrder && onOpenOrder(t.orderId)} aria-label={`Xem đơn ${t.code}`}>
+                <button className="w-tx w-pend" {...pressProps(t.orderId)} onClick={tapGuard(() => onOpenOrder && onOpenOrder(t.orderId))} aria-label={`Xem đơn ${t.code}`}>
                   <span className="a-ibg y"><Sym id="i-hourglass" size={14} /></span>
                   <span className="grow w-txt">
                     <span className="w-l1"><b className="a-t grow a-ell">{t.name}</b><b className="a-t a-num y">{fmt(t.amount)}</b></span>
@@ -287,7 +310,7 @@ export default function WalletTab({ orders, txs, users, unread, onBell, focus, o
           return (
             <React.Fragment key={t.id}>
               {head && <h2 className="h-head">{g}</h2>}
-              <button className="w-tx" onClick={() => (t.orderId && onOpenOrder ? onOpenOrder(t.orderId) : t.customerPhone ? toast('Khoản thu từ đơn không sửa được') : setPage({ edit: t }))} aria-label={`${title}, bấm để sửa`}>
+              <button className="w-tx" {...pressProps(t.orderId)} onClick={tapGuard(() => (t.orderId && onOpenOrder ? onOpenOrder(t.orderId) : t.customerPhone ? toast('Khoản thu từ đơn không sửa được') : setPage({ edit: t })))} aria-label={`${title}, bấm để sửa`}>
                 <span className={`a-ibg ${inc ? 'g' : 'r'}`} style={{ color: inc ? 'var(--ok)' : 'var(--err)' }}><Icon n={inc ? 'inn' : 'out'} /></span>
                 <span className="grow w-txt">
                   <span className="w-l1"><b className="a-t grow a-ell">{title}</b><b className={`a-t a-num ${inc ? 'g' : 'r'}`}>{inc ? '+' : '−'}{fmt(t.amount)}</b></span>
