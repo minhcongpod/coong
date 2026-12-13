@@ -36,7 +36,7 @@ export const GRADS = [['#6b7a1e', '#2f3410'], ['#484848', '#1e1e1e'], ['#fed9ae'
 // meta (giống META ở trên) dựng từ look của món: ảnh cốc, nền 2 màu hoặc ảnh dọc 1000×1700, chữ sáng/tối
 export const metaOf = (m) => {
   const L = m.look || {}, o = m.opts || {}, top = L.top || GRADS[0][0], bot = L.bottom || GRADS[0][1];
-  const d = { name: m.name, custom: true, rot: 11.7, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(260, Math.round(150 / (L.aspect || 2 / 3))), spinX: 290, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
+  const d = { name: m.name, custom: true, rot: 11.7, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(290, Math.round(175 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, { stops: [[0, fb]], edge: 0, photos: { card: ph, det: ph, ratio: 1000 / 1700, base: 'transparent' }, card: `url(${ph}) center/cover no-repeat ${fb}`, bg: `url(${ph}) center/cover no-repeat ${fb}` }); }
   else Object.assign(d, { stops: [[0, top], [0.574, bot]], edge: 0.2, card: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)` });
   return d;
@@ -422,7 +422,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const st = stage.current, t = st.querySelector('.dtitle'), op = st.querySelector('.opts'), c = (76 + st.offsetHeight - 207) / 2;
     const tb = 46 + 19 + op.offsetHeight;
     if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = (T - 16) + 'px'; op.style.top = (T + 60 - 16) + 'px'; spin.current.style.top = Math.round(T + 39 + (310 - d.spinH) / 2) + 'px'; return; }   /* như app khách: khối tên + nhãn + option lên 16px, cốc xuống 20px */
-    if (d.custom) { t.style.top = '96px'; op.style.top = '161px'; spin.current.style.top = Math.round(c - d.spinH / 2) + 'px'; return; }   /* món tự thêm: tên món cách nút X / giỏ 20px, không căn giữa */
+    if (d.custom) { t.style.top = '96px'; op.style.top = '161px'; spin.current.style.top = Math.round(c - d.spinH / 2 + 20) + 'px'; return; }   /* món tự thêm: tên món cách nút X / giỏ 20px, không căn giữa */
     t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
   }, [k, m.id, d.sweet, d.cafe, groups.length]);
 
