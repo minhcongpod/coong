@@ -107,7 +107,7 @@ export default function NewDish({ dish, shop, onBack }) {
   const cupIn = useRef(null), bgIn = useRef(null);
   useEffect(() => watchBranches(setBranches, () => {}), []);
 
-  const keep = built && !touched; // xem trước bằng thẻ gốc của món
+  const keep = built; // 5 món gốc: khoá thẻ gốc, không đổi ảnh/nền
   const bg = keep ? META[bkind].card : look.photo ? `url(${blobOf(look.photo)}) center/cover no-repeat ${look.base || look.bottom}` : `linear-gradient(180deg,${look.top} 0%,${look.bottom} 57.4%)`;
   const fg = keep ? (['nau', 'bac'].includes(bkind) ? '#000' : '#fff') : look.text === 'dark' ? '#000' : '#fff';
   const cupSrc = keep ? `/${bkind}.webp` : look.cup ? blobOf(look.cup) : '';
@@ -150,7 +150,7 @@ export default function NewDish({ dish, shop, onBack }) {
       opts: { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk },
       groups,
       optPrice: { hot: opts.hot ? op.hot : [0, 0], sweet: opts.sweet ? op.sweet : [0, 0, 0] },
-      ...(keep ? {} : { look: { cup, aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}), v: Date.now() } }),
+      ...(keep ? (dish && dish.look ? { look: null } : {}) : { look: { cup, aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}), v: Date.now() } }),
       ...(edit ? {} : { cost: 0 }),
     };
     try {

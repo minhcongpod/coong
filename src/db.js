@@ -105,8 +105,9 @@ export const watchUser = (phone, cb, onError) =>
   onSnapshot(doc(db, 'users', phone), (snap) => cb(snap.exists() ? { phone, ...snap.data() } : null), onError);
 
 // --- Menu ---
+// look: null = xoá ảnh/nền tự tạo (5 món gốc luôn dùng thẻ gốc)
 export const saveMenuItem = ({ id, ...data }) =>
-  id ? updateDoc(doc(db, 'menu', id), data) : addDoc(collection(db, 'menu'), { ...data, active: true });
+  id ? updateDoc(doc(db, 'menu', id), data.look === null ? { ...data, look: deleteField() } : data) : addDoc(collection(db, 'menu'), { ...data, active: true });
 
 export const deleteMenuItem = (id) => deleteDoc(doc(db, 'menu', id));
 

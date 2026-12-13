@@ -997,7 +997,7 @@ function customDrink(m){
 /* thêm thẻ cho món mới xuất hiện trong menu (không cần tải lại app) */
 function syncCustom(items){
   let added = false;
-  (items || []).forEach(m => { if (!m.look || !m.kind) return;
+  (items || []).forEach(m => { if (!m.look || !m.kind || ['den','nau','bac','cacao','camcha'].includes(m.kind)) return;   /* 5 món gốc luôn giữ thẻ gốc */
     const i = DRINKS.findIndex(d => d.id === m.kind);
     /* chủ quán sửa ảnh/nền của món: dựng lại thẻ đó, trừ khi khách đang xem chi tiết món này */
     if (i >= 0) { const d0 = DRINKS[i]; if (d0.v === m.look.v || (detail.style.visibility === 'visible' && cur === i)) return;

@@ -71,7 +71,7 @@ export const blobOf = (s) => {
 };
 const CUSTOM = new Map();
 const OPTS = new Map(); // món có sẵn mà chủ quán đã bật/tắt lựa chọn
-export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
+export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k && !['den', 'nau', 'bac', 'cacao', 'camcha'].includes(k)) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
 export const customOf = (kind) => CUSTOM.get(kind);
 const KNOWN = ['den', 'nau', 'bac', 'cacao', 'camcha'];
 export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? `/${kind}.webp` : '');

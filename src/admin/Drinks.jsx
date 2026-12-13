@@ -45,7 +45,7 @@ const metaOf = (m) => {
 };
 // món trong menu → món đã thiết kế (tên khác các món này dùng kiểu Đen), hoặc món tự thêm có look riêng
 export const drinkOf = (m) => {
-  if (m.look && m.kind) return { m, id: m.kind, known: true, meta: metaOf(m) };
+  if (m.look && m.kind && !['den', 'nau', 'bac', 'cacao', 'camcha'].includes(m.kind)) return { m, id: m.kind, known: true, meta: metaOf(m) }; // 5 món gốc luôn giữ thẻ gốc
   const k = kindOfItem(m), base = META[k || 'den'], o = m.opts;
   // món có sẵn mà chủ quán đã bật/tắt lựa chọn
   const meta = o && k ? { ...base, ov: true, noSize: !o.size, noHot: !o.hot, sweet: !!o.sweet, milk: !!o.milk } : base;
