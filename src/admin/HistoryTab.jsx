@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid } from '../db';
+import { updateOrder, cancelOrderRefund, cancelBranchDirect, markPaid, markUnpaid, markPaidBranch, markUnpaidBranch, deleteOrder, deleteOrderBranch, confirmCancelledPaid, watchOrder } from '../db';
 
 // Đối tác chỉ tự xác nhận thanh toán đơn chỉ có món của đối tác (không có món của quán)
 const payable = (o, branch) => !branch || o.hasShop === false;
@@ -101,7 +101,15 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
     else showOlder();
   }, [asked, loadingOld, list.length, nextAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setAsked(null); }, [filter]);
-  const open = openId ? orders.find((o) => o.id === openId) : null;
+  // đơn cũ chưa tải (mở từ Ví tiền): lấy riêng đơn đó theo id để vào thẳng trang chi tiết
+  const loaded = openId ? orders.find((o) => o.id === openId) : null;
+  const [extra, setExtra] = useState(null);
+  const needExtra = !!openId && !loaded;
+  useEffect(() => {
+    if (!needExtra) { setExtra(null); return undefined; }
+    return watchOrder(openId, (o) => setExtra(o));
+  }, [openId, needExtra]);
+  const open = loaded || (extra && extra.id === openId ? extra : null);
   const { toast, confirm } = useUI();
   const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
   const cancel = async (o) => {
