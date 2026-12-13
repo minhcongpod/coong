@@ -194,8 +194,7 @@ function PhoneLogin({ onFind, onLogin }) {
       <div style={{ height: 64, display: 'flex', justifyContent: 'center', marginTop: -8 }}><span className="lgd"><Sym id="i-logo" size={153} /></span><img className="lgx" src="/logo.svg" alt="Coong" draggable="false" style={{ width: 157, height: 64, objectFit: 'contain' }} /></div>
       <form onSubmit={next} noValidate style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 24 }}>
         <div style={{ textAlign: 'center' }}>
-          <h1 className="a-title">Can’t sleep?</h1>
-          <p className="a-sub">Let’s get a sip</p>
+          <h1 className="a-title">Admin</h1>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label className="a-field a-phone" style={{ boxShadow: error ? 'inset 0 0 0 1.5px var(--err)' : 'none' }}>
