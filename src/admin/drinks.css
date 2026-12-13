@@ -95,9 +95,9 @@
 .dr .pm{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dr .pm.minus{left:calc(22.5px - var(--gx,0px))}
 .dr .pm.plus{left:calc(315.7px + var(--gx,0px))}
-.dr .qty{left:130px;width:134px;bottom:168px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
+.dr .qty{left:130px;width:134px;bottom:156px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
 .dr .qty span{position:absolute;left:0;right:0}
-.dr .dprice{left:197px;bottom:126px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dr .dprice{left:197px;bottom:114px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @keyframes sheen{0%{-webkit-mask-position:100% 0;mask-position:100% 0}55%,100%{-webkit-mask-position:0 0;mask-position:0 0}}
 @keyframes bpulse{0%,100%{opacity:1}50%{opacity:.25}}
 .dr .pricebar::before{animation:bpulse 3s ease-in-out infinite}
