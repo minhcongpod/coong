@@ -5,18 +5,19 @@ import { db } from '../firebase';
 import { saveBranchInfo, setBranchTg, setBranchBot, saveShopInfo, phoneTaken, setAdminPin } from '../db';
 import { getTgCfg, tgNewCode, tgDeepLink, tgWaitChat, tgCheckToken, tgToBranch } from '../telegram';
 import Login from './Login.jsx';
-import { Page, Btn, Empty, Field, useUI, errText, fmt, phoneText } from './ui.jsx';
+import { Icon, Page, Btn, Empty, Field, useUI, errText, fmt, phoneText } from './ui.jsx';
 
-// Ảnh QR thu nhỏ còn tối đa 600px để lưu thẳng trong hồ sơ đối tác (Firestore, giới hạn 1MB/tài liệu)
+// Ảnh QR thu nhỏ còn tối đa 600px (không phóng to ảnh nhỏ hơn), làm mịn chất lượng cao để mã vẫn quét được và tải xuống vẫn nét.
+// Lưu thẳng trong hồ sơ đối tác (Firestore, giới hạn 1MB/tài liệu): PNG, nặng quá 150KB thì chuyển JPEG chất lượng 92%.
 const shrink = (file) => new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
     const k = Math.min(1, 600 / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(img.src);
     let url = c.toDataURL('image/png');
-    if (url.length > 400000) url = c.toDataURL('image/jpeg', 0.85);
+    if (url.length > 200000) { const j = c.toDataURL('image/jpeg', 0.92); if (j.length < url.length) url = j; }
     res(url);
   };
   img.onerror = rej;
@@ -38,9 +39,10 @@ export function PayFields({ value, onChange }) {
     <div className="b-card">
       <div className="b-qr">
         <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
-          {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <span>+ QR</span>}
+          {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <Icon n="upload" size={30} />}
         </button>
-        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Tải mã QR Code'}</small>
+        <div className="b-qrt"><b>Mã QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Upload QR'}</small>
+          <small className="b-hint">PNG, JPG hoặc WebP · tối đa 600 × 600 px (ảnh lớn tự thu nhỏ)</small>
           {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
       </div>
