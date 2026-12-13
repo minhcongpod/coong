@@ -9,7 +9,7 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
 // lựa chọn có sẵn cho món: tên trên trang, các nút khách thấy ở trang chi tiết
 // Sữa tươi / Yến mạch chỉ còn cho món đã bật sẵn (Camcha); món mới tự tạo nhóm Loại sữa
-const OPTS = [['size', 'Size L / XL'], ['hot', 'Nóng / Lạnh'], ['sweet', 'Ngọt 100 / 50 / 0'], ['milk', 'Sữa tươi / Yến mạch']];
+const OPTS = [['size', 'Size'], ['hot', 'Nóng/Lạnh'], ['sweet', 'Ngọt'], ['milk', 'Sữa tươi/Yến mạch']];
 const ADDABLE = ['size', 'hot', 'sweet'];
 // giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
 const OP0 = { hot: [0, 0], sweet: [0, 0, 0] };
