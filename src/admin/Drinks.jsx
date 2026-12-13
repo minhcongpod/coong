@@ -354,9 +354,9 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
       <div className="dr-mid">
         <div className="dr-car" ref={carRef} tabIndex={0}>
           {items.map((it, i) => {
-            const d = it.meta, k = it.id;
+            const d = it.meta, k = it.id, so = typeof sold === 'function' ? !!sold(it.m) : !!sold;
             return (
-              <div key={it.m.id} className={`card${sold ? ' sold' : ''}`} style={{ '--ptint': (d.stops && d.stops.length ? d.stops[d.stops.length - 1][1] : undefined), ...(d.custom ? TONE[d.tone].card : {}) }} data-custom={d.custom ? '' : undefined} data-id={k} data-i={i} role="button" aria-label={`Xem ${d.name}`} ref={(n) => { cards.current[i] = n; }}>
+              <div key={it.m.id} className={`card${so ? ' sold' : ''}`} style={{ '--ptint': (d.stops && d.stops.length ? d.stops[d.stops.length - 1][1] : undefined), ...(d.custom ? TONE[d.tone].card : {}) }} data-custom={d.custom ? '' : undefined} data-id={k} data-i={i} role="button" aria-label={`Xem ${d.name}`} ref={(n) => { cards.current[i] = n; }}>
                 {(d.xmas || d.plain || d.photos) ? <div className="surf" aria-hidden="true" style={{ background: d.card }} /> : <svg className="surf" viewBox="0 0 270 360" aria-hidden="true">
                   <defs>
                     <linearGradient id={`g-${k}-${i}`} x1="0" y1="0" x2="0" y2="1">{d.stops.map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}</linearGradient>
@@ -376,7 +376,7 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
                     : <h3>{it.m.name || d.name}</h3>}
                   {!d.tag && <div className="ico"><span className="circ"><Sym id="i-snow" size={16} /></span>{!d.noHot && <span className="circ"><Sym id="i-flame" size={16} /></span>}</div>}
                 </div>
-                <div className="pricebar"><i className="glint" /><b>{sold ? (soldText || 'Mai bán lại nha 😋') : fmt(it.m.price)}</b><span><Sym id="i-cardadd" size={28} /></span></div>
+                <div className="pricebar"><i className="glint" /><b>{so ? ((typeof soldText === 'function' ? soldText(it.m) : soldText) || 'Mai bán lại nha 😋') : fmt(it.m.price)}</b><span><Sym id="i-cardadd" size={28} /></span></div>
                 {d.xmas && <img className="snowpile" src="/cacao-snow.svg" alt="" draggable="false" />}
                 {d.xmas && <div className="ribbon"><img src="/cacao-ribbon-v2.webp" alt="" draggable="false" /><span className="rtxt">SEASONAL</span></div>}
               </div>

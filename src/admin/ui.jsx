@@ -276,15 +276,17 @@ export const Kv = ({ k, children, cls }) => (
 
 // Quán tạm nghỉ: bật Hết hàng hoặc ngoài giờ mở cửa (giống app khách). Trả về câu báo, rỗng là đang mở.
 const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
-export const shopClosed = (shop = {}) => {
-  if (shop.soldOut) return 'Quán đang tạm hết hàng.';
-  if (Array.isArray(shop.days) && !shop.days.includes(new Date().getDay())) return 'Hôm nay quán nghỉ.';
-  const a = toMin(shop.openAt), z = toMin(shop.closeAt);
+// giờ đóng mở cửa (openAt, closeAt, days) của quán hoặc của một đối tác: mỗi bên theo giờ riêng của mình
+const hoursClosed = (h, who) => {
+  if (Array.isArray(h.days) && !h.days.includes(new Date().getDay())) return `Hôm nay ${who} nghỉ.`;
+  const a = toMin(h.openAt), z = toMin(h.closeAt);
   if (a === null || z === null || a === z) return '';
   const d = new Date(), n = d.getHours() * 60 + d.getMinutes();
   const open = a < z ? n >= a && n < z : n >= a || n < z;
-  return open ? '' : `Quán đóng cửa, mở lúc ${shop.openAt}.`;
+  return open ? '' : `${who[0].toUpperCase()}${who.slice(1)} đóng cửa, mở lúc ${h.openAt}.`;
 };
+export const shopClosed = (shop = {}) => (shop.soldOut ? 'Quán đang tạm hết hàng.' : hoursClosed(shop, 'quán'));
+export const branchClosed = (b) => (!b ? '' : b.soldOut ? `${b.name || 'Đối tác'} đang tạm hết hàng.` : hoursClosed(b, b.name || 'đối tác'));
 
 // Nút chuông thông báo ở đầu các tab
 export const BellBtn = ({ n = 0, onClick }) => (
