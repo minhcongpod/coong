@@ -2549,13 +2549,14 @@ async function placeOrder(paid, claimed = false){
       sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Sữa tươi'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', ...(gText(d, x.o).length ? {extras:gText(d, x.o).join(', ')} : {}), opts:{...x.o}}; };
   /* giỏ có món của quán và món đối tác: tách thành đơn riêng cho từng bên */
   const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
-  const made = [];
+  const made = [], told = [];
   try {
     for (const g of groups) {
       const doc = {customerPhone:session.phone, customerName:session.name, items:g.list.map(toItem), note, totalAmount:g.list.reduce((n, x) => n + x.qty*x.unit, 0), status:'pending', paid:false, payMethod:payM};
       if (claimed) doc.paymentStatus = 'awaiting';
       if (paid && payM === 'wallet') { doc.paid = true; doc.paymentStatus = 'confirmed'; doc.paidAt = new Date().toISOString(); }
-      const {id, no} = await (await api()).placeOrder(doc);
+      const {id, no} = await (await api()).placeOrder(doc, true);
+      told.push({items:doc.items, who:g.owner ? ((brInfo[g.owner] || {}).name || 'đối tác') : ((shop && shop.name) || 'Coong'), no});
       const o = fromDb({...doc, id, no, branches:g.owner ? [g.owner] : undefined, hasShop:!g.owner, createdAt:new Date().toISOString()});
       if (!orders.some(x => x.id === id)) { orders.unshift(o); renderHistory(); }
       made.push(orders.find(x => x.id === id) || o);
@@ -2568,7 +2569,11 @@ async function placeOrder(paid, claimed = false){
   } catch (e) {
     if (made.length) { cart = cartItems.reduce((n, x) => n + x.qty, 0); syncBadges(); renderCart(); }
     toast(e && e.code === 'wallet/insufficient' ? 'Không đủ tiền trong ví' : made.length ? `Đã gửi ${made.length} đơn, phần còn lại chưa gửi được, thử lại nhé` : 'Chưa gửi được đơn, thử lại nhé'); pSlide.reset();
-  } finally { placing = false; }
+  } finally {
+    placing = false;
+    /* một tin Telegram cho khách gộp mọi đơn vừa đặt (quán và đối tác) */
+    if (told.length) api().then(a => a.notifyPlaced && a.notifyPlaced(session.phone, told, told[0].no)).catch(() => {});
+  }
 }
 
 /* ---------- order placed ---------- */
