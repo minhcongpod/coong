@@ -11,7 +11,7 @@ const cancelOf = (o, branch) => (!branch ? cancelOrderRefund(o)
   : payable(o, branch) ? cancelBranchDirect(o) : updateOrder(o.id, { status: 'cancelled' }).then(() => 0));
 const canCancel = (o, branch) => payable(o, branch) || !o.paid;
 import { APP_URL, tgToCustomer, tgDebtText, tgDebt } from '../telegram';
-import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept, useMore, OlderBtn } from './ui.jsx';
+import { Icon, Sym, Page, Btn, fmt, hm, dmy, timeOf, payLabel, payState, orderCode, kindOf, cupOf, STATUS, useUI, errText, BellBtn, useKept, OlderBtn } from './ui.jsx';
 
 const FILTERS = [['all', 'Tất cả'], ['pending', 'Chờ xác nhận'], ['brewing', 'Đang chế'], ['completed', 'Hoàn thành'], ['cancelled', 'Hủy']];
 const LIST_LABEL = { brewing: 'Đang chế' };
@@ -76,14 +76,23 @@ const diffOpts = (o) => {
 };
 
 // branch: đối tác ngoài xem — chỉ nhận đơn / hoàn thành / huỷ đơn chưa trả; không thu tiền, hoàn tiền, xoá đơn, nhắn Telegram
-export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch, older, moreOld, loadingOld }) {
+export default function HistoryTab({ orders, users, loading, onGoOrder, track, unread, onBell, onClose, branch, olderAt, need = () => {}, loadingOld }) {
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useKept('h-open', null);
   const closeTimer = useRef(null);
   useEffect(() => { if (track) { clearTimeout(closeTimer.current); setOpenId(track.id); } }, [track]);
 
   const all = orders.filter((o) => filter === 'all' || o.status === filter);
-  const [list, more] = useMore(all, filter);
+  // Chỉ hiện đơn 7 ngày gần nhất (đơn đang chờ / đang pha luôn hiện); Xem thêm lùi thêm 7 ngày tính từ đơn cũ gần nhất chưa hiện
+  const [shownFrom, setShownFrom] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() - 6).toISOString(); });
+  const keep = (o) => (o.createdAt || '') >= shownFrom || o.status === 'pending' || o.status === 'brewing';
+  const list = all.filter(keep);
+  const nextAt = [olderAt || '', ...all.filter((o) => !keep(o)).map((o) => o.createdAt || '')].reduce((m, x) => (x > m ? x : m), '');
+  const showOlder = () => {
+    const d = new Date(nextAt), from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 6).toISOString();
+    setShownFrom(from); need(from);
+  };
+  // 10 đơn một lần; bấm Xem thêm hiện 10 đơn tiếp, hết đơn đã tải thì tải đơn cũ hơn từ máy chủ
   const open = openId ? orders.find((o) => o.id === openId) : null;
   const { toast, confirm } = useUI();
   const run = (o, patch) => (patch.status === 'cancelled' ? cancelOf(o, branch) : updateOrder(o.id, patch).then(() => 0)).then((r) => tellCustomer(o, patch, r, branch)).catch((e) => toast(errText(e)));
@@ -164,8 +173,7 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
             </React.Fragment>
           );
         })}
-        {more}
-        {!more && older && <OlderBtn busy={loadingOld} onClick={moreOld} />}
+        {nextAt && <OlderBtn busy={loadingOld} onClick={showOlder} />}
         {list.length === 0 && (orders.length === 0 && !loading ? (
           <div className="a-empty">
             <div className="eico"><Sym id="i-list" size={44} /></div>

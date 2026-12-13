@@ -276,12 +276,9 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const [users, setUsersRaw] = useState(null); // null: chưa tải
   const setUsers = setUsersRaw;
   const [txs, setTxs] = useState([]);
-  // Đơn của quán: chỉ tải từ `since` (ISO, rỗng = tất cả). Nút Xem thêm lùi thêm 1 tháng;
-  // Thống kê theo năm, Tổng kết, Xuất file tự xin thêm phần cần.
-  const [since, setSince] = useState(() => {
-    const n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), b = new Date(n.getTime() - 30 * 86400000);
-    return (a < b ? a : b).toISOString();
-  });
+  // Đơn của quán: chỉ tải từ `since` (ISO, rỗng = tất cả): 7 ngày gần nhất. Nút Xem thêm ở tab Đơn lùi thêm 7 ngày;
+  // Thống kê theo tháng/năm, Tổng kết, Xuất file tự xin thêm phần cần.
+  const [since, setSince] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() - 7).toISOString(); });
   const [loadedSince, setLoadedSince] = useState(null);
   const [older, setOlder] = useState(null); // ngày của đơn mới nhất còn chưa tải
   const need = useCallback((iso) => setSince((s) => (s === '' || (iso && iso >= s) ? s : iso)), []);
@@ -470,7 +467,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
   const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
-    need, ordersFrom: loadedSince === since ? since : null, older: !!older, moreOld, loadingOld: loadedSince !== since };
+    need, ordersFrom: loadedSince === since ? since : null, olderAt: older, older: !!older, moreOld, loadingOld: loadedSince !== since };
 
   return (
     <>
