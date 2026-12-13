@@ -50,6 +50,11 @@ export const kindOf = (name) => {
   return n.includes('bạc') ? 'bac' : n.includes('đen') ? 'den' : n.includes('nâu') ? 'nau' : /ca ?cao/.test(n) ? 'cacao' : /cam ?cha|matcha/.test(n) ? 'camcha' : '';
 };
 // Món trong menu: ưu tiên kind lưu khi chủ quán đổi tên, không thì khớp theo tên
+// nhóm lựa chọn chủ quán tự đặt trên món (menu/{id}.groups): o.g là chỉ số lựa chọn trong từng nhóm
+export const groupsOf = (m) => (m && Array.isArray(m.groups) ? m.groups.filter((g) => g && g.name && Array.isArray(g.items) && g.items.length) : []);
+export const gPick = (groups, o) => (groups || []).map((g, i) => g.items[((o && o.g) || [])[i] || 0] || g.items[0]);
+export const gExtra = (groups, o) => gPick(groups, o).reduce((n, it) => n + ((it && it.price) || 0), 0);
+export const gText = (groups, o) => gPick(groups, o).map((it) => it && it.name).filter(Boolean);
 export const kindOfItem = (m) => (m && m.kind) || kindOf(m && m.name);
 // Món chủ quán tự thêm (Quản lý menu → Thêm món mới): menu/{id} có kind riêng, look (ảnh cốc, nền) và opts (size, nóng, ngọt, sữa).
 // Ảnh lưu dạng data URL trong Firestore, đổi sang blob URL một lần cho gọn.

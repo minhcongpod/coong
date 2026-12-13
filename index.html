@@ -129,7 +129,7 @@ button.arow:active,.logout:active,.hrow:active{transform:scale(.97)}
 .ehead .ename{font-size:18px;font-weight:700}
 .ehead{grid-column:1/-1}
 .egroup[data-k=hot] svg{width:24px;height:24px}
-.egroup[data-k=milk]{grid-column:1/-1}.echips button.wide{width:auto;padding:0 16px}
+.egroup[data-k=milk],.egx{grid-column:1/-1}.egx .echips{flex-wrap:wrap}.echips button.wide{width:auto;padding:0 16px}
 .egrid{display:grid;grid-template-columns:1fr 1fr;gap:24px 8px}
 .egroup,.eqty{display:flex;flex-direction:column;gap:8px}
 .opt[hidden],.egroup[hidden]{display:none}
@@ -561,7 +561,7 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 #detail[data-id=nau] .back,#detail[data-id=nau] .cartbtn,#detail[data-id=bac] .back,#detail[data-id=bac] .cartbtn{top:24px}
 .dtitle{left:27px;top:94px;font-size:44px;line-height:46px;font-weight:700;color:var(--title);margin:0}
 .opts{left:27px;top:159px;display:flex;flex-direction:column}
-.opt[data-k=hot]{margin-top:16px}.opt[data-k=hot] .chip svg{width:24px;height:24px}.opt[data-k=sweet]{margin-top:17px}.opt[data-k=cafe]{margin-top:15px}
+.opt[data-g]{margin-top:15px}.opt[data-g]>div{display:flex;flex-wrap:wrap;gap:8px;max-width:210px}.opt[data-g] .chip.wide{width:auto;padding:0 12px;white-space:nowrap;margin:0}.opt[data-k=hot]{margin-top:16px}.opt[data-k=hot] .chip svg{width:24px;height:24px}.opt[data-k=sweet]{margin-top:17px}.opt[data-k=cafe]{margin-top:15px}
 .opt label{display:block;font-size:16px;line-height:20px;margin-bottom:4px}
 #detail[data-id=den] .opt label{color:#fff}
 #detail[data-id=nau] .opt label,#detail[data-id=bac] .opt label{color:#000}
@@ -1021,6 +1021,8 @@ function applyMenu(items){
     if (m && m.name && m.name !== d.name) { d.name = m.name; const c = cards[DRINKS.indexOf(d)]; if (c) { const h = $('h3', c); if (h) h.textContent = d.name; c.setAttribute('aria-label', 'Xem ' + d.name); } }
     /* chủ quán bật/tắt lựa chọn (size, nóng, ngọt, sữa) cho món có sẵn */
     if (m && m.opts && !d.custom) Object.assign(d, {ov:true, noSize:!m.opts.size, noHot:!m.opts.hot, sweet:!!m.opts.sweet, milk:!!m.opts.milk});
+    /* nhóm lựa chọn chủ quán tự đặt (vd Loại sữa: Sữa đặc / Sữa tươi / Yến mạch +5.000) */
+    if (m) d.groups = Array.isArray(m.groups) ? m.groups.filter(g => g && g.name && Array.isArray(g.items) && g.items.length) : [];
     if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, branch:m.branch || '', ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})});
     d.sold = closedOf(d) || d.out; });
   cards.forEach((c, i) => { const d = DRINKS[i]; c.classList.toggle('sold', !!d.sold); $('.pricebar b', c).textContent = soldLabel(d, closedOf(d)) || fmt(d.price); });
@@ -1270,7 +1272,11 @@ function applyStartDrink(){
 }
 const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
 /* giá gốc theo loại sữa: Camcha sữa tươi = price, yến mạch = oat */
-const baseOf = (d, o) => (d.milk && o.milk && d.oat) ? d.oat : d.price;
+/* o.g: lựa chọn trong từng nhóm tự đặt (chỉ số món trong nhóm) */
+const gPick = (d, o) => (d.groups || []).map((g, i) => g.items[(o.g || [])[i] || 0] || g.items[0]);
+const gExtra = (d, o) => gPick(d, o).reduce((n, it) => n + (it && it.price || 0), 0);
+const gText = (d, o) => gPick(d, o).map(it => it && it.name).filter(Boolean);
+const baseOf = (d, o) => ((d.milk && o.milk && d.oat) ? d.oat : d.price) + gExtra(d, o);
 const unit = () => baseOf(DRINKS[cur], opts) + (opts.upsize ? DRINKS[cur].xl : 0);
 
 function sizeSpin(){
@@ -1348,8 +1354,13 @@ function fillDetail(i){
   spin.style.backgroundImage = `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(d)})`; spin.setAttribute('aria-label', d.name);
   sizeSpin();
   setFrame(0);
-  qty = 1; Object.keys(opts).forEach(k => opts[k] = 0);
-  $$('.opt').forEach(g => { const k = g.dataset.k; if (k === 'tag') { g.hidden = !d.tag; return; } $$('.chip', g).forEach(c => { c.hidden = !chipShown(d.id, k, c.dataset.v); c.classList.remove('on'); });
+  qty = 1; Object.keys(opts).forEach(k => opts[k] = 0); opts.g = (d.groups || []).map(() => 0);
+  $$('#opts .opt[data-g]').forEach(n => n.parentNode.removeChild(n));
+  (d.groups || []).forEach((g, gi) => { const el = document.createElement('div'); el.className = 'opt'; el.dataset.a = 'left'; el.dataset.g = gi;
+    const lb = document.createElement('label'); lb.textContent = g.name; const row = document.createElement('div');
+    g.items.forEach((it, j) => { const b = document.createElement('button'); b.className = 'chip wide' + (j ? ' val' : ' on'); b.dataset.j = j; b.textContent = it.name; b.setAttribute('aria-label', g.name + ' ' + it.name + (it.price ? ' +' + fmt(it.price) : '')); row.appendChild(b); });
+    el.append(lb, row); $('#opts').appendChild(el); });
+  $$('.opt[data-k]').forEach(g => { const k = g.dataset.k; if (k === 'tag') { g.hidden = !d.tag; return; } $$('.chip', g).forEach(c => { c.hidden = !chipShown(d.id, k, c.dataset.v); c.classList.remove('on'); });
     const vis = $$('.chip', g).filter(c => !c.hidden); if (vis.length) (vis.find(x => x.dataset.v === '0') || vis[0]).classList.add('on');
     g.hidden = !vis.length; });
   spin.style.transition = 'none'; spin.style.transform = 'scale(1)'; spin.style.transformOrigin = '50% 100%';
@@ -1359,8 +1370,15 @@ function fillDetail(i){
   resetKnob(true);
 }
 
+/* nhóm lựa chọn tự đặt: thẻ được dựng lại mỗi lần mở món nên bắt sự kiện ở khung #opts */
+$('#opts').addEventListener('click', e => {
+  const c = e.target.closest('.opt[data-g] .chip'); if (!c) return; const g = c.closest('.opt'), gi = +g.dataset.g;
+  c.animate([{transform:'scale(.8)'},{transform:'scale(1)'}], {duration:T(380), easing:'cubic-bezier(.34,1.56,.64,1)'});
+  $$('.chip', g).forEach(x => x.classList.toggle('on', x === c));
+  opts.g = (opts.g || []).slice(); opts.g[gi] = +c.dataset.j; updatePrice();
+});
 /* options */
-$$('.opt').forEach(g => {
+$$('.opt[data-k]').forEach(g => {
   const k = g.dataset.k;
   g.addEventListener('click', e => {
     const c = e.target.closest('.chip'); if (!c) return;
@@ -1778,7 +1796,8 @@ const cartItems = [];   /* {id, qty, unit} */
 const cartEl = $('#cart'), clist = $('#clist');
 /* Đen is always unsweetened; only Bạc lets you pick the coffee amount */
 const sweetText = (o, d) => d.sweet ? `${o.sweet === 1 ? 0 : o.sweet || 100} ngọt` : 'Không đường';
-const optText = (o, id) => { const d = drink(id);
+const optText = (o, id) => { const t = optText0(o, id), x = gText(drink(id), o); return x.length ? t + ' / ' + x.join(' / ') : t; };
+const optText0 = (o, id) => { const d = drink(id);
   if (d.custom || d.ov) return [...(d.noSize ? [] : [o.upsize ? 'XL' : 'L']), ...(d.noHot ? [] : [o.hot ? 'Nóng' : 'Lạnh']), ...(d.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
   if (d.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${o.sweet === 1 ? 0 : o.sweet || 100}`].join(' / '); return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', sweetText(o, d), ...(d.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / '); };
 function addToCart(id, q, u, o = O0){
@@ -1793,7 +1812,8 @@ const eSheet = $('#eSheet'), E = {i:-1, o:null, qty:1};
 const lineUnit = (id, o) => baseOf(drink(id), o) + (o.upsize ? drink(id).xl : 0);
 function eSync(){
   const it = cartItems[E.i]; if (!it) return;
-  $$('.egroup', eSheet).forEach(g => { const k = g.dataset.k, v = k === 'upsize' || k === 'hot' || k === 'milk' ? (E.o[k] || 0) : (E.o[k] || 100);
+  $$('.egroup[data-g]', eSheet).forEach(g => { const v = (E.o.g || [])[+g.dataset.g] || 0; $$('.echips button', g).forEach(b => b.classList.toggle('on', +b.dataset.j === v)); });
+  $$('.egroup[data-k]', eSheet).forEach(g => { const k = g.dataset.k, v = k === 'upsize' || k === 'hot' || k === 'milk' ? (E.o[k] || 0) : (E.o[k] || 100);
     /* like the drink page: the first chip carries any value under 100 */
     const bs = $$('.echips button', g).filter(b => !b.hidden);
     $$('.echips button', g).forEach(b => b.classList.toggle('on', bs.length === 1 ? !b.hidden : +b.dataset.v === v)); });
@@ -1802,7 +1822,12 @@ function openEdit(i){
   const it = cartItems[i]; if (!it) return; const d = drink(it.id);
   Object.assign(E, {i, o:{...it.o}, qty:it.qty});
   $('.ehead img', eSheet).src = imgOf(d); $('.ename', eSheet).textContent = d.name;
-  $$('.egroup', eSheet).forEach(g => { const k = g.dataset.k;
+  $$('.egroup[data-g]', eSheet).forEach(n => n.parentNode.removeChild(n));
+  (d.groups || []).forEach((g, gi) => { const el = document.createElement('div'); el.className = 'egroup egx'; el.dataset.g = gi;
+    const lb = document.createElement('label'); lb.textContent = g.name; const row = document.createElement('div'); row.className = 'echips';
+    g.items.forEach((it, j) => { const b = document.createElement('button'); b.className = 'wide'; b.dataset.j = j; b.textContent = it.name; row.appendChild(b); });
+    el.append(lb, row); $('.egrid', eSheet).appendChild(el); });
+  $$('.egroup[data-k]', eSheet).forEach(g => { const k = g.dataset.k;
     $$('.echips button', g).forEach(b => { b.hidden = !chipShown(d.id, k, b.dataset.v); }); g.hidden = !$$('.echips button', g).some(b => !b.hidden); });
   eSync();
   eSheet.onDismiss = null;
@@ -1813,7 +1838,12 @@ function openEdit(i){
   sp.animate([{transform:'translateY(100%)'},{transform:'none'}], {duration:T(520), easing:'cubic-bezier(.22,1,.36,1)'});
   [...sp.children].forEach((c, k) => c.animate([{opacity:0, transform:'translateY(18px)'},{opacity:1, transform:'none'}], {duration:T(480), delay:T(100 + k*40), easing:'cubic-bezier(.34,1.4,.64,1)', fill:'backwards'}));
 }
-$$('.egroup', eSheet).forEach(g => g.addEventListener('click', e => {
+$('.egrid', eSheet).addEventListener('click', e => {
+  const b = e.target.closest('.egroup[data-g] button'); if (!b) return; const gi = +b.closest('.egroup').dataset.g;
+  b.animate([{transform:'scale(.9)'},{transform:'scale(1)'}], {duration:T(320), easing:'cubic-bezier(.34,1.56,.64,1)'});
+  E.o.g = (E.o.g || []).slice(); E.o.g[gi] = +b.dataset.j; eSync();
+});
+$$('.egroup[data-k]', eSheet).forEach(g => g.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if ((g.dataset.k === 'sweet' || g.dataset.k === 'cafe') && $$('.echips button', g).filter(x => !x.hidden).length < 2) return;
   b.animate([{transform:'scale(.9)'},{transform:'scale(1)'}], {duration:T(320), easing:'cubic-bezier(.34,1.56,.64,1)'});
@@ -2472,7 +2502,7 @@ async function placeOrder(paid, claimed = false){
   placing = true;
   const toItem = x => { const d = drink(x.id);
     return {menuId:d.menuId || null, drink:x.id, name:d.menuName || d.name, price:x.unit, cost:d.cost || 0, quantity:x.qty,
-      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Sữa tươi'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', opts:{...x.o}}; };
+      sweetness:sweetText(x.o, d), ...(d.milk ? {milk:x.o.milk ? 'Yến mạch' : 'Sữa tươi'} : {}), ice:`${x.o.cafe || 100} cafe`, caffeine:x.o.upsize ? 'Size XL' : 'Size L', temp:x.o.hot ? 'Nóng' : 'Lạnh', ...(gText(d, x.o).length ? {extras:gText(d, x.o).join(', ')} : {}), opts:{...x.o}}; };
   /* giỏ có món của quán và món đối tác: tách thành đơn riêng cho từng bên */
   const groups = byOwner(cartItems, ownerOf), note = $('#pNote').value.trim();
   const made = [];

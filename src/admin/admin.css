@@ -684,3 +684,15 @@ button.a-card:active{transform:scale(.97)}
 .nd-val{display:flex;align-items:center;gap:4px}
 label.nd-group{position:relative}
 .nd-sel{position:absolute;inset:0;opacity:0;width:100%;font-size:16px;cursor:pointer}
+/* Thêm lựa chọn: tên nhóm + các lựa chọn kèm giá cộng thêm */
+.nd-gname{box-sizing:border-box;width:100%;height:58px;border:0;outline:0;border-radius:100px;background:var(--s10);color:#fff;font:inherit;font-size:20px;font-weight:700;padding:0 24px;caret-color:#fff;display:flex;align-items:center}
+.nd-gname::placeholder{color:var(--mute);font-weight:500}
+.nd-items .nd-row{min-height:56px}
+.nd-item{gap:8px}
+.nd-item input{flex:1;text-align:left;font-weight:700}
+.nd-item input.nd-price{flex:none;width:96px;text-align:right;color:var(--mute)}
+.nd-item small{font-size:18px;color:var(--mute);font-weight:500}
+.nd-x{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0}
+.nd-additem{color:#fff}
+.nd-sugg{display:flex;flex-wrap:wrap;gap:8px}
+.nd-sugg button{height:36px;padding:0 14px;border-radius:100px;background:var(--s10);color:#fff;font-size:14px;font-weight:700;border:0}

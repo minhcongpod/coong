@@ -60,8 +60,9 @@ export const tellCustomer = async (o, patch, refunded = 0, branch = null) => {
 // Option của món (size / nóng-lạnh / ngọt / cafe) khi khác mặc định L / Lạnh / 100 ngọt / 100 cafe, để pha không nhầm
 const optOf = (x) => {
   const k = x.drink || kindOf(x.name), clean = (v) => String(v || '').replace(/%/g, '');
-  if (k === 'camcha') return [x.milk || 'Sữa tươi', clean(x.sweetness) || '100 ngọt'];
-  return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : [])];
+  const ex = x.extras ? String(x.extras).split(', ') : []; // nhóm lựa chọn tự đặt
+  if (k === 'camcha') return [x.milk || 'Sữa tươi', clean(x.sweetness) || '100 ngọt', ...ex];
+  return [x.caffeine ? clean(x.caffeine).replace('Size ', '') : 'L', x.temp || 'Lạnh', ...(k === 'nau' || k === 'bac' || k === 'cacao' ? [clean(x.sweetness) || '100 ngọt'] : []), ...(k === 'bac' ? [clean(x.ice) || '100 cafe'] : []), ...ex];
 };
 const DEF_OPT = { den: ['L', 'Lạnh'], nau: ['L', 'Lạnh', '100 ngọt'], bac: ['L', 'Lạnh', '100 ngọt', '100 cafe'], cacao: ['L', 'Lạnh', '100 ngọt'], camcha: ['Sữa tươi', '100 ngọt'] };
 // Chỉ liệt kê phần khác mặc định; đơn nhiều món thì thêm tên món phía trước
@@ -323,7 +324,7 @@ function OrderDetail({ o, onBack, users, branch }) {
                   <b className="a-t">{qtyText(x.quantity || 1)} x {x.name}</b>
                   <b className="a-t a-num">{fmt(x.price * (x.quantity || 1))}</b>
                 </span>
-                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, (x.drink || kindOf(x.name)) === 'bac' && x.ice].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
+                <span className="a-s" style={{ display: 'block' }}>{[x.caffeine && x.caffeine.replace('Size ', ''), x.temp, x.sweetness, (x.drink || kindOf(x.name)) === 'bac' && x.ice, x.extras].filter(Boolean).join(' / ').replace(/%/g, '')}</span>
               </span>
             </div>
           );

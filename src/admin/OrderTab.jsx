@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, useUI, errText, shopClosed } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -17,15 +17,16 @@ const qtyText = (n) => String(n).padStart(2, '0');
 let cartSw = null; // vuốt xuống để đóng giỏ hàng
 const O0 = { upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 }; // sweet/cafe: 0 = 100%, 50 = 50%
 const pctOf = (v) => (v === 1 ? 0 : v || 100); // sweet: 1 = 0% (chỉ Bạc)
-const optText = (l) => {
+const optText = (l) => { const t = optText0(l), x = gText(l.groups, l.o); return x.length ? `${t} / ${x.join(' / ')}` : t; };
+const optText0 = (l) => {
   const f = flagsOf(l.kind), o = l.o;
   if (f.custom || f.ov) return [...(f.size ? [o.upsize ? 'XL' : 'L'] : []), ...(f.hot ? [o.hot ? 'Nóng' : 'Lạnh'] : []), ...(f.milk ? [o.milk ? 'Yến mạch' : 'Sữa tươi'] : []), f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
   if (f.milk) return [o.milk ? 'Yến mạch' : 'Sữa tươi', `Ngọt ${pctOf(o.sweet)}`].join(' / ');
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
-const unitOf = (l) => (flagsOf(l.kind).milk && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0);
-const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), qty, o: { ...o } });
+const unitOf = (l) => (flagsOf(l.kind).milk && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0) + gExtra(l.groups, l.o);
+const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), ...(groupsOf(m).length ? { groups: groupsOf(m) } : {}), qty, o: { ...o } });
 const mergeLines = (ls) => ls.reduce((acc, l) => {
   const j = acc.findIndex((x) => sameLine(x, l));
   if (j < 0) acc.push(l); else acc[j] = { ...acc[j], qty: Math.min(99, acc[j].qty + l.qty) };
@@ -112,6 +113,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
           sweetness: flagsOf(l.kind).sweet ? `${pctOf(l.o.sweet)} ngọt` : 'Không đường',
           ...(flagsOf(l.kind).milk ? { milk: l.o.milk ? 'Yến mạch' : 'Sữa tươi' } : {}),
           ice: `${l.o.cafe || 100} cafe`, caffeine: l.o.upsize ? 'Size XL' : 'Size L', temp: l.o.hot ? 'Nóng' : 'Lạnh',
+          ...(gText(l.groups, l.o).length ? { extras: gText(l.groups, l.o).join(', ') } : {}),
           opts: { ...l.o },
         })),
         note: note.trim(),

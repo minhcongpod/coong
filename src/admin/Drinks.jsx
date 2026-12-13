@@ -1,6 +1,6 @@
 import { createPortal, flushSync } from 'react-dom';
 import React, { useRef, useEffect, useLayoutEffect, useState, forwardRef, useImperativeHandle } from 'react';
-import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf } from './ui.jsx';
+import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf, groupsOf, gExtra } from './ui.jsx';
 import './drinks.css';
 
 // Trang chủ (3 thẻ đồ uống) và màn chi tiết: bê nguyên từ app khách, kể cả hiệu ứng.
@@ -398,7 +398,8 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const [o, setO] = useState({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 });
   const [qty, setQty] = useState(1);
   const qtyN = useRef(1), busy = useRef(true), adding = useRef(false);
-  const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0);
+  const groups = groupsOf(m);
+  const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0) + gExtra(groups, o);
   const made = useRef([]);
   const idxRef = useRef(index); idxRef.current = index;
   const closeRef = useRef(null), switchRef = useRef(null), skipBump = useRef(false);
@@ -416,7 +417,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const tb = 46 + 19 + op.offsetHeight;
     if (d.tag) { const T = Math.round(c - 17 - 158.5 - 6); t.style.top = (T - 16) + 'px'; op.style.top = (T + 60 - 16) + 'px'; spin.current.style.top = Math.round(T + 39 + (310 - d.spinH) / 2) + 'px'; return; }   /* như app khách: khối tên + nhãn + option lên 16px, cốc xuống 20px */
     t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
-  }, [k, m.id, d.sweet, d.cafe]);
+  }, [k, m.id, d.sweet, d.cafe, groups.length]);
 
   const parts = () => [...root.current.querySelectorAll('[data-a]')];
   const S = () => stage.current.getBoundingClientRect().width / 390;
@@ -636,6 +637,9 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
           {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Sữa tươi', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
           {(f.custom || f.ov ? f.sweet : (f.sweet || k === 'den')) && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' && !f.ov ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
+          {groups.map((g, gi) => (
+            <div className="opt" data-a="left" data-g={gi} key={'g' + gi}><label>{g.name}</label><div>{g.items.map((it, j) => { const on = ((o.g || [])[gi] || 0) === j; return <button key={j} className={`chip wide${on ? ' on' : ''}${j ? ' val' : ''}`} aria-pressed={on} aria-label={`${g.name} ${it.name}`} onClick={(e) => { e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' }); setO((x) => { const a = (x.g || []).slice(); a[gi] = j; return { ...x, g: a }; }); }}>{it.name}</button>; })}</div></div>
+          ))}
         </div>
         <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? `/${d.detailImg}.webp` : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
         <button className="abs circ pm minus" data-a="l" aria-label="Giảm" {...minus.current}><Sym id="i-minus" size={32} /></button>

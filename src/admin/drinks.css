@@ -238,3 +238,6 @@ html:not([data-theme=xmas]) .dr-detail .bgphoto{animation:none}
 .dr .card[data-custom] .surf{border-radius:32px;overflow:hidden}
 .dr-detail[data-custom]{background:var(--dbg)}
 .dr-detail[data-custom] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}
+
+/* nhóm lựa chọn tự đặt */
+.dr-detail .opt[data-g]{margin-top:15px}.dr-detail .opt[data-g]>div{flex-wrap:wrap;max-width:210px}.dr-detail .opt[data-g] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}

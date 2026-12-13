@@ -124,6 +124,7 @@ export const specialOpts = (x = {}) => {
   if (/nóng/i.test(x.temp || '')) out.push('Nóng');
   const sw = pctNum(x.sweetness); if (sw !== null && sw !== 100) out.push(`${sw}% ngọt`);
   const cf = pctNum(x.ice); if (cf !== null && cf !== 100) out.push(`${cf}% cafe`);
+  if (x.extras) out.push(String(x.extras).replace(/, /g, '/'));
   return out.join('/');
 };
 export const itemsText = (items = []) => {
