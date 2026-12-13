@@ -36,7 +36,7 @@ export const GRADS = [['#6b7a1e', '#2f3410'], ['#484848', '#1e1e1e'], ['#fed9ae'
 // meta (giống META ở trên) dựng từ look của món: ảnh cốc, nền 2 màu hoặc ảnh dọc 1000×1700, chữ sáng/tối
 export const metaOf = (m) => {
   const L = m.look || {}, o = m.opts || {}, top = L.top || GRADS[0][0], bot = L.bottom || GRADS[0][1];
-  const d = { name: m.name, custom: true, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(300, Math.round(200 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
+  const d = { name: m.name, custom: true, rot: 0, img: blobOf(L.cup), aspect: L.aspect || 2 / 3, spinH: Math.min(300, Math.round(200 / (L.aspect || 2 / 3))), spinX: 280, sweet: !!o.sweet, cafe: m.kind === 'bac', milk: !!o.milk, noSize: !o.size, noHot: !o.hot, tone: L.text === 'dark' ? 'dark' : 'light' };
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, { stops: [[0, fb]], edge: 0, photos: { card: ph, det: ph, ratio: 1000 / 1700, base: 'transparent' }, card: `url(${ph}) center/cover no-repeat ${fb}`, bg: `url(${ph}) center/cover no-repeat ${fb}` }); }
   else Object.assign(d, { stops: [[0, top], [0.574, bot]], edge: 0.2, card: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg: `linear-gradient(180deg,${top} 0%,${bot} 57.4%)` });
   return d;
@@ -203,7 +203,7 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
         el.style.zIndex = 10 - Math.round(a * 3);
         const cup = el.querySelector('.cup');
         const bob = RM ? 0 : Math.sin(t * 1.6 + i) * 4 * (1 - Math.min(a, 1));
-        cup.style.transform = `translate(${-o * 26}px,${bob}px) rotate(${(META[el.dataset.id]?.rot ?? 11.7) + o * 6}deg)`;
+        cup.style.transform = `translate(${-o * 26}px,${bob}px) rotate(${(META[el.dataset.id]?.rot ?? ('custom' in el.dataset ? 0 : 11.7)) + o * 6}deg)`;
       });
       const ai = active();
       if (dotsRef.current) [...dotsRef.current.children].forEach((d, i) => d.classList.toggle('on', i === ai));
@@ -257,15 +257,21 @@ export const DrinkHome = forwardRef(function DrinkHome({ items, count, unread, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [N]);
 
+  // tên món tự thêm quá dài: thu nhỏ chữ cho vừa một dòng (tối thiểu 20px)
+  useLayoutEffect(() => {
+    const fit = () => { const c = carRef.current; if (!c) return; c.querySelectorAll('.card[data-custom] .top h3').forEach((h) => { h.style.fontSize = ''; let z = 32; while (h.scrollWidth > h.clientWidth + 1 && z > 20) { z -= 1; h.style.fontSize = z + 'px'; } }); };
+    fit(); if (document.fonts) document.fonts.ready.then(fit);
+  });
+
   // điều khiển từ màn chi tiết: đo thẻ, thu/hiện lại phần còn lại của trang chủ
   useImperativeHandle(ref, () => ({
     freeze(i) {
       const s = st.current; cancelAnimationFrame(s.raf); s.pos = Math.round(s.pos); s.vel = 0; s.layout && s.layout(); s.busy = true;
       const card = cards.current[i], cup = card.querySelector('.cup');
-      cup.style.transform = 'none'; const cupR = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`;
+      cup.style.transform = 'none'; const cupR = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? ('custom' in card.dataset ? 0 : 11.7)}deg)`;
       return { cardR: card.getBoundingClientRect(), cupR, pill: this.pill(i) };
     },
-    cardRect(i) { const card = cards.current[i], cup = card.querySelector('.cup'); cup.style.transform = 'none'; const c = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? 11.7}deg)`; return { cardR: card.getBoundingClientRect(), cupR: c }; },
+    cardRect(i) { const card = cards.current[i], cup = card.querySelector('.cup'); cup.style.transform = 'none'; const c = cup.getBoundingClientRect(); cup.style.transform = `rotate(${META[card.dataset.id]?.rot ?? ('custom' in card.dataset ? 0 : 11.7)}deg)`; return { cardR: card.getBoundingClientRect(), cupR: c }; },
     tops(i) { return [...cards.current[i].querySelectorAll('.top, .ribbon')]; },
     // bản sao chữ, chip và nhãn trên thẻ (Cacao) để mờ dần mượt cùng tấm nền
     topClone(i) {

@@ -467,7 +467,12 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .card.sold[data-id] .pricebar b{color:#fff}
 /* món chủ quán tự thêm (Quản lý menu → Thêm món mới): màu chữ sáng/tối lấy từ biến đặt ngay trên thẻ */
 .card[data-custom][data-id] .pricebar b{color:var(--pb)}
-.card[data-custom] .surf{border-radius:32px;overflow:hidden}
+.card[data-custom] .surf{border-radius:32px;overflow:hidden}/* món tự thêm: ảnh nằm gọn trong thẻ, cách tên món 12px (tên 21+40px); tên dài thì chữ nhỏ lại cho vừa một dòng */
+.card[data-custom]{border-radius:32px;overflow:hidden}
+.card[data-custom] .cup{left:24px!important;right:24px;top:73px;bottom:49px;height:auto;transform:rotate(0);display:flex;align-items:flex-end;justify-content:center}
+.card[data-custom] .cup img{height:auto;width:auto;max-width:100%;max-height:100%;object-fit:contain}
+.card[data-custom] .top h3{min-width:0;white-space:nowrap;overflow:hidden}
+
 #detail[data-custom][data-id]{background:var(--dbg)}
 #detail[data-custom] .chip.wide{width:auto;padding:0 12px;white-space:nowrap}
 /* Camcha (matcha, theo Figma): thẻ ảnh bột matcha, chữ xanh rêu, nhãn MADE BY TRANG, nút + rêu; chi tiết có Sữa (Sữa tươi / Yến mạch) và Ngọt, không chọn size/nóng */
@@ -982,7 +987,7 @@ const blobOf = s => { if (!s || !s.startsWith('data:')) return s || ''; if (blob
   blobs.set(s, u); return u; };
 function customDrink(m){
   const L = m.look || {}, o = m.opts || {}, top = L.top || '#6b7a1e', bot = L.bottom || '#2f3410';
-  const d = {id:m.kind, custom:true, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
+  const d = {id:m.kind, custom:true, rot:0, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
     sweet:!!o.sweet, cafe:m.kind === 'bac', milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, {stops:[[0, fb]], edge:0, photos:{card:ph, det:ph, ratio:1000/1700, base:'transparent'}, card:`url(${ph}) center/cover no-repeat ${fb}`, bg:`url(${ph}) center/cover no-repeat ${fb}`}); }
   else Object.assign(d, {stops:[[0, top], [.574, bot]], edge:.2, card:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`});
@@ -999,6 +1004,7 @@ function syncCustom(items){
       const d = Object.assign(customDrink(m), {v:m.look.v}); DRINKS[i] = d; const nu = makeCard(d, i, false); cards[i].replaceWith(nu); cards[i] = nu; added = true; return; }
     const d = Object.assign(customDrink(m), {v:m.look.v}); DRINKS.push(d); N = DRINKS.length; if (typeof makeCard === 'function' && cards) { cards.push(makeCard(d, DRINKS.length - 1)); added = true; } });
   if (added && typeof layout === 'function') layout();
+  if (added && typeof fitTitles === 'function') fitTitles();
 }
 /* Firebase bridge (src/coong/api.js), loaded as a module next to this script */
 const api = () => window.CoongAPI ? Promise.resolve(window.CoongAPI) : new Promise(r => addEventListener('coong-api', () => r(window.CoongAPI), {once:true}));
@@ -1028,6 +1034,7 @@ function applyMenu(items){
     d.sold = closedOf(d) || d.out; });
   cards.forEach((c, i) => { const d = DRINKS[i]; c.classList.toggle('sold', !!d.sold); $('.pricebar b', c).textContent = soldLabel(d, closedOf(d)) || fmt(d.price); });
   if (detail.style.visibility === 'visible') $('#dPrice').textContent = fmt(unit()*qty);
+  if (typeof fitTitles === 'function') fitTitles();
   syncBuy(); syncPay();
   const sig = DRINKS.map(d => d.sold ? 1 : 0).join('');
   if (sig !== soldSig) { soldSig = sig; if (typeof renderCart === 'function') renderCart(); }
@@ -1144,6 +1151,10 @@ function makeCard(d, i, append = true){
   return el;
 }
 const cards = DRINKS.map(makeCard);
+/* tên món tự thêm quá dài so với thẻ: thu nhỏ chữ cho vừa một dòng (tối thiểu 20px) */
+const fitH = h => { h.style.fontSize = ''; let z = 32; while (h.scrollWidth > h.clientWidth + 1 && z > 20) { z--; h.style.fontSize = z + 'px'; } };
+const fitTitles = () => $$('.card[data-custom] .top h3').forEach(fitH);
+fitTitles(); if (document.fonts) document.fonts.ready.then(fitTitles);
 
 /* lúc mới mở app, món theo mùa (Cacao) nằm chính giữa; không có thì món thứ hai như cũ */
 let savedStart = ''; try { savedStart = localStorage.getItem('coong-start') || ''; } catch (e) {}

@@ -10,6 +10,8 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 // lựa chọn có sẵn cho món: tên trên trang, các nút khách thấy ở trang chi tiết
 // Sữa tươi / Yến mạch chỉ còn cho món đã bật sẵn (Camcha); món mới tự tạo nhóm Loại sữa
 const OPTS = [['size', 'Size'], ['hot', 'Nóng/Lạnh'], ['sweet', 'Ngọt'], ['milk', 'Sữa tươi/Yến mạch']];
+// tên món tối đa 8 ký tự: vừa một dòng trên thẻ (cỡ chữ 32px) mà không đẩy icon Nóng/Lạnh ra ngoài
+const NAME_MAX = 8;
 const ADDABLE = ['size', 'hot', 'sweet'];
 // giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
 const OP0 = { hot: [0, 0], sweet: [0, 0, 0] };
@@ -169,7 +171,7 @@ export default function NewDish({ dish, shop, onBack }) {
           : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? (edit ? 'Đang lưu…' : 'Đang thêm…') : edit ? 'Lưu lại' : 'Thêm món'}</Btn>}
       >
         <div className="nd-group">
-          <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên món" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="nd-row"><span>Tên món</span><input type="text" placeholder="Nhập tên món" maxLength={NAME_MAX} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <label className="nd-row"><span>Giá</span><input type="tel" inputMode="numeric" placeholder="0" value={price ? fmt(Number(price)) : ''} onChange={(e) => setPrice(digits(e.target.value))} /></label>
           <label className="nd-row"><span>Upsize</span><input type="tel" inputMode="numeric" placeholder="0" value={Number(upsize) ? '+' + fmt(Number(upsize)) : ''} onChange={(e) => setUpsize(digits(e.target.value))} /></label>
           {opts.milk && <label className="nd-row"><span>Giá yến mạch</span><input type="tel" inputMode="numeric" placeholder={price ? fmt(Number(price)) : '0'} value={oat ? fmt(Number(oat)) : ''} onChange={(e) => setOat(digits(e.target.value))} /></label>}
