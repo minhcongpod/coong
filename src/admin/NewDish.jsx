@@ -182,12 +182,12 @@ export default function NewDish({ dish, shop, onBack }) {
         <div className="nd-hero" style={bgSet ? { background: bg, color: fg } : undefined}>
           <div className="nd-info">
             <b>Ảnh món</b>
-            <div className="nd-acts">
+            {!built && <div className="nd-acts">
               <button type="button" onClick={() => setSheet('bg')}><Sym id="i-s-theme" size={16} />Nền</button>
               <button type="button" onClick={() => setSheet('cup')}><Sym id="i-s-cup" size={16} />Cốc</button>
-            </div>
+            </div>}
           </div>
-          {cupSrc ? <img className="nd-cup" src={cupSrc} alt="" onClick={() => setSheet('cup')} /> : <button type="button" className="nd-add" onClick={() => setSheet('cup')} aria-label="Thêm ảnh cốc"><Sym id="i-plus" size={24} /></button>}
+          {cupSrc ? <img className="nd-cup" src={cupSrc} alt="" onClick={built ? undefined : () => setSheet('cup')} /> : <button type="button" className="nd-add" onClick={() => setSheet('cup')} aria-label="Thêm ảnh cốc"><Sym id="i-plus" size={24} /></button>}
         </div>
 
         <div className="nd-group">
