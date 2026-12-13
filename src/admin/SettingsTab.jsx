@@ -45,7 +45,7 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
 
   const item = ([i, t, k]) => (
     <button key={k} className="s-item" onClick={() => setPage(k)}>
-      <Sym id={i} size={i === 'i-s-branch' ? 24 : 20} />
+      <Sym id={i} size={i === 'i-s-branch' ? 24 : i === 'i-s-theme' ? 16 : 20} />
       <b>{t}</b>
       <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
     </button>
@@ -59,11 +59,11 @@ export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogo
           ['i-s-theme', 'Theme', 'theme'],
           ['i-s-bell', 'Thông báo Telegram', 'telegram'],
         ].map(item)}
-        <div className="s-item" role="group" aria-label="Khuyến mãi">
-          <Sym id="i-s-promo" size={20} />
+        <div className="s-item" role="button" tabIndex={0} aria-label="Khuyến mãi" style={{ cursor: 'pointer' }} onClick={() => setPage('promo')} onKeyDown={(e) => { if (e.key === 'Enter') setPage('promo'); }}>
+          <Sym id="i-s-promo" size={24} />
           <b>Khuyến mãi</b>
           <Toggle on={!!(shop.promo && shop.promo.on)} onChange={flipPromo} label="Bật khuyến mãi" />
-          <button className="s-chev" aria-label="Mở trang Khuyến mãi" onClick={() => setPage('promo')}><Sym id="i-s-right" size={20} /></button>
+          <span className="s-chev"><Sym id="i-s-right" size={20} /></span>
         </div>
       </div>
     </Page>
@@ -230,13 +230,13 @@ function TimeRow({ label, value, onChange }) {
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
 // branch: giờ của đối tác (branches/{slug}), chỉ áp cho món của đối tác trong app khách
-// Ảnh khuyến mãi: hiện ngang 60px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 180 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
+// Ảnh khuyến mãi: hiện ngang 80px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 240 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
 // Lưu thẳng trong meta/shop.promo.img (thường chỉ vài chục KB, giới hạn tài liệu 1MB).
 const shrinkPromo = (file) => new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
-    const r = 60 / 32, sw = Math.min(img.width, img.height * r), sh = sw / r;
-    const W = Math.round(Math.min(180, sw)), H = Math.round(W / r);
+    const r = 80 / 32, sw = Math.min(img.width, img.height * r), sh = sw / r;
+    const W = Math.round(Math.min(240, sw)), H = Math.round(W / r);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
     g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
@@ -278,9 +278,9 @@ function PromoPage({ shop, onBack }) {
             {img ? <img src={img} alt="Ảnh khuyến mãi" style={{ objectFit: 'contain', background: 'none' }} /> : <Sym id="i-s-plus" size={32} />}
           </button>
           <div className="b-qrt"><b>Ảnh khuyến mãi</b>
-            <small className="b-hint">PNG, JPG hoặc WebP · ngang 60px, cao 32px (ảnh lớn tự thu nhỏ)</small>
-            {img && <button type="button" className="b-del" onClick={() => setImg('')}>Bỏ ảnh (dùng icon %)</button>}</div>
-          <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
+            <small className="b-hint">JPG, PNG • 80×32px</small>
+            {img && <button type="button" className="b-del" onClick={() => setImg('')}>Bỏ ảnh</button>}</div>
+          <input ref={file} type="file" accept="image/jpeg,image/png" hidden onChange={pick} />
         </div>
         <hr />
         <label className="b-line"><span>Link</span>
