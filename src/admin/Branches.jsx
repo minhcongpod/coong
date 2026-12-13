@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { watchBranches, phoneTaken, createBranch, updateBranch, deleteBranch, resetBranchPin, branchOwnerId } from '../db';
 import { PayFields, cleanPay } from './BranchPay.jsx';
-import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText, useKept, useDraft } from './ui.jsx';
+import { Sym, Page, Btn, Toggle, Empty, fmt, useUI, errText, useKept, useDraft, kindOfItem } from './ui.jsx';
 
 // Quản lý đối tác: chủ quán ngoài gửi món lên app bán. Mỗi đối tác có trang riêng coongcafe.web.app/admin/{slug},
 // đối tác mở link lần đầu tự tạo PIN (admin chỉ đặt lại, không xem được); đối tác chỉ thấy đơn, món và sổ thu chi của đối tác mình.
@@ -49,6 +49,8 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // 4 món gốc của quán (Bạc, Đen, Nâu, Cacao) không cấp cho đối tác: ẩn khỏi danh sách (trừ khi đang được cấp sẵn thì vẫn hiện để gỡ)
+  const shown = menu.filter((m) => !['bac', 'den', 'nau', 'cacao'].includes(kindOfItem(m)) || (branch && m.branch === branch.slug));
   const flip = (id, v) => setPicked((p) => (v ? [...p, id] : p.filter((x) => x !== id)));
   const nameOf = (s) => (branches.find((b) => b.slug === s) || {}).name || s;
 
@@ -105,7 +107,7 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
       )}
       <PayFields value={pay} onChange={setPay} />
       <h2 className="b-head">Menu đối tác</h2>
-      {menu.map((m) => {
+      {shown.map((m) => {
         const other = m.branch && (!branch || m.branch !== branch.slug) ? m.branch : null;
         return (
           <div key={m.id} className="s-dishcard" style={{ cursor: 'default', opacity: other ? 0.5 : 1 }}>
@@ -114,7 +116,7 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
           </div>
         );
       })}
-      {menu.length === 0 && <p className="a-s">Chưa có món nào trong menu.</p>}
+      {shown.length === 0 && <p className="a-s">Chưa có món nào trong menu.</p>}
       {error && <p className="a-err">{error}</p>}
     </Page>
   );
