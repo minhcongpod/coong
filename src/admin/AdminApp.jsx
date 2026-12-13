@@ -184,7 +184,13 @@ function PhoneLogin({ onFind, onLogin }) {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError('');
-    try { setWho(await onFind(phone)); } catch (err) { setError(err.code ? `Lỗi: ${err.code}` : err.message); } finally { setBusy(false); }
+    // iOS chỉ bật bàn phím khi focus nằm ngay trong lượt bấm: giữ bàn phím bằng một ô ẩn, sang màn PIN thì ô PIN nhận focus rồi bỏ ô ẩn
+    const keep = document.createElement('input');
+    keep.type = 'tel'; keep.inputMode = 'numeric'; keep.setAttribute('aria-hidden', 'true'); keep.tabIndex = -1;
+    keep.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0';
+    document.body.appendChild(keep); keep.focus();
+    const drop = () => setTimeout(() => keep.remove(), 600);
+    try { setWho(await onFind(phone)); } catch (err) { setError(err.code ? `Lỗi: ${err.code}` : err.message); const f = document.querySelector('.a-phone input'); f && f.focus(); } finally { setBusy(false); drop(); }
   };
   if (who) {
     return <Login title={who.title} create={!!(who.branch && who.branch.pinSet === false)} onLogin={(pin) => onLogin(pin, who)} onBack={() => setWho(null)} />;

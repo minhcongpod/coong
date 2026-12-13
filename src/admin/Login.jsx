@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sym } from './ui.jsx';
 
 // Màn nhập PIN 4 số (đăng nhập, tạo PIN, đặt lại PIN của chủ quán)
@@ -8,6 +8,9 @@ export default function Login({ onLogin, title, heading, create, onBack }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [errN, setErrN] = useState(0);
+
+  // vào màn PIN là hiện bàn phím số ngay
+  useEffect(() => { const el = document.getElementById('a-pin'); el && el.focus(); }, []);
 
   // đủ 4 số thì vào luôn, không cần nút
   const submit = async (value) => {
