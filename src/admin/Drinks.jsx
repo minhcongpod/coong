@@ -1,6 +1,6 @@
 import { createPortal, flushSync } from 'react-dom';
 import React, { useRef, useEffect, useLayoutEffect, useState, forwardRef, useImperativeHandle } from 'react';
-import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf, groupsOf, gExtra } from './ui.jsx';
+import { Sym, fmt, kindOfItem, XL_EXTRA, blobOf, groupsOf, gExtra, opExtra } from './ui.jsx';
 import './drinks.css';
 
 // Trang chủ (3 thẻ đồ uống) và màn chi tiết: bê nguyên từ app khách, kể cả hiệu ứng.
@@ -399,7 +399,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const [qty, setQty] = useState(1);
   const qtyN = useRef(1), busy = useRef(true), adding = useRef(false);
   const groups = groupsOf(m);
-  const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0) + gExtra(groups, o);
+  const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0) + gExtra(groups, o) + opExtra(m.optPrice, o);
   const made = useRef([]);
   const idxRef = useRef(index); idxRef.current = index;
   const closeRef = useRef(null), switchRef = useRef(null), skipBump = useRef(false);
@@ -636,7 +636,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
           {(f.custom || f.ov ? !f.noHot : !f.milk) && <div className="opt" data-a="left" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />, true)}</div></div>}
           {f.milk && <div className="opt" data-a="left" data-k="milk"><label>Sữa</label><div>{[['Sữa tươi', 0], ['Yến mạch', 1]].map(([t, v]) => <button key={v} data-v={v} className={`chip wide${(o.milk || 0) === v ? ' on' : ''}${v ? ' val' : ''}`} aria-pressed={(o.milk || 0) === v} onClick={(e) => pick('milk', v, e)}>{t}</button>)}</div></div>}
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
-          {(f.custom || f.ov ? f.sweet : (f.sweet || k === 'den')) && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' && !f.ov ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{k === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
+          {(f.custom || f.ov ? f.sweet : (f.sweet || k === 'den')) && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' && !f.ov ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{(k === 'bac' || f.custom || f.ov) && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
           {groups.map((g, gi) => (
             <div className="opt" data-a="left" data-g={gi} key={'g' + gi}><label>{g.name}</label><div>{g.items.map((it, j) => { const on = ((o.g || [])[gi] || 0) === j; return <button key={j} className={`chip wide${on ? ' on' : ''}${j ? ' val' : ''}`} aria-pressed={on} aria-label={`${g.name} ${it.name}`} onClick={(e) => { e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' }); setO((x) => { const a = (x.g || []).slice(); a[gi] = j; return { ...x, g: a }; }); }}>{it.name}</button>; })}</div></div>
           ))}

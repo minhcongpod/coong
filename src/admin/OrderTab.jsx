@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, useUI, errText, shopClosed } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -25,8 +25,8 @@ const optText0 = (l) => {
   return [o.upsize ? 'XL' : 'L', o.hot ? 'Nóng' : 'Lạnh', f.sweet ? `${pctOf(o.sweet)} ngọt` : 'Không đường', ...(f.cafe ? [`${o.cafe || 100} cafe`] : [])].join(' / ');
 };
 const sameLine = (a, b) => a.menuId === b.menuId && optText(a) === optText(b);
-const unitOf = (l) => (flagsOf(l.kind).milk && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0) + gExtra(l.groups, l.o);
-const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), ...(groupsOf(m).length ? { groups: groupsOf(m) } : {}), qty, o: { ...o } });
+const unitOf = (l) => (flagsOf(l.kind).milk && l.o.milk && l.oat ? l.oat : l.price) + (l.o.upsize ? l.extra : 0) + gExtra(l.groups, l.o) + opExtra(l.op, l.o);
+const lineOf = (m, o = O0, qty = 1) => ({ menuId: m.id, name: m.name, kind: kindOfItem(m), price: m.price, ...(typeof m.oatPrice === 'number' ? { oat: m.oatPrice } : {}), extra: extraOf(m), ...(groupsOf(m).length ? { groups: groupsOf(m) } : {}), ...(m.optPrice ? { op: m.optPrice } : {}), qty, o: { ...o } });
 const mergeLines = (ls) => ls.reduce((acc, l) => {
   const j = acc.findIndex((x) => sameLine(x, l));
   if (j < 0) acc.push(l); else acc[j] = { ...acc[j], qty: Math.min(99, acc[j].qty + l.qty) };
@@ -307,7 +307,7 @@ function Opts({ kind, o, set, cls }) {
       {f.size && <div className="op" data-k="upsize"><div>{chip('upsize', 0, 'Size L', <Sym id="i-sizeL" size={44} />)}{chip('upsize', 1, 'Size XL', <Sym id="i-sizeXL" size={44} />)}</div></div>}
       {f.hot && <div className="op" data-k="hot"><div>{chip('hot', 0, 'Lạnh', <Sym id="i-snow" size={22} />)}{chip('hot', 1, 'Nóng', <Sym id="i-flame" size={24} />)}</div></div>}
       {f.cafe && <div className="op" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50')}</div></div>}
-      {f.sweet && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50')}{kind === 'bac' && chip('sweet', 1, 'Ngọt 0%', '0')}</div></div>}
+      {f.sweet && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50')}{(kind === 'bac' || f.custom || f.ov) && chip('sweet', 1, 'Ngọt 0%', '0')}</div></div>}
       {kind === 'den' && !f.ov && <div className="op" data-k="sweet"><label>Ngọt</label><div>{chip('sweet', 1, 'Ngọt 0%', '0', true)}</div></div>}
     </>
   );

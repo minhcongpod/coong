@@ -8,7 +8,11 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 // Ảnh cốc và ảnh nền thu nhỏ ngay trên máy rồi lưu thẳng vào menu/{id} (data URL), không cần kho ảnh riêng.
 
 // lựa chọn có sẵn cho món: tên trên trang, các nút khách thấy ở trang chi tiết
-const OPTS = [['size', 'Size L / XL', 'L · XL'], ['hot', 'Nóng / Lạnh', 'Lạnh · Nóng'], ['sweet', 'Ngọt 100 / 50', '100 · 50'], ['milk', 'Sữa tươi / Yến mạch', 'Sữa tươi · Yến mạch']];
+// Sữa tươi / Yến mạch chỉ còn cho món đã bật sẵn (Camcha); món mới tự tạo nhóm Loại sữa
+const OPTS = [['size', 'Size L / XL'], ['hot', 'Nóng / Lạnh'], ['sweet', 'Ngọt 100 / 50 / 0'], ['milk', 'Sữa tươi / Yến mạch']];
+const ADDABLE = ['size', 'hot', 'sweet'];
+// giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
+const OP0 = { hot: [0, 0], sweet: [0, 0, 0] };
 const CUP_H = 900, CUP_W = 600, BG_W = 1000, BG_H = 1700;
 const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
 const loadImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
@@ -80,6 +84,8 @@ export default function NewDish({ dish, shop, onBack }) {
   const [sheet, setSheet] = useState(''); // 'cup' | 'bg' | 'grp' (nhóm lựa chọn) | 'opt:size'...
   // nhóm lựa chọn tự đặt: [{ name, items: [{ name, price }] }]
   const [groups, setGroups] = useState(() => ((dish && dish.groups) || []).map((g) => ({ name: g.name || '', items: (g.items || []).map((it) => ({ name: it.name || '', price: it.price || 0 })) })));
+  const [op, setOp] = useState(() => { const p = (dish && dish.optPrice) || {}; return { hot: [0, 1].map((i) => Number((p.hot || [])[i]) || 0), sweet: [0, 1, 2].map((i) => Number((p.sweet || [])[i]) || 0) }; });
+  const setOpP = (k, i, v) => setOp((x) => ({ ...x, [k]: x[k].map((n, j) => (j === i ? Number(v) || 0 : n)) }));
   const [gd, setGd] = useState(null); // nhóm đang sửa: { i, name, items }
   const openGroup = (i) => { const g = i >= 0 ? groups[i] : { name: '', items: [{ name: '', price: 0 }] }; setGd({ i, name: g.name, items: g.items.map((x) => ({ ...x })) }); setSheet('grp'); };
   const gItem = (j, k, v) => setGd((d) => ({ ...d, items: d.items.map((x, n) => (n === j ? { ...x, [k]: v } : x)) }));
@@ -115,7 +121,7 @@ export default function NewDish({ dish, shop, onBack }) {
   // xem trước đúng như app khách: thẻ món trên trang chủ, bấm thẻ để mở trang chi tiết
   const draft = () => {
     const p = Number(price) || 0, o = { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk };
-    const m = { id: 'nd-preview', name: name.trim() || 'Tên món', kind: dkind || 'mpreview', price: p, upsize: opts.size ? Number(upsize) || 0 : 0, ...(opts.milk ? { oatPrice: Number(oat) || p } : {}), opts: o, groups };
+    const m = { id: 'nd-preview', name: name.trim() || 'Tên món', kind: dkind || 'mpreview', price: p, upsize: opts.size ? Number(upsize) || 0 : 0, ...(opts.milk ? { oatPrice: Number(oat) || p } : {}), opts: o, groups, optPrice: op };
     if (!keep) m.look = { cup: look.cup, aspect: look.aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}) };
     if (keep && !look.cup) m.kind = bkind;
     return [drinkOf(m)];
@@ -138,6 +144,7 @@ export default function NewDish({ dish, shop, onBack }) {
       branch: owner || '',
       opts: { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk },
       groups,
+      optPrice: { hot: opts.hot ? op.hot : [0, 0], sweet: opts.sweet ? op.sweet : [0, 0, 0] },
       ...(keep ? {} : { look: { cup, aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}), v: Date.now() } }),
       ...(edit ? {} : { cost: 0 }),
     };
@@ -186,7 +193,7 @@ export default function NewDish({ dish, shop, onBack }) {
           {groups.map((g, i) => (
             <button type="button" key={'g' + i} className="nd-row nd-link" onClick={() => openGroup(i)}><span>{g.name}</span><Sym id="i-s-right" size={20} /></button>
           ))}
-          {<button type="button" className="nd-row nd-link nd-addopt" onClick={() => openGroup(-1)}><Sym id="i-s-plus" size={20} /><span>Thêm lựa chọn</span></button>}
+          {<button type="button" className="nd-row nd-link nd-addopt" onClick={() => openGroup(-1)}><svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span>Thêm lựa chọn</span></button>}
         </div>
 
         <label className="nd-group"><span className="nd-row"><span>Món của</span><span className="nd-val">{owner ? ((branches.find((b) => b.slug === owner) || {}).name || owner) : 'Coong'}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg></span></span>
@@ -220,18 +227,18 @@ export default function NewDish({ dish, shop, onBack }) {
             ) : sheet === 'grp' && gd ? (
               <>
                 <input className="nd-gname" type="text" placeholder="Tên lựa chọn" maxLength={20} value={gd.name} onChange={(e) => setGd((d) => ({ ...d, name: e.target.value }))} aria-label="Tên lựa chọn" />
-                {gd.i < 0 && !gd.name && OPTS.some(([k]) => !opts[k]) && (
-                  <div className="nd-sugg">{OPTS.filter(([k]) => !opts[k]).map(([k, t]) => <button type="button" key={k} onClick={() => { opt(k)(true); setSheet(''); setGd(null); }}>{t}</button>)}</div>
+                {gd.i < 0 && !gd.name && ADDABLE.some((k) => !opts[k]) && (
+                  <div className="nd-sugg">{OPTS.filter(([k]) => ADDABLE.includes(k) && !opts[k]).map(([k, t]) => <button type="button" key={k} onClick={() => { opt(k)(true); setSheet(''); setGd(null); }}>{t}</button>)}</div>
                 )}
                 <div className="nd-group nd-items">
                   {gd.items.map((x, j) => (
                     <div className="nd-row nd-item" key={j}>
-                      <button type="button" className="nd-x" onClick={() => setGd((d) => ({ ...d, items: d.items.filter((_, n) => n !== j) }))} aria-label="Bỏ"><Sym id="i-close" size={20} /></button>
+                      <button type="button" className="nd-x" onClick={() => setGd((d) => ({ ...d, items: d.items.filter((_, n) => n !== j) }))} aria-label="Bỏ"><svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
                       <input type="text" placeholder="Lựa chọn" maxLength={20} value={x.name} onChange={(e) => gItem(j, 'name', e.target.value)} />
                       <input className="nd-price" type="tel" inputMode="numeric" placeholder="0" value={x.price ? fmt(Number(x.price)) : ''} onChange={(e) => gItem(j, 'price', digits(e.target.value))} />
                     </div>
                   ))}
-                  <button type="button" className="nd-row nd-link nd-addopt nd-additem" onClick={() => setGd((d) => ({ ...d, items: [...d.items, { name: '', price: 0 }] }))}><Sym id="i-s-plus" size={20} /><span>Thêm</span></button>
+                  <button type="button" className="nd-row nd-link nd-addopt nd-additem" onClick={() => setGd((d) => ({ ...d, items: [...d.items, { name: '', price: 0 }] }))}><svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span>Thêm</span></button>
                 </div>
                 {gd.i >= 0
                   ? <div className="nd-foot"><Btn kind="danger" onClick={dropGroup}>Xoá</Btn><Btn onClick={saveGroup}>Lưu lại</Btn></div>
@@ -239,11 +246,17 @@ export default function NewDish({ dish, shop, onBack }) {
               </>
             ) : sheet.startsWith('opt:') ? (() => {
               const k = sheet.slice(4), t = (OPTS.find(([x]) => x === k) || [])[1];
-              const ch = { size: [['L', 0], ['XL', Number(upsize) || 0]], hot: [['Lạnh', 0], ['Nóng', 0]], sweet: [['Ngọt 100', 0], ['Ngọt 50', 0]], milk: [['Sữa tươi', 0], ['Yến mạch', Math.max(0, (Number(oat) || 0) - (Number(price) || 0))]] }[k] || [];
+              // [tên, giá, đổi giá (null: cố định 0)]
+              const ch = {
+                size: [['L', 0, null], ['XL', Number(upsize) || 0, (v) => setUpsize(v)]],
+                hot: [['Lạnh', op.hot[0], (v) => setOpP('hot', 0, v)], ['Nóng', op.hot[1], (v) => setOpP('hot', 1, v)]],
+                sweet: [['100', op.sweet[0], (v) => setOpP('sweet', 0, v)], ['50', op.sweet[1], (v) => setOpP('sweet', 1, v)], ['0', op.sweet[2], (v) => setOpP('sweet', 2, v)]],
+                milk: [['Sữa tươi', 0, null], ['Yến mạch', Math.max(0, (Number(oat) || 0) - (Number(price) || 0)), (v) => setOat(String((Number(price) || 0) + (Number(v) || 0)))]],
+              }[k] || [];
               return (
                 <>
                   <div className="nd-gname nd-ro">{t}</div>
-                  <div className="nd-group nd-items">{ch.map(([n, v]) => <div className="nd-row nd-item" key={n}><span>{n}</span><small>{v ? fmt(v) : '0'}</small></div>)}</div>
+                  <div className="nd-group nd-items">{ch.map(([n, v, set]) => <label className="nd-row nd-item" key={n}><span>{n}</span>{set ? <input className="nd-price" type="tel" inputMode="numeric" placeholder="0" value={v ? fmt(Number(v)) : ''} onChange={(e) => set(digits(e.target.value))} aria-label={`Giá ${n}`} /> : <small>0</small>}</label>)}</div>
                   <div className="nd-foot"><Btn kind="danger" onClick={() => { opt(k)(false); setSheet(''); }}>Xoá</Btn><Btn onClick={() => setSheet('')}>Lưu lại</Btn></div>
                 </>
               );

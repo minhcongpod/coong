@@ -55,6 +55,9 @@ export const groupsOf = (m) => (m && Array.isArray(m.groups) ? m.groups.filter((
 export const gPick = (groups, o) => (groups || []).map((g, i) => g.items[((o && o.g) || [])[i] || 0] || g.items[0]);
 export const gExtra = (groups, o) => gPick(groups, o).reduce((n, it) => n + ((it && it.price) || 0), 0);
 export const gText = (groups, o) => gPick(groups, o).map((it) => it && it.name).filter(Boolean);
+// giá cộng thêm của lựa chọn có sẵn (menu/{id}.optPrice): hot [Lạnh, Nóng], sweet [100, 50, 0]
+export const opExtra = (p, o) => { if (!p || !o) return 0; const sw = o.sweet === 50 ? 1 : o.sweet === 1 ? 2 : 0;
+  return (Number((p.hot || [])[o.hot ? 1 : 0]) || 0) + (Number((p.sweet || [])[sw]) || 0); };
 export const kindOfItem = (m) => (m && m.kind) || kindOf(m && m.name);
 // Món chủ quán tự thêm (Quản lý menu → Thêm món mới): menu/{id} có kind riêng, look (ảnh cốc, nền) và opts (size, nóng, ngọt, sữa).
 // Ảnh lưu dạng data URL trong Firestore, đổi sang blob URL một lần cho gọn.

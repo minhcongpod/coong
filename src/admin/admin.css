@@ -689,10 +689,12 @@ label.nd-group{position:relative}
 .nd-gname::placeholder{color:var(--mute);font-weight:500}
 .nd-items .nd-row{min-height:56px}
 .nd-item{gap:8px}
+.nd-item>span{flex:1}
 .nd-item input{flex:1;text-align:left;font-weight:700}
 .nd-item input.nd-price{flex:none;width:96px;text-align:right;color:var(--mute)}
 .nd-item small{font-size:18px;color:var(--mute);font-weight:500}
-.nd-x{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0}
+.nd-ic{flex:none;width:20px;height:20px}
+.nd-x{flex:none;width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--mute);background:none;border:0;padding:0}
 .nd-additem{color:#fff}
 .nd-sugg{display:flex;flex-wrap:wrap;gap:8px}
 .nd-sugg button{height:36px;padding:0 14px;border-radius:100px;background:var(--s10);color:#fff;font-size:14px;font-weight:700;border:0}

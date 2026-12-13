@@ -1022,6 +1022,7 @@ function applyMenu(items){
     /* chủ quán bật/tắt lựa chọn (size, nóng, ngọt, sữa) cho món có sẵn */
     if (m && m.opts && !d.custom) Object.assign(d, {ov:true, noSize:!m.opts.size, noHot:!m.opts.hot, sweet:!!m.opts.sweet, milk:!!m.opts.milk});
     /* nhóm lựa chọn chủ quán tự đặt (vd Loại sữa: Sữa đặc / Sữa tươi / Yến mạch +5.000) */
+    if (m) d.op = m.optPrice || null;
     if (m) d.groups = Array.isArray(m.groups) ? m.groups.filter(g => g && g.name && Array.isArray(g.items) && g.items.length) : [];
     if (m) Object.assign(d, {...(d.milk && typeof m.oatPrice === 'number' ? {oat:m.oatPrice} : {}), price:m.price, menuId:m.id, menuName:m.name, cost:m.cost || 0, branch:m.branch || '', ...(typeof m.upsize === 'number' ? {xl:m.upsize} : {})});
     d.sold = closedOf(d) || d.out; });
@@ -1276,7 +1277,9 @@ const opts = {upsize:0, hot:0, sweet:0, cafe:0, milk:0};
 const gPick = (d, o) => (d.groups || []).map((g, i) => g.items[(o.g || [])[i] || 0] || g.items[0]);
 const gExtra = (d, o) => gPick(d, o).reduce((n, it) => n + (it && it.price || 0), 0);
 const gText = (d, o) => gPick(d, o).map(it => it && it.name).filter(Boolean);
-const baseOf = (d, o) => ((d.milk && o.milk && d.oat) ? d.oat : d.price) + gExtra(d, o);
+/* giá cộng thêm của lựa chọn có sẵn chủ quán đặt (optPrice): hot [Lạnh, Nóng], sweet [100, 50, 0] */
+const opExtra = (d, o) => { const p = d.op; if (!p) return 0; const sw = o.sweet === 50 ? 1 : o.sweet === 1 ? 2 : 0; return (+(p.hot || [])[o.hot ? 1 : 0] || 0) + (+(p.sweet || [])[sw] || 0); };
+const baseOf = (d, o) => ((d.milk && o.milk && d.oat) ? d.oat : d.price) + gExtra(d, o) + opExtra(d, o);
 const unit = () => baseOf(DRINKS[cur], opts) + (opts.upsize ? DRINKS[cur].xl : 0);
 
 function sizeSpin(){
@@ -1301,7 +1304,7 @@ function setFrame(){ frame = 0; }
 /* which option chips a drink offers: Den = Ngot 0 only, Nau / Cacao = no Ngot 0, Bac = everything */
 const chipShown = (id, k, v) => { const p = +v === 0 ? 100 : +v;
   const cd = DRINKS.find(x => x.id === id);
-  if (cd && (cd.custom || cd.ov)) return k === 'sweet' ? cd.sweet && (p !== 1 || id === 'bac') : k === 'cafe' ? !!cd.cafe  : k === 'milk' ? cd.milk : k === 'upsize' ? !cd.noSize : k === 'hot' ? !cd.noHot : true;
+  if (cd && (cd.custom || cd.ov)) return k === 'sweet' ? cd.sweet : k === 'cafe' ? !!cd.cafe  : k === 'milk' ? cd.milk : k === 'upsize' ? !cd.noSize : k === 'hot' ? !cd.noHot : true;
   if (k === 'sweet') return id === 'den' ? p === 1 : (id === 'nau' || id === 'cacao' || id === 'camcha') ? p !== 1 : true;
   if (k === 'cafe') return id === 'bac';
   if (k === 'milk') return id === 'camcha';
