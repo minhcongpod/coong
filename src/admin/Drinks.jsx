@@ -432,7 +432,9 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
       t.style.top = Math.round(c - tb / 2) + 'px'; op.style.top = Math.round(c - tb / 2 + 65) + 'px'; spin.current.style.top = Math.round(c - (d.spinH || 310) / 2) + 'px';
     })();
     // như app khách: cụm lựa chọn không chạm phần lượn của nút −/+ (đỉnh phần lượn = cao màn − 259px), quá dài thì cuộn, mờ dần ở mép
-    if ((parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; op.style.top = '161px'; }
+    // không vừa: đẩy tên món lên sát nút X / giỏ (cách 20px) trước, vẫn không vừa mới cuộn
+    const room = () => st.offsetHeight - 259 - 18 - (parseFloat(op.style.top) || op.offsetTop);
+    if (op.scrollHeight > room() + 1 || (parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; op.style.top = '161px'; }
     const top = parseFloat(op.style.top) || op.offsetTop, lim = st.offsetHeight - 259 - 18 - top;
     if (op.scrollHeight <= lim + 1) return;
     op.style.maxHeight = lim + 'px'; op.classList.add('scroll');
