@@ -2941,10 +2941,11 @@ setInterval(checkUpdate, 60000);
   /* is this device already signed in? checked while the splash plays */
   const known = api().then(a => a.session()).catch(() => null);
   const sp = $('#splash'), logo = vis('.slogo', sp), bg = $('.sbg', sp), al = vis('.alogo', authEl);
-  logo.animate([{opacity:0, transform:'translateY(14px) scale(.92)'},{opacity:1, transform:'none'}], {duration:T(800), delay:T(300), easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'});
-  await wait(T(2000));
+  logo.animate([{opacity:0, transform:'translateY(14px) scale(.92)'},{opacity:1, transform:'none'}], {duration:T(600), delay:T(100), easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'});
+  /* hide as soon as the logo intro (100ms delay + 600ms) has played AND the sign-in check is back, instead of a fixed 2s */
   const go = location.hash.slice(1);
-  const s = go === 'login' ? null : await known;
+  const [, s0] = await Promise.all([wait(T(800)), go === 'login' ? null : known]);
+  const s = go === 'login' ? null : s0;
   if (s && s.phone !== pendingReset()) {
     startSession(s);
     homeIntro(300);
