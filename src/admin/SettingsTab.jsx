@@ -4,7 +4,7 @@ import { BranchInfoPage, ShopInfoPage, BranchTgPage, BranchBackup } from './Bran
 import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
-import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, cupOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, XL_EXTRA, kindOfItem, cupOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme, useKept } from './ui.jsx';
 import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan, THANKS_TPL, thanksText } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import Branches from './Branches.jsx';

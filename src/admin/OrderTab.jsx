@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { createOrder, recordPaidOrder, watchWallets, watchBranches } from '../db';
 import { fireworks } from '../coong/fireworks';
-import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, phoneText, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, branchClosed, useKept } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Empty, fmt, dmy, hm, timeOf, kindOf, kindOfItem, XL_EXTRA, orderCode, flagsOf, cupOf, customOf, groupsOf, gExtra, gText, opExtra, useUI, errText, shopClosed, branchClosed, useKept } from './ui.jsx';
 import { CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import { DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 

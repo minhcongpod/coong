@@ -32,15 +32,6 @@ export const getSetup = async () => {
   return snap.exists() ? snap.data() : null;
 };
 
-export const bootstrapAdmin = async (uid, { phone, name, pin }) => {
-  const batch = writeBatch(db);
-  batch.set(doc(db, 'meta', 'setup'), { adminPhone: phone, createdAt: nowIso() });
-  batch.set(doc(db, 'users', phone), { name, role: 'admin' });
-  batch.set(doc(db, 'pins', phone), { pin });
-  batch.set(doc(db, 'devices', uid), { phone, pin, createdAt: nowIso() });
-  await batch.commit();
-};
-
 export const getUser = async (phone) => {
   const snap = await getDoc(doc(db, 'users', phone));
   return snap.exists() ? { phone, ...snap.data() } : null;
@@ -101,9 +92,6 @@ export const watchUsers = (cb, onError) =>
     cb(users);
   }, onError);
 
-export const watchUser = (phone, cb, onError) =>
-  onSnapshot(doc(db, 'users', phone), (snap) => cb(snap.exists() ? { phone, ...snap.data() } : null), onError);
-
 // --- Menu ---
 // look: null = xoá ảnh/nền tự tạo (5 món gốc luôn dùng thẻ gốc)
 export const saveMenuItem = ({ id, ...data }) =>
@@ -125,12 +113,6 @@ export const seedCamcha = async () => {
   const batch = writeBatch(db);
   batch.set(doc(db, 'menu', 'camcha'), { name: 'Camcha', price: 25000, oatPrice: 29000, cost: 0, upsize: 0, active: true });
   batch.set(doc(db, 'meta', 'shop'), { camchaSeeded: true }, { merge: true });
-  await batch.commit();
-};
-
-export const seedMenu = async (items) => {
-  const batch = writeBatch(db);
-  items.forEach(({ id, ...item }) => batch.set(doc(collection(db, 'menu')), item));
   await batch.commit();
 };
 
@@ -212,9 +194,6 @@ export const watchWallets = (cb, onError) =>
   onSnapshot(collection(db, 'wallets'), (snap) => { const m = {}; snap.docs.forEach((d) => { m[d.id] = d.data().balance || 0; }); cb(m); }, onError);
 
 // --- Sổ thu chi ---
-export const addTransaction = (tx) => addDoc(collection(db, 'transactions'), { ...tx, createdAt: nowIso() });
-
-export const deleteTransaction = (id) => deleteDoc(doc(db, 'transactions', id));
 
 // Khoản thu hoặc chi gắn tên khách = tiền vào ví khách (thu: khách nạp vào ví quán; chi: quán chuyển từ ví quán sang ví khách).
 // Thêm/sửa/xoá thì ví của khách cộng/trừ tương ứng trong cùng một lần ghi.
@@ -280,14 +259,6 @@ export const markUnpaid = async (o) => {
 };
 // Đơn tạo ra đã thanh toán luôn (chủ quán đặt hộ): ghi khoản thu tương ứng
 export const recordPaidOrder = (o, code) => setDoc(payTxRef(o.id), payTxOf(o, code, o.createdAt || o.paidAt || nowIso()));
-
-// Thu đủ nợ: gạch nợ các đơn và ghi khoản thu trong cùng một lần ghi
-export const collectDebt = async (orderIds, tx) => {
-  const batch = writeBatch(db);
-  orderIds.forEach(id => batch.update(doc(db, 'orders', id), { paid: true, paidAt: nowIso() }));
-  batch.set(doc(collection(db, 'transactions')), { ...tx, createdAt: nowIso() });
-  await batch.commit();
-};
 
 // --- Khách hàng ---
 export const createCustomer = async ({ phone, name, pin }) => {
@@ -389,7 +360,6 @@ export const updateBranch = async (br, { name, phone, menuIds, allMenu, pay }) =
 };
 // Chuyển khoản riêng của đối tác { qr (ảnh data URL), name, acc }: khách trả món đối tác thì thấy QR này, tiền vào thẳng đối tác
 export const saveBranchHours = (slug, h) => updateDoc(doc(db, 'branches', slug), h);
-export const saveBranchPay = (slug, pay) => updateDoc(doc(db, 'branches', slug), { pay: pay || deleteField() });
 // Thông tin đối tác do đối tác sửa: tên (cả hồ sơ đăng nhập b-{slug}) + chuyển khoản; SĐT chỉ admin đổi
 export const saveBranchInfo = async (br, { name, pay }) => {
   const b = writeBatch(db);
@@ -439,7 +409,6 @@ export const setBranchSoldOut = async (slug, soldOut, items) => {
 // Sổ thu chi riêng của đối tác
 export const watchBranchTx = (slug, cb, onError) =>
   onSnapshot(collection(db, 'branches', slug, 'tx'), (snap) => cb(toList(snap).sort(byNewest)), onError);
-export const addBranchTx = (slug, tx) => addDoc(collection(db, 'branches', slug, 'tx'), { ...tx, createdAt: nowIso() });
 export const saveBranchTx = (slug, id, data) => (id
   ? updateDoc(doc(db, 'branches', slug, 'tx', id), data)
   : addDoc(collection(db, 'branches', slug, 'tx'), { createdAt: nowIso(), ...data }));

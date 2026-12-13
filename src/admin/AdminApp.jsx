@@ -99,6 +99,7 @@ function Gate() {
           if (cancelled) return;
           if (!b) { setErrorText('Không tìm thấy đối tác'); return setStage('error'); }
           setBranch(b); setUid(user.uid); setShopPhone('');
+          if (unsubBranch) unsubBranch();
           unsubBranch = watchBranch(slug, (nb) => { if (!cancelled && nb) setBranch(nb); });
           return;
         }
