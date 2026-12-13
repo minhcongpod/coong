@@ -435,7 +435,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     // không vừa: đẩy tên món lên sát nút X / giỏ (cách 20px) trước, vẫn không vừa mới cuộn
     const room = () => st.offsetHeight - 259 + 25 - (parseFloat(op.style.top) || op.offsetTop);
     if (op.scrollHeight > room() + 1 || (parseFloat(t.style.top) || 96) < 96) { t.style.top = '96px'; op.style.top = '161px'; }
-    const top = parseFloat(op.style.top) || op.offsetTop, lim = st.offsetHeight - 259 - 18 - top;
+    const top = parseFloat(op.style.top) || op.offsetTop, lim = st.offsetHeight - 259 + 25 - top;
     if (op.scrollHeight <= lim + 1) return;
     op.style.maxHeight = lim + 'px'; op.classList.add('scroll');
     const sync = () => { const end = op.scrollTop + op.clientHeight >= op.scrollHeight - 4; op.classList.toggle('end', end); op.classList.toggle('down', op.scrollTop > 4); };
