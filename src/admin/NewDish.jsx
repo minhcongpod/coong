@@ -12,6 +12,7 @@ import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 const OPTS = [['size', 'Size'], ['hot', 'Nóng/Lạnh'], ['sweet', 'Ngọt'], ['milk', 'Sữa tươi/Yến mạch']];
 // tên món tối đa 8 ký tự: vừa một dòng trên thẻ (cỡ chữ 32px) mà không đẩy icon Nóng/Lạnh ra ngoài
 const NAME_MAX = 8;
+const SURF = '#1a1a1a'; // bg/surface (trắng 10% trên nền đen)
 const ADDABLE = ['size', 'hot', 'sweet'];
 // giá cộng thêm của lựa chọn có sẵn: hot [Lạnh, Nóng], sweet [100, 50, 0]
 const OP0 = { hot: [0, 0], sweet: [0, 0, 0] };
@@ -123,7 +124,8 @@ export default function NewDish({ dish, shop, onBack }) {
   const draft = () => {
     const p = Number(price) || 0, o = { size: !!opts.size, hot: !!opts.hot, sweet: !!opts.sweet, milk: !!opts.milk };
     const m = { id: 'nd-preview', name: name.trim() || 'Tên món', kind: dkind || 'mpreview', price: p, upsize: opts.size ? Number(upsize) || 0 : 0, ...(opts.milk ? { oatPrice: Number(oat) || p } : {}), opts: o, groups, optPrice: op };
-    if (!keep) m.look = { cup: look.cup, aspect: look.aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}) };
+    if (!keep) m.look = bgSet ? { cup: look.cup, aspect: look.aspect, top: look.top, bottom: look.bottom, text: look.text, ...(look.photo ? { photo: look.photo, base: look.base } : {}) }
+      : { cup: look.cup, aspect: look.aspect, top: SURF, bottom: SURF, text: 'light' }; // chưa có ảnh nền: nền bg/surface
     if (keep && !look.cup) m.kind = bkind;
     return [drinkOf(m)];
   };
