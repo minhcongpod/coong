@@ -6,6 +6,7 @@ import { doc, writeBatch, increment, runTransaction } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { vietQR, qrMatrix, qrSvg } from './qr';
 import { fireworks } from './fireworks';
+import './tet';
 import {
   getUser, watchDevice, unlockDevice, lockDevice, watchMenu, watchOrders, watchShop,
   createOrder, updateOrder, watchWallet, updateUserName, setPin, resetPinByName, branchesOfItems, hasShopItems, getBranch,
