@@ -217,12 +217,11 @@ export default function NewDish({ dish, shop, onBack }) {
             <i className="nd-grab" />
             {sheet === 'cup' ? (
               <>
-                <h3>Ảnh cốc</h3>
-                <div className="nd-pv nd-cuppv">
-                  {cupSrc ? <img src={cupSrc} alt="" /> : <Sym id="i-s-cup" size={56} />}
-                  <button type="button" className="nd-pill" onClick={() => cupIn.current.click()} disabled={!!busy}>{busy === 'cup' ? 'Đang xử lý…' : cupSrc ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
-                </div>
-                <p className="nd-note">Ảnh cốc 600 × 900 px · PNG/WebP nền trong suốt</p>
+                <div className="nd-shead"><h3>Ảnh cốc</h3><p className="nd-note nd-sub">Ảnh 600 × 900 px · PNG/WebP nền trong suốt</p></div>
+                <button type="button" className="nd-bgbox nd-cupbox" onClick={() => cupIn.current.click()} disabled={!!busy} aria-label={cupSrc ? 'Đổi ảnh cốc' : 'Chọn ảnh cốc'}>
+                  {cupSrc && <img src={cupSrc} alt="" />}
+                  {busy === 'cup' ? <span className="nd-pill nd-pillc">Đang xử lý…</span> : cupSrc ? <span className="nd-pill nd-pillc">Đổi ảnh</span> : <svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
+                </button>
               </>
             ) : sheet === 'grp' && gd ? (
               <>
@@ -262,8 +261,7 @@ export default function NewDish({ dish, shop, onBack }) {
               );
             })() : (
               <>
-                <h3>Nền</h3>
-                <p className="nd-note nd-sub">Ảnh dọc 1000 × 1700 px · JPG/WebP, dưới 400 KB</p>
+                <div className="nd-shead"><h3>Nền</h3><p className="nd-note nd-sub">Ảnh dọc 1000 × 1700 px · JPG/WebP, dưới 400 KB</p></div>
                 <button type="button" className="nd-bgbox" onClick={() => bgIn.current.click()} disabled={!!busy} aria-label={look.photo || keep ? 'Đổi ảnh nền' : 'Chọn ảnh nền'}
                   style={look.photo ? { background: `url(${blobOf(look.photo)}) center/cover no-repeat` } : keep ? { background: META[bkind].card } : bgSet ? { background: bg } : undefined}>
                   {busy === 'bg' ? <span className="nd-pill nd-pillc">Đang xử lý…</span> : look.photo || keep || bgSet ? <span className="nd-pill nd-pillc">Đổi ảnh</span> : <svg className="nd-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>}
