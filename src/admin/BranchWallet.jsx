@@ -17,8 +17,10 @@ const range = (kind, a) => {
 };
 const within = (rec, [s, e]) => { const d = timeOf(rec); return d && d >= s && d < e; };
 
-export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
+export default function BranchWallet({ orders, users, branch, onOpenOrder, need = () => {}, active }) {
   const { toast } = useUI();
+  // Ví của đối tác cộng mọi đơn đã thanh toán từ trước tới nay: mở tab Ví thì tải đủ đơn
+  useEffect(() => { if (active) need(''); }, [active, need]);
   const [txs, setTxs] = useState([]);
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');

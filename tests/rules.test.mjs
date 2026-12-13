@@ -292,6 +292,26 @@ await t('máy cũ (PIN cũ) vẫn bị khoá', assertFails(getDocs(collection(mo
 await t('máy mới đọc sổ riêng', assertSucceeds(getDocs(collection(mo2Db, 'branches/moc/tx'))));
 await t('admin xoá chi nhánh', assertSucceeds((() => { const b = writeBatch(adminDb); b.delete(doc(adminDb, 'branches/tra')); b.delete(doc(adminDb, 'users', BR2)); b.delete(doc(adminDb, 'pins', BR2)); return b.commit(); })()));
 
+// Ảnh món tách riêng (menuImg)
+const PIC = 'data:image/webp;base64,AAAA';
+await t('admin thêm ảnh món', assertSucceeds(setDoc(doc(adminDb, 'menuImg/abc'), { data: PIC })));
+await t('đối tác thêm ảnh món', assertSucceeds(setDoc(doc(mo2Db, 'menuImg/def'), { data: PIC })));
+await t('khách đọc ảnh món', assertSucceeds(getDoc(doc(aDb, 'menuImg/abc'))));
+await t('chưa đăng nhập không đọc ảnh món', assertFails(getDoc(doc(anonDb, 'menuImg/abc'))));
+await t('khách không thêm ảnh món', assertFails(setDoc(doc(aDb, 'menuImg/x1'), { data: PIC })));
+await t('đối tác không ghi đè ảnh món', assertFails(setDoc(doc(mo2Db, 'menuImg/abc'), { data: PIC + 'B' })));
+await t('ảnh món phải là data:image', assertFails(setDoc(doc(adminDb, 'menuImg/x2'), { data: 'hello' })));
+await t('ảnh món không thêm trường lạ', assertFails(setDoc(doc(adminDb, 'menuImg/x3'), { data: PIC, x: 1 })));
+await t('admin ghi đè ảnh món (khôi phục)', assertSucceeds(setDoc(doc(adminDb, 'menuImg/abc'), { data: PIC })));
+// App chủ quán chỉ tải đơn gần đây + đơn chưa thanh toán + đơn đang chờ
+await t('admin lọc đơn theo ngày', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('createdAt', '>=', '2026-01-01')))));
+await t('admin lọc đơn chưa thanh toán', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('paid', '==', false)))));
+await t('admin lọc đơn đang chờ', assertSucceeds(getDocs(query(collection(adminDb, 'orders'), where('status', '==', 'pending')))));
+await t('đối tác lọc đơn của mình theo ngày', assertSucceeds(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'moc'), where('createdAt', '>=', '2026-01-01')))));
+await t('đối tác lọc đơn chưa thanh toán của mình', assertSucceeds(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'moc'), where('paid', '==', false)))));
+await t('đối tác không lọc đơn của đối tác khác', assertFails(getDocs(query(collection(mo2Db, 'orders'), where('branches', 'array-contains', 'tra'), where('createdAt', '>=', '2026-01-01')))));
+await t('khách không lọc đơn của mọi người theo ngày', assertFails(getDocs(query(collection(aDb, 'orders'), where('createdAt', '>=', '2026-01-01')))));
+
 console.log(`\n${pass} ok, ${fail} fail`);
 await env.cleanup();
 process.exit(fail ? 1 : 0);

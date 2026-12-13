@@ -32,3 +32,13 @@ jobs:
           echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json" npx firebase-tools deploy --only firestore:rules --project coong-59ede
           rm -f "$RUNNER_TEMP/firebase-key.json"
+      # Chỉ mục ghép cho app đối tác (firestore.indexes.json). Cần thêm quyền "Cloud Datastore Index Admin";
+      # thiếu quyền thì bước này báo lỗi nhưng app vẫn chạy (đối tác tải hết đơn như trước).
+      - name: Deploy Firestore indexes
+        continue-on-error: true
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COONG_59EDE }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json" npx firebase-tools deploy --only firestore:indexes --project coong-59ede --non-interactive
+          rm -f "$RUNNER_TEMP/firebase-key.json"

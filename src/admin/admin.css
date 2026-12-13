@@ -717,3 +717,7 @@ label.nd-group{position:relative}
 .nd-pillc{position:static;transform:none;display:flex;align-items:center}
 .nd-cupbox img{position:absolute;top:0;bottom:0;left:24px;width:calc(100% - 48px);height:100%;object-fit:contain}
 .nd-cupbox .nd-pillc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1}
+
+/* Xem thêm đơn cũ: chữ vàng, không nền */
+.a-older{display:block;margin:4px auto 0;padding:12px 20px;background:none;border:0;color:var(--yellow);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.a-older:disabled{opacity:.5}

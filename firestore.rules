@@ -172,6 +172,15 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Ảnh món (ảnh cốc, ảnh nền) tách khỏi menu; mã = SHA-256 của ảnh nên chỉ thêm mới, không sửa
+    // (chủ quán được ghi đè khi khôi phục bản sao lưu)
+    match /menuImg/{imgId} {
+      allow read: if hasDevice();
+      allow create: if (isAdmin() || isBranch())
+        && request.resource.data.keys().hasOnly(['data'])
+        && request.resource.data.data is string && request.resource.data.data.matches('^data:image/.*');
+      allow update: if isAdmin();
+    }
     match /menu/{itemId} {
       allow read: if hasDevice();
       allow write: if isAdmin();

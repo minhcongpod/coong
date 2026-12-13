@@ -8,7 +8,7 @@ const key = JSON.parse(process.env.SERVICE_ACCOUNT);
 initializeApp({ credential: cert(key), projectId: key.project_id });
 const db = getFirestore();
 
-const BK_COLS = ['orders', 'transactions', 'menu', 'wallets'];
+const BK_COLS = ['orders', 'transactions', 'menu', 'menuImg', 'wallets'];
 const BK_CHUNK = 250000;
 const BK_KEEP_MS = 7 * 24 * 3600 * 1000;
 const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));

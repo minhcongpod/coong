@@ -74,7 +74,9 @@ const OPTS = new Map(); // món có sẵn mà chủ quán đã bật/tắt lựa
 export const setCustomMenu = (menu) => { CUSTOM.clear(); OPTS.clear(); (menu || []).forEach((m) => { const k = kindOfItem(m); if (m.look && k && !['den', 'nau', 'bac', 'cacao', 'camcha'].includes(k)) CUSTOM.set(k, { img: blobOf(m.look.cup), name: m.name, opts: m.opts || {} }); else if (m.opts && k && !m.branch) OPTS.set(k, m.opts); }); };
 export const customOf = (kind) => CUSTOM.get(kind);
 const KNOWN = ['den', 'nau', 'bac', 'cacao', 'camcha'];
-export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? `/${kind}.webp` : '');
+// Đường dẫn file trong public/: bản build đổi sang /v/{mã}/tên (máy nhớ lâu, đổi ảnh thì mã đổi); chạy dev thì giữ /tên
+export const pub = (n) => (window.__V && window.__V[n]) || '/' + n;
+export const cupOf = (kind) => (CUSTOM.has(kind) ? CUSTOM.get(kind).img : KNOWN.includes(kind) ? pub(`${kind}.webp`) : '');
 // tuỳ chọn của từng món: size, nóng/lạnh, ngọt, cafe, sữa
 export const flagsOf = (kind) => {
   const c = CUSTOM.get(kind);
@@ -334,3 +336,7 @@ export function useMore(list, key, step = 10) {
   }, [n, more, step]);
   return [list.slice(0, n), more ? <div ref={ref} className="a-more" style={{ height: 1 }} aria-hidden="true" /> : null];
 }
+// Nút "Xem thêm" ở cuối danh sách đơn: tải thêm đơn cũ hơn (chữ vàng, không nền)
+export const OlderBtn = ({ busy, onClick }) => (
+  <button type="button" className="a-older" onClick={onClick} disabled={busy}>{busy ? 'Đang tải…' : 'Xem thêm'}</button>
+);

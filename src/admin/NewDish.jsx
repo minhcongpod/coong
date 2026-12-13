@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { saveMenuItem, saveShop, deleteMenuItem, watchBranches } from '../db';
-import { Sym, Page, Btn, Toggle, fmt, blobOf, useUI, errText, kindOfItem, flagsOf } from './ui.jsx';
+import { Sym, Page, Btn, Toggle, fmt, blobOf, pub, useUI, errText, kindOfItem, flagsOf } from './ui.jsx';
 import { createPortal } from 'react-dom';
 import { GRADS, META, DrinkHome, DrinkDetail, drinkOf } from './Drinks.jsx';
 
@@ -111,7 +111,7 @@ export default function NewDish({ dish, shop, onBack, branch }) {
   const keep = built; // 5 món gốc: khoá thẻ gốc, không đổi ảnh/nền
   const bg = keep ? META[bkind].card : look.photo ? `url(${blobOf(look.photo)}) center/cover no-repeat ${look.base || look.bottom}` : `linear-gradient(180deg,${look.top} 0%,${look.bottom} 57.4%)`;
   const fg = keep ? (['nau', 'bac'].includes(bkind) ? '#000' : '#fff') : look.text === 'dark' ? '#000' : '#fff';
-  const cupSrc = keep ? `/${bkind}.webp` : look.cup ? blobOf(look.cup) : '';
+  const cupSrc = keep ? pub(`${bkind}.webp`) : look.cup ? blobOf(look.cup) : '';
   const pickCup = async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     setBusy('cup'); try { const r = await makeCup(f); setLook((l) => ({ ...l, ...r })); setTouched(true); setSheet(''); } catch (er) { toast('Không đọc được ảnh'); } setBusy('');
@@ -143,7 +143,7 @@ export default function NewDish({ dish, shop, onBack, branch }) {
     setBusy('save');
     // món có sẵn mới đổi nền: lấy ảnh cốc gốc làm ảnh cốc của món
     let cup = look.cup, aspect = look.aspect;
-    if (built && touched && !cup) { try { cup = await urlToData(`/${bkind}.webp`); aspect = META[bkind].aspect; } catch (er) { setBusy(''); return toast('Không đọc được ảnh cốc gốc'); } }
+    if (built && touched && !cup) { try { cup = await urlToData(pub(`${bkind}.webp`)); aspect = META[bkind].aspect; } catch (er) { setBusy(''); return toast('Không đọc được ảnh cốc gốc'); } }
     const data = {
       name: name.trim(), kind, price: p, upsize: opts.size ? Number(upsize) || 0 : 0,
       ...(opts.milk ? { oatPrice: Number(oat) || p } : {}),
