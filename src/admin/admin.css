@@ -305,6 +305,8 @@ button.a-card:active{transform:scale(.97)}
 .o-ehead{display:flex;align-items:center;gap:16px;font-size:18px}
 .o-egrid{display:grid;grid-template-columns:1fr 1fr;gap:24px 8px}
 .o-egrid .op{display:flex;flex-direction:column;gap:8px}
+.o-egrid .op{grid-column:1/-1}.o-egrid .op[data-k=upsize],.o-egrid .op[data-k=hot]{grid-column:auto}/* chỉ Size và Nóng/Lạnh chung một hàng, còn lại mỗi nhóm một hàng */
+.o-egrid .op>div{flex-wrap:wrap}
 .o-egrid label{font-size:14px;font-weight:700;color:rgba(255,255,255,.5)}
 .o-echip{width:44px;height:44px;border-radius:32px;background:var(--s10);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:background .25s,color .25s}
 .o-echip svg{width:44px;height:44px}

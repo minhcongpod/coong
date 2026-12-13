@@ -1044,6 +1044,7 @@ let soldSig = '';
 /* hết hàng hoặc chưa mở cửa: vẫn xem và thêm vào giỏ được, chỉ không cho "Thanh toán ngay" */
 function syncBuy(){ const b = $('#buy'); if (b && typeof cur === 'number' && DRINKS[cur]) b.disabled = !!DRINKS[cur].sold; }
 const GLOW = {den:'rgba(255,255,255,.5)', nau:'rgba(255,255,255,.5)', bac:'rgba(255,255,255,.5)', cacao:'rgba(255,255,255,.5)', camcha:'rgba(255,255,255,0)'};
+const glowOf = d => d && d.custom ? 'rgba(255,255,255,0)' : (GLOW[d && d.id] || 'rgba(255,255,255,.5)');   /* món tự thêm: không phát sáng, cả lúc bay vào/ra chi tiết */
 const fmt = n => n.toLocaleString('vi-VN').replace(/,/g,'.');
 const pad = n => String(n).padStart(2,'0');
 let Z = 10;   /* stacking order for screens opened on top of each other */
@@ -1567,7 +1568,7 @@ async function openDetail(i){
   /* flying cup */
   const fly = document.createElement('img'); fly.className = 'fly'; fly.src = imgOf(d);
   fly.style.width = to.width + 'px'; fly.style.height = to.height + 'px';
-  fly.style.filter = `drop-shadow(0 0 22px ${(GLOW[d.id] || 'rgba(255,255,255,.5)')})`;
+  fly.style.filter = `drop-shadow(0 0 22px ${glowOf(d)})`;
   fx.appendChild(fly);
   const sx = from.width/to.width;
   const fromT = `translate(${from.left}px,${from.top}px) translate(${from.width/2}px,${from.height/2}px) rotate(${d.rot ?? 11.7}deg) translate(${-from.width/2}px,${-from.height/2}px) scale(${sx})`;
@@ -1645,7 +1646,7 @@ async function closeDetail(){
 
   const fly = document.createElement('img'); fly.className = 'fly'; fly.src = imgOf(d);
   fly.style.width = from.width + 'px'; fly.style.height = from.height + 'px';
-  fly.style.filter = `drop-shadow(0 0 22px ${(GLOW[d.id] || 'rgba(255,255,255,.5)')})`;
+  fly.style.filter = `drop-shadow(0 0 22px ${glowOf(d)})`;
   const sx = to.width/from.width;
   const toT = `translate(${to.left}px,${to.top}px) translate(${to.width/2}px,${to.height/2}px) rotate(${d.rot ?? 11.7}deg) translate(${-to.width/2}px,${-to.height/2}px) scale(${sx})`;
   const fromT = `translate(${from.left}px,${from.top}px)`;
@@ -1656,7 +1657,7 @@ async function closeDetail(){
   /* the price pill fades in right where it belongs; the hand-drawn blur behind it fades with it */
   const slideO = {duration:T(520), delay:T(720)*0.3, easing:'ease-out', fill:'backwards'};
   const slideKF = [{opacity:0},{opacity:1}];
-  const glass = pillGlass(pill, fly, (GLOW[d.id] || 'rgba(255,255,255,.5)'), sx);
+  const glass = pillGlass(pill, fly, glowOf(d), sx);
   const pillA = pill.inner.animate(slideKF, slideO);
   glass.bk.animate(slideKF, slideO);
   spin.style.opacity = 0;
@@ -1767,7 +1768,7 @@ async function completeAdd(){
   /* the cup (current angle) flies into the cart */
   const r = rectOf(spin), c = rectOf($('#dCart'));
   const ghost = document.createElement('div'); ghost.className = 'fly';
-  Object.assign(ghost.style, {width:r.width+'px', height:r.height+'px', backgroundImage:spin.style.backgroundImage, backgroundSize:'contain', backgroundRepeat:'no-repeat', backgroundPosition:'center', filter:`drop-shadow(0 0 12px ${GLOW[DRINKS[cur].id] || 'rgba(255,255,255,.5)'})`});
+  Object.assign(ghost.style, {width:r.width+'px', height:r.height+'px', backgroundImage:spin.style.backgroundImage, backgroundSize:'contain', backgroundRepeat:'no-repeat', backgroundPosition:'center', filter:`drop-shadow(0 0 12px ${glowOf(DRINKS[cur])})`});
   fx.appendChild(ghost);
   const s = 34*S/r.height;
   const ex = c.left + c.width/2 - r.width*s/2, ey = c.top + c.height/2 - r.height*s/2;
