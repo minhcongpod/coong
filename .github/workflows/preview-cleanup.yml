@@ -1,0 +1,43 @@
+name: Dọn preview khi đóng PR
+
+# Xoá kênh preview Firebase của PR khi PR được merge hoặc đóng, để không đầy quota kênh.
+# Chạy tay (Actions > Dọn preview > Run workflow) để xoá kênh của một PR theo số, hoặc để trống để xoá mọi kênh pr* đã hết hạn dùng.
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Số PR cần xoá kênh (để trống = xoá mọi kênh pr* cũ, trừ PR đang mở)'
+        required: false
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Xoá kênh preview
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COONG_59EDE }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || github.event.inputs.pr }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
+          FB="npx --yes firebase-tools@latest"
+          ids=$($FB hosting:channel:list --site coongcafe --project coong-59ede --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const c of JSON.parse(s).result.channels||[]){const m=/\/channels\/(pr\d+-.*)$/.exec(c.name);if(m)console.log(m[1])}})')
+          open=$(gh api "repos/${{ github.repository }}/pulls?state=open&per_page=100" --jq '.[].number')
+          for id in $ids; do
+            n=$(echo "$id" | sed -E 's/^pr([0-9]+)-.*/\1/')
+            if [ -n "$PR" ]; then [ "$n" = "$PR" ] || continue
+            elif echo "$open" | grep -qx "$n"; then continue; fi
+            echo "Xoá $id"
+            $FB hosting:channel:delete "$id" --site coongcafe --project coong-59ede --force || true
+          done
+          rm -f "$RUNNER_TEMP/firebase-key.json"
