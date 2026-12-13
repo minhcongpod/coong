@@ -422,7 +422,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const inSet = (x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name));
     return orders.map((o) => {
       if (!branch && !(o.branches && o.branches.length)) return o;
-      const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x)));
+      const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x) && !x.branch)); // x.branch: món của đối tác đã bị xoá
       if (items.length === (o.items || []).length) return o;
       return { ...o, items, fullAmount: o.totalAmount, totalAmount: items.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0) };
     }).filter((o) => o.items.length);
