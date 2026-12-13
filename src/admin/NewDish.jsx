@@ -139,7 +139,7 @@ export default function NewDish({ dish, shop, onBack }) {
     <>
       <Page
         className="s-pg nd-pg" title={edit ? 'Sửa món' : 'Món mới'} onBack={onBack}
-        head={<button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Xem trước</button>}
+        head={<button type="button" className="nd-eye" onClick={() => setPrev('home')} aria-label="Xem trước món"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg></button>}
         footer={edit && !built
           ? <div className="nd-foot"><Btn kind="danger" onClick={remove}>Xoá món</Btn><Btn onClick={save} disabled={!!busy}>{busy === 'save' ? 'Đang lưu…' : 'Lưu lại'}</Btn></div>
           : <Btn onClick={save} disabled={!!busy}>{busy === 'save' ? (edit ? 'Đang lưu…' : 'Đang thêm…') : edit ? 'Lưu lại' : 'Thêm món'}</Btn>}

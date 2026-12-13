@@ -667,9 +667,8 @@ button.a-card:active{transform:scale(.97)}
 @keyframes ndup{from{transform:translateY(100%)}}
 
 /* Món mới: nút Xem trước (cùng hàng nút back) và lớp xem trước thẻ + chi tiết như app khách */
-.nd-pg{position:relative}
-.nd-eye{position:absolute;top:24px;right:24px;z-index:2;height:52px;padding:0 20px 0 16px;border-radius:100px;background:var(--yellow);color:#000;display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700}
-.nd-eye svg{width:24px;height:24px}
+.nd-eye{position:absolute;top:24px;right:24px;z-index:2;width:52px;height:52px;border-radius:100px;background:rgba(255,204,0,.16);color:var(--yellow);display:flex;align-items:center;justify-content:center}
+.nd-eye svg{width:26px;height:26px}
 .nd-prev{position:absolute;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:24px 24px 0;overflow:hidden;animation:ndfade .2s ease-out}
 .nd-prev .o-head>*,.nd-prev .homesnow,.nd-prev .dr-music,.nd-prev .dots,.nd-prev .glint,.nd-prev .snowpile{visibility:hidden}
 .nd-prev .nd-pvx{position:absolute;top:24px;right:24px;z-index:80;color:#fff}
