@@ -41,7 +41,7 @@ export function PayFields({ value, onChange }) {
         <button type="button" className="b-qrbox" onClick={() => file.current.click()} aria-label="Tải ảnh QR">
           {v.qr ? <img src={v.qr} alt="QR chuyển khoản" /> : <Icon n="plus" size={30} />}
         </button>
-        <div className="b-qrt"><b>QR chuyển khoản</b><small>{v.qr ? 'Bấm vào ảnh để đổi' : 'Upload QR'}</small>
+        <div className="b-qrt"><b>QR chuyển khoản</b>{v.qr && <small>Bấm vào ảnh để đổi</small>}
           <small className="b-hint">JPG, PNG • 600x600px</small>
           {v.qr && <button type="button" className="b-del" onClick={() => set('qr', '')}>Bỏ ảnh</button>}</div>
         <input ref={file} type="file" accept="image/*" hidden onChange={pick} />
@@ -64,6 +64,7 @@ export const cleanPay = (v) => {
 // Danh sách món (chỉ xem) dưới thẻ Thông tin quán / đối tác
 const priceText = (m) => (typeof m.oatPrice === 'number' ? `${fmt(m.price)} · ${fmt(m.oatPrice)}` : fmt(m.price));
 function DishList({ title, items }) {
+  if (items.length === 0) return null;
   return (
     <>
       <h2 className="b-head">{title}</h2>
@@ -72,7 +73,6 @@ function DishList({ title, items }) {
           <span className="s-name"><b className="a-ell">{m.name}</b><small>{priceText(m)}</small></span>
         </div>
       ))}
-      {items.length === 0 && <p className="a-s">Chưa có món nào.</p>}
     </>
   );
 }
