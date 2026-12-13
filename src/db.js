@@ -248,6 +248,8 @@ export const getOrderById = async (id) => {
   const s = await getDoc(doc(db, 'orders', id));
   return s.exists() ? { id: s.id, ...s.data() } : null;
 };
+// Theo dõi một đơn theo id (mở chi tiết đơn cũ chưa nằm trong danh sách đã tải)
+export const watchOrder = (id, cb) => onSnapshot(doc(db, 'orders', id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), () => cb(null));
 // Xoá đơn kèm khoản thu tự tạo của đơn (nếu có)
 export const deleteOrder = async (id, o) => {
   const b = writeBatch(db);
