@@ -614,9 +614,9 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .pm:active{transform:scale(.92)}
 .pm{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pm.minus{left:calc(22.5px - var(--gx,0px))}.pm.plus{left:calc(315.7px + var(--gx,0px))}
-.qty{left:130px;width:134px;bottom:156px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
+.qty{left:130px;width:134px;bottom:148px;height:58px;overflow:hidden;text-align:center;font-size:44px;font-weight:500;line-height:58px;font-variant-numeric:tabular-nums}
 .qty span{position:absolute;left:0;right:0}
-.dprice{left:197px;bottom:114px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dprice{left:197px;bottom:106px;transform:translateX(-50%);background:var(--price);color:var(--priceT,#fff);border-radius:32px;padding:9px 21px 8px;font-size:18px;font-weight:700;line-height:23px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .add{left:24px;bottom:24px;width:342px;height:68.56px;box-sizing:border-box;border-radius:32px;background:rgba(255,255,255,.1);--bw:1.2px;touch-action:none;overflow:hidden}
 .add .lbl{position:absolute;left:92px;right:76px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:var(--lblc,var(--fg));white-space:nowrap}
 .add .chev{position:absolute;right:30px;top:26.34px;width:30px;height:16px;color:var(--fg)}
@@ -1311,7 +1311,7 @@ function sizeSpin(){
 /* tên món + option + ảnh nằm giữa hàng nút trên (X / giỏ) và hàng nút dưới (− / +) */
 function centerDetail(){ centerDetail0(); fitOpts(); }
 /* cụm lựa chọn không chạm phần lượn của nút −/+ (đỉnh phần lượn ở 585px + DH): quá dài thì cuộn, mờ dần ở mép báo còn lựa chọn */
-const OPT_GAP = 18;
+const OPT_GAP = -25;
 function fitOpts(){
   const o = $('#opts');
   o.classList.remove('scroll', 'end', 'down'); o.style.maxHeight = ''; o.scrollTop = 0;
