@@ -2728,12 +2728,35 @@ formOf('pin').addEventListener('submit', async e => {
 });
 /* signed in: load the customer's orders and the shop menu, live */
 /* link vào thẳng từ Telegram: /order/#1234, /history, /account, /menu, /menu/bac, /cart, /payment */
-let route = (() => { const p = location.pathname.split('/').filter(Boolean); return p.length ? {a:p[0], b:p[1] || '', h:decodeURIComponent(location.hash.slice(1))} : null; })();
+/* F5 giữ nguyên màn đang mở: lúc tải lại lưu màn hình + giỏ hàng vào sessionStorage, vào lại thì mở đúng chỗ đó (đóng tab thì bỏ) */
+const KEEP_KEY = 'coong-keep';
+const keepRead = () => { try { return JSON.parse(sessionStorage.getItem(KEEP_KEY)); } catch (e) { return null; } };
+let keep = keepRead();
+if (keep && Array.isArray(keep.cart)) { keep.cart.forEach(x => { if (x && DRINKS.some(d => d.id === x.id) && x.qty > 0) cartItems.push({id:x.id, qty:x.qty, unit:x.unit, o:{...O0, ...x.o}}); }); cart = cartItems.reduce((n, x) => n + x.qty, 0); syncBadges(); }
+addEventListener('pagehide', () => {
+  try {
+    if (!session) return sessionStorage.removeItem(KEEP_KEY);
+    const top = isOpen(payEl) ? 'pay' : cartOpen ? 'cart' : isOpen(orderEl) ? 'order' : isOpen(duesEl) ? 'dues' : isOpen(notifEl) ? 'notif' : '';
+    sessionStorage.setItem(KEEP_KEY, JSON.stringify({tab, top, order:curOrder && curOrder.id || '', cart:cartItems}));
+  } catch (e) {}
+});
+let route = (() => { const p = location.pathname.split('/').filter(Boolean); return p.length ? {a:p[0], b:p[1] || '', h:decodeURIComponent(location.hash.slice(1))} : keep ? {a:'restore', b:'', h:''} : null; })();
 let deepOrder = route && route.a === 'order' && /^\w+$/.test(route.h) ? route.h : null;
 function runRoute(tries = 0){
   const r = route; if (!r || deepOrder) return;
   if (busy && tries < 10) return setTimeout(() => runRoute(tries + 1), 400);
+  if (r.a === 'restore' && keep.top === 'order' && !orders.length && tries < 10) return setTimeout(() => runRoute(tries + 1), 400);
   route = null; history.replaceState(null, '', '/');
+  if (r.a === 'restore') {
+    if (keep.tab > 0 && keep.tab < 3) showTab(keep.tab);
+    const k = keep.top, o = k === 'order' && orders.find(x => x.id === keep.order);
+    if (k === 'cart') openCart();
+    else if (k === 'pay' && cartItems.length) setTimeout(openPay, 300);
+    else if (k === 'dues') { renderDues(); showPage(duesEl); }
+    else if (k === 'notif') { renderNotifs(); showPage(notifEl); }
+    else if (o) openOrder(o);
+    return;
+  }
   if (r.a === 'history' || r.a === 'order') showTab(1);
   else if (r.a === 'account') showTab(2);
   else if (r.a === 'cart') openCart();

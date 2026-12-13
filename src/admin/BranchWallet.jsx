@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { watchBranchTx } from '../db';
-import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText } from './ui.jsx';
+import { Icon, Sym, Seg, Empty, fmt, hm, timeOf, isLive, orderCode, useUI, errText, useKept } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 import { AddTx, Unpaid, txLines, groupLabel, SummaryIcon } from './WalletTab.jsx';
 import Summary from './Summary.jsx';
@@ -22,7 +22,7 @@ export default function BranchWallet({ orders, users, branch, onOpenOrder }) {
   const [txs, setTxs] = useState([]);
   const [kind, setKind] = useState('day');
   const [filter, setFilter] = useState('all');
-  const [page, setPage] = useState(null); // { add } | { edit }
+  const [page, setPage] = useKept('bw-page', null, (p) => (typeof p === 'string' ? p : null)); // { add } | { edit }
   useEffect(() => watchBranchTx(branch.slug, setTxs, (e) => toast(errText(e))), [branch.slug, toast]);
 
   const live = useMemo(() => orders.filter(isLive), [orders]);

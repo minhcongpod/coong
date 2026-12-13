@@ -4,7 +4,7 @@ import { BranchInfoPage, ShopInfoPage, BranchTgPage, BranchBackup } from './Bran
 import { saveMenuItem, saveShop, setBranchSoldOut, saveBranchHours } from '../db';
 import { collection, getDocs, getDoc, doc, writeBatch, query, orderBy, limit } from 'firebase/firestore';
 import { db as fdb } from '../firebase';
-import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, cupOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Toggle, Field, Empty, fmt, phoneText, XL_EXTRA, kindOf, kindOfItem, cupOf, useUI, errText, BellBtn, THEMES, getTheme, setTheme, useKept } from './ui.jsx';
 import { getTgCfg, saveTgCfg, tgCheckToken, tgNewCode, tgDeepLink, tgWaitChat, tgToAdmin, tgBroadcast, tgChatCount, tgThanksPlan, tgSendThanks, tgScan, THANKS_TPL, thanksText } from '../telegram';
 import { customersOf, CustomerPicker, NewCustomer, EditCustomerForm } from './Customers.jsx';
 import Branches from './Branches.jsx';
@@ -17,7 +17,7 @@ const Row = ({ label, children }) => (
 // Tab Cài đặt: quản lý khách hàng, quản lý menu, đăng xuất
 // branch: đối tác ngoài đăng nhập (chỉ có Hết hàng, Quản lý khách hàng không xoá, Quản lý menu các món được cấp)
 export default function SettingsTab({ menu, users, shop = {}, adminPhone, onLogout, unread, onBell, branch }) {
-  const [page, setPage] = useState(null); // customers | newCustomer | { customer } | menu | { dish }
+  const [page, setPage] = useKept('s-page', null, (p) => (typeof p === 'string' ? p : p && p.customer ? 'customers' : p && p.dish ? 'menu' : null)); // customers | newCustomer | { customer } | menu | { dish }
   const { confirm, toast } = useUI();
   const customers = customersOf(users);
   const back = () => setPage(null);

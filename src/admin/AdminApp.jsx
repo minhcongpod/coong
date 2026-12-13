@@ -3,7 +3,7 @@ import { onAuthStateChanged, signInAnonymously } from 'firebase/auth';
 import { auth } from '../firebase';
 import { getSetup, getBranch, watchBranch, branchByPhone, createBranchPin, watchBranchOrders, watchDevice, unlockDevice, lockDevice, watchOrders, updateOrder, watchMenu, watchUsers, watchTransactions, watchShop, seedCacao, seedCamcha, saveMenuItem, migratePayDates } from '../db';
 import './admin.css';
-import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText, setCustomMenu } from './ui.jsx';
+import { Sym, UIProvider, useUI, errText, stagger, orderCode, phoneText, setCustomMenu, clearKept } from './ui.jsx';
 import OrderTab, { Notifs, claimGroups } from './OrderTab.jsx';
 import HistoryTab, { tellCustomer } from './HistoryTab.jsx';
 import WalletTab from './WalletTab.jsx';
@@ -171,7 +171,7 @@ function Gate() {
     if (slug) return <Login onLogin={(pin) => login(pin)} title={branch.name} create={branch.pinSet === false} />;
     return <PhoneLogin onFind={findPhone} onLogin={login} />;
   }
-  return <Shell adminPhone={branch ? branch.ownerPhone : shopPhone} branch={branch || null} onLogout={() => lockDevice(uid)} />;
+  return <Shell adminPhone={branch ? branch.ownerPhone : shopPhone} branch={branch || null} onLogout={() => { clearKept(); try { sessionStorage.removeItem('coong-admin-tab'); } catch (e) {} return lockDevice(uid); }} />;
 }
 
 // /admin: nhập SĐT như app khách, rồi nhập (hoặc tạo lần đầu) mã PIN
@@ -217,7 +217,9 @@ const NAV = [['history', 'Đơn hàng'], ['order', 'Menu'], ['wallet', 'Ví ti�
 
 export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const { toast } = useUI();
-  const [tab, setTabState] = useState('history'); // nhập PIN xong vào thẳng tab Đơn hàng
+  // nhập PIN xong vào thẳng tab Đơn hàng; F5 thì quay lại đúng tab đang mở (nhớ trong sessionStorage)
+  const [tab, setTabState] = useState(() => { try { const k = sessionStorage.getItem('coong-admin-tab'); return NAV.some((n) => n[0] === k) ? k : 'history'; } catch (e) { return 'history'; } });
+  useEffect(() => { try { sessionStorage.setItem('coong-admin-tab', tab); } catch (e) {} }, [tab]);
   const [leaving, setLeaving] = useState(null);
   const panes = useRef({});
   const anims = useRef([]);
