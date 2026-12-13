@@ -276,14 +276,12 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const [users, setUsersRaw] = useState(null); // null: chưa tải
   const setUsers = setUsersRaw;
   const [txs, setTxs] = useState([]);
-  // Đơn của quán: chỉ tải từ `since` (ISO, rỗng = tất cả). Nút Xem thêm lùi thêm 1 tháng;
-  // Thống kê theo năm, Tổng kết, Xuất file tự xin thêm phần cần.
-  const [since, setSince] = useState(() => {
-    const n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), b = new Date(n.getTime() - 30 * 86400000);
-    return (a < b ? a : b).toISOString();
-  });
+  // Đơn của quán: chỉ tải từ `since` (ISO, rỗng = tất cả): 7 ngày gần nhất. Nút Xem thêm ở tab Đơn lùi thêm 7 ngày;
+  // Thống kê theo tháng/năm, Tổng kết, Xuất file tự xin thêm phần cần.
+  const [since, setSince] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() - 7).toISOString(); });
   const [loadedSince, setLoadedSince] = useState(null);
-  const [older, setOlder] = useState(null); // ngày của đơn mới nhất còn chưa tải
+  const [olderOf, setOlderOf] = useState(null); // { since, at }: ngày của đơn mới nhất trước `since` (at null = không còn)
+  const older = olderOf && olderOf.since === since ? olderOf.at : null; // kết quả cũ của `since` trước thì bỏ
   const need = useCallback((iso) => setSince((s) => (s === '' || (iso && iso >= s) ? s : iso)), []);
   // Xem thêm: tải tiếp khoảng 1 tháng tính từ đơn cũ gần nhất chưa tải (bỏ qua quãng không có đơn)
   const moreOld = useCallback(() => {
@@ -410,7 +408,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     const fail = (e) => { if (slug && since && e && e.code === 'failed-precondition') setSince(''); else toast(errText(e)); };
     const stop = watchShopOrders(since, (os) => { setOrders(os); setLoadedSince(since); }, fail, slug);
     let live = true;
-    lastOrderBefore(since, slug).then((v) => live && setOlder(v)).catch(() => live && setOlder(null));
+    lastOrderBefore(since, slug).then((v) => live && setOlderOf({ since, at: v })).catch(() => live && setOlderOf({ since, at: null }));
     return () => { live = false; stop(); };
   }, [since, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -470,7 +468,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
   const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
-    need, ordersFrom: loadedSince === since ? since : null, older: !!older, moreOld, loadingOld: loadedSince !== since };
+    need, ordersFrom: loadedSince === since ? since : null, olderAt: older, older: !!older, moreOld, loadingOld: loadedSince !== since || !olderOf || olderOf.since !== since };
 
   return (
     <>

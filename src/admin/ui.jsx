@@ -324,18 +324,20 @@ export const useDraft = (kp, name, init) => useKept('d-' + kp + '-' + name, init
 
 // Danh sách dài: hiện 10 mục trước, kéo tới cuối thì tải thêm 10. Trả [mục đang hiện, phần tử mốc đặt ở cuối danh sách].
 // `key` đổi (vd. đổi bộ lọc) thì quay lại 10 mục đầu. Tổng số liệu vẫn tính từ cả danh sách, không từ phần đang hiện.
-export function useMore(list, key, step = 10) {
+// manual: không tự tải khi kéo tới cuối; trả thêm hàm hiện 10 mục tiếp để gắn vào nút Xem thêm
+export function useMore(list, key, step = 10, manual = false) {
   const [n, setN] = useState(step);
   const ref = useRef(null);
   useEffect(() => { setN(step); }, [key, step]);
   const more = n < list.length;
   useEffect(() => {
     const el = ref.current;
-    if (!el || !more) return undefined;
+    if (manual || !el || !more) return undefined;
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setN((c) => c + step); }, { rootMargin: '240px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [n, more, step]);
+  }, [n, more, step, manual]);
+  if (manual) return [list.slice(0, n), more, () => setN((c) => c + step)];
   return [list.slice(0, n), more ? <div ref={ref} className="a-more" style={{ height: 1 }} aria-hidden="true" /> : null];
 }
 // Nút "Xem thêm" ở cuối danh sách đơn: tải thêm đơn cũ hơn (chữ vàng, không nền)

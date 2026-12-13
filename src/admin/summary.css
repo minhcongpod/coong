@@ -112,3 +112,6 @@
 .tk-cust.tk-pop{animation:tk-pop .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes tk-pop{0%{transform:scale(.95)}55%{transform:scale(1.035)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tk-cust,.tk-cust.tk-press,.tk-cust.tk-pop{transition:none;animation:none;transform:none}}
+.tk-exp .tk-dl{margin-top:8px}
+.tk-catd .tk-chip{padding:2px 6px;font-size:11px;line-height:14px}
+.tk-catd .tk-chip:not(.g):not(.r){display:none}
