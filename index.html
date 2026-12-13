@@ -467,9 +467,10 @@ html:not([data-theme=xmas]) #detail .bgphoto{animation:none}
 .card.sold[data-id] .pricebar b{color:#fff}
 /* món chủ quán tự thêm (Quản lý menu → Thêm món mới): màu chữ sáng/tối lấy từ biến đặt ngay trên thẻ */
 .card[data-custom][data-id] .pricebar b{color:var(--pb)}
-.card[data-custom] .surf{border-radius:32px;overflow:hidden}/* món tự thêm: ảnh nằm gọn trong thẻ, cách tên món 12px (tên 21+40px); tên dài thì chữ nhỏ lại cho vừa một dòng */
+.card[data-custom] .surf{border-radius:32px;overflow:hidden}/* món tự thêm: ảnh nằm gọn trong thẻ, cách tên món 8px, nghiêng như món gốc, không phát sáng; tên dài thì chữ nhỏ lại cho vừa một dòng */
 .card[data-custom]{border-radius:32px;overflow:hidden}
-.card[data-custom] .cup{left:24px!important;right:24px;top:73px;bottom:49px;height:auto;transform:rotate(0);display:flex;align-items:flex-end;justify-content:center}
+.card[data-custom] .cup{left:32px!important;right:32px;top:69px;bottom:49px;height:auto;transform:rotate(11.7deg);display:flex;align-items:flex-end;justify-content:center}
+.card[data-custom] .cup img,#detail[data-custom] .spin{--glow:transparent;--glow0:transparent}
 .card[data-custom] .cup img{height:auto;width:auto;max-width:100%;max-height:100%;object-fit:contain}
 .card[data-custom] .top h3{min-width:0;white-space:nowrap;overflow:hidden}
 
@@ -987,7 +988,7 @@ const blobOf = s => { if (!s || !s.startsWith('data:')) return s || ''; if (blob
   blobs.set(s, u); return u; };
 function customDrink(m){
   const L = m.look || {}, o = m.opts || {}, top = L.top || '#6b7a1e', bot = L.bottom || '#2f3410';
-  const d = {id:m.kind, custom:true, rot:0, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
+  const d = {id:m.kind, custom:true, rot:11.7, name:m.name, price:m.price || 0, xl:m.upsize || 0, img:blobOf(L.cup), aspect:L.aspect || 2/3, spinH:Math.min(300, Math.round(200/(L.aspect || 2/3))), spinX:280,
     sweet:!!o.sweet, cafe:m.kind === 'bac', milk:!!o.milk, noSize:!o.size, noHot:!o.hot, tone:L.text === 'dark' ? 'dark' : 'light', ...(o.milk && m.oatPrice ? {oat:m.oatPrice} : {})};
   if (L.photo) { const ph = blobOf(L.photo), fb = L.base || bot; Object.assign(d, {stops:[[0, fb]], edge:0, photos:{card:ph, det:ph, ratio:1000/1700, base:'transparent'}, card:`url(${ph}) center/cover no-repeat ${fb}`, bg:`url(${ph}) center/cover no-repeat ${fb}`}); }
   else Object.assign(d, {stops:[[0, top], [.574, bot]], edge:.2, card:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`, bg:`linear-gradient(180deg,${top} 0%,${bot} 57.4%)`});
