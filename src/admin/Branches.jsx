@@ -106,17 +106,20 @@ function BranchForm({ branch, menu, users, adminPhone, branches, onBack }) {
         </div>
       )}
       <PayFields value={pay} onChange={setPay} />
-      <h2 className="b-head">Menu đối tác</h2>
-      {shown.map((m) => {
-        const other = m.branch && (!branch || m.branch !== branch.slug) ? m.branch : null;
-        return (
-          <div key={m.id} className="s-dishcard" style={{ cursor: 'default', opacity: other ? 0.5 : 1 }}>
-            <span className="s-name"><b className="a-ell">{m.name}</b><small>{other ? `Của đối tác ${nameOf(other)}` : priceText(m)}</small></span>
-            <Toggle on={picked.includes(m.id)} onChange={(v) => !other && flip(m.id, v)} label={`Cấp món ${m.name}`} />
-          </div>
-        );
-      })}
-      {shown.length === 0 && <p className="a-s">Chưa có món nào trong menu.</p>}
+      {shown.some((m) => !(m.branch && (!branch || m.branch !== branch.slug))) && (
+        <>
+          <h2 className="b-head">Menu đối tác</h2>
+          {shown.map((m) => {
+            const other = m.branch && (!branch || m.branch !== branch.slug) ? m.branch : null;
+            return (
+              <div key={m.id} className="s-dishcard" style={{ cursor: 'default', opacity: other ? 0.5 : 1 }}>
+                <span className="s-name"><b className="a-ell">{m.name}</b><small>{other ? `Của đối tác ${nameOf(other)}` : priceText(m)}</small></span>
+                <Toggle on={picked.includes(m.id)} onChange={(v) => !other && flip(m.id, v)} label={`Cấp món ${m.name}`} />
+              </div>
+            );
+          })}
+        </>
+      )}
       {error && <p className="a-err">{error}</p>}
     </Page>
   );
