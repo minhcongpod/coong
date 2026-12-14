@@ -3,7 +3,7 @@ import tgIcon from './telegram.svg';
 import walletIcon from './wallet.svg';
 import { tgMessageCustomer } from '../telegram';
 import { createCustomer, updateUserName, deleteCustomer, watchTgLinked, watchWallets, watchWallet, countCustomerOrders, getCustomerOrders } from '../db';
-import { Icon, Sym, Page, Btn, Field, Empty, Seg, byName, phoneText, useUI, errText, useDraft, fmt, STATUS, payState, timeOf, hm, dmy } from './ui.jsx';
+import { Icon, Sym, Page, Btn, Field, Empty, Seg, byName, phoneText, useUI, errText, useDraft, useKept, fmt, STATUS, payState, timeOf, hm, dmy } from './ui.jsx';
 import { summary } from './HistoryTab.jsx';
 
 export const customersOf = (users) => Object.values(users).filter((u) => u.role === 'customer').sort(byName);
@@ -142,7 +142,7 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
   const [name, setName] = useDraft(kp, 'ec-name', customer.name);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState('info');
+  const [tab, setTab] = useKept(`ctab-${kp}-${customer.phone}`, 'info'); // nhớ tab để từ chi tiết đơn back lại đúng tab Đơn hàng
   const [bal, setBal] = useState(null);
   useEffect(() => (info && info.wallet ? watchWallet(customer.phone, (b) => setBal(b || 0), () => {}) : undefined), [customer.phone, info && info.wallet]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -163,7 +163,7 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
   const orders = tab === 'orders';
   return (
     <Page
-      className="s-pg s-form" title={info ? undefined : 'Sửa khách hàng'} onBack={onBack}
+      className="s-pg s-form" title={info ? undefined : 'Sửa khách hàng'} onBack={() => { setTab('info'); onBack(); }}
       head={info && <Seg items={[['info', 'Thông tin'], ['orders', 'Đơn hàng']]} value={tab} onChange={setTab} />}
       footer={orders ? null : (
         <div style={{ display: 'flex', gap: 8 }}>
