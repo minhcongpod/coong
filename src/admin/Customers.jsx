@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import tgIcon from './telegram.svg';
+import walletIcon from './wallet.svg';
 import { tgMessageCustomer } from '../telegram';
 import { createCustomer, updateUserName, deleteCustomer, watchTgLinked, watchWallets, watchWallet, countCustomerOrders, getCustomerOrders } from '../db';
 import { Icon, Sym, Page, Btn, Field, Empty, Seg, byName, phoneText, useUI, errText, useDraft, fmt, STATUS, payState, timeOf, hm, dmy } from './ui.jsx';
@@ -136,7 +137,7 @@ export function NewCustomer({ users, onBack, onCreated, kp = 'x' }) {
 
 // Sửa khách: đổi tên đặt hàng hoặc xoá khách (số điện thoại là mã tài khoản nên không đổi)
 // info: { slug, wallet } như CustomerPicker: có thì hiện tab Đơn hàng, và Ví tiền khi wallet = true (chỉ chủ quán)
-export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true, kp = 'x', info }) {
+export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDelete = true, kp = 'x', info, onOpenOrder }) {
   const { toast, confirm } = useUI();
   const [name, setName] = useDraft(kp, 'ec-name', customer.name);
   const [error, setError] = useState('');
@@ -171,8 +172,8 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
         </div>
       )}
     >
-      {orders ? <CustomerOrders phone={customer.phone} slug={info.slug} /> : (<>
-        {info && info.wallet && bal !== null && <div className="s-walcard"><Sym id="i-wallet" size={20} /><b>{fmt(bal)}</b></div>}
+      {orders ? <CustomerOrders phone={customer.phone} slug={info.slug} onOpen={onOpenOrder} /> : (<>
+        {info && info.wallet && bal !== null && <div className="s-walcard"><img src={walletIcon} width="20" height="20" alt="" /><b>{fmt(bal)}</b></div>}
         <Field placeholder="Tên đặt hàng" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} aria-label="Tên đặt hàng" />
         <Field value={phoneText(customer.phone)} disabled aria-label="Số điện thoại" />
         {error && <p className="a-err">{error}</p>}
@@ -182,7 +183,7 @@ export function EditCustomerForm({ customer, onBack, onSaved, onDeleted, canDele
 }
 
 // Tab Đơn hàng của khách: tất cả đơn, mới nhất trước (đối tác chỉ thấy đơn có món của mình)
-function CustomerOrders({ phone, slug }) {
+function CustomerOrders({ phone, slug, onOpen }) {
   const [list, setList] = useState(null);
   useEffect(() => { let dead = false; getCustomerOrders(phone, slug).then((l) => !dead && setList(l)).catch(() => !dead && setList([])); return () => { dead = true; }; }, [phone, slug]);
   if (list === null) return <p className="s-count">Đang tải...</p>;
@@ -191,7 +192,7 @@ function CustomerOrders({ phone, slug }) {
     const st = STATUS[o.status] || STATUS.pending, d = timeOf(o), paid = payState(o) === 'paid';
     const today = d && d.toDateString() === new Date().toDateString();
     return (
-      <div key={o.id} className="a-card s-ord">
+      <div key={o.id} className="a-card s-ord" role="button" tabIndex={0} onClick={() => onOpen && onOpen(o.id)} aria-label={`Xem đơn ${summary(o)}`}>
         <span className="a-between"><b className="a-t a-ell">{summary(o)}</b><span className={`h-st ${st.cls}`}>{st.label}</span></span>
         <span className="h-who">
           <span className={paid ? 'g' : 'y'}><Sym id={paid ? 'i-verified' : 'i-hourglass'} size={16} /></span>
