@@ -459,6 +459,20 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
       return { ...o, items, fullAmount: o.totalAmount, totalAmount: amt(items), ...(dead.length ? { revenueAmount: amt(items.filter((x) => !x.branch)) } : {}) };
     }).filter((o) => o.items.length);
   }, [orders, branch, mineIds, mineNames]);
+  // Khoản thu tự tạo của đơn (transactions.orderId) ghi theo cả đơn lúc thanh toán: chủ quán chỉ giữ phần món của quán
+  // (đơn chỉ có món đối tác thì bỏ khoản thu; đơn hỗn hợp thì chỉ tính phần món quán). Đơn chưa tải thì giữ nguyên.
+  const shopTxs = useMemo(() => {
+    if (branch || !orders || !scoped) return txs;
+    const raw = new Map(orders.map((o) => [o.id, o]));
+    const mine = new Map(scoped.map((o) => [o.id, o]));
+    return txs.flatMap((t) => {
+      if (!t.orderId || !raw.has(t.orderId)) return [t];
+      const o = mine.get(t.orderId);
+      if (!o) return [];
+      if (o.fullAmount == null || t.type !== 'income') return [t];
+      return [{ ...t, amount: typeof o.revenueAmount === 'number' ? o.revenueAmount : o.totalAmount }];
+    });
+  }, [txs, orders, scoped, branch]);
   const named = useMemo(() => (scoped || []).map((o) => {
     if (!users) return o;
     const u = users[o.customerPhone];
@@ -467,7 +481,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   }), [scoped, users]);
   const pending = branch ? 0 : named.filter((o) => o.status === 'pending').length;
   const claims = branch ? 0 : claimGroups(named).length;
-  const data = { shop, menu, orders: named, users: users || {}, txs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
+  const data = { shop, menu, orders: named, users: users || {}, txs: shopTxs, loading: orders === null, unread: branch ? named.filter((o) => o.status === 'pending').length : pending + claims, onBell: () => setNotif(true), onPay: openClaim, branch,
     need, ordersFrom: loadedSince === since ? since : null, olderAt: older, older: !!older, moreOld, loadingOld: loadedSince !== since || !olderOf || olderOf.since !== since };
 
   return (
