@@ -37,7 +37,7 @@ const shortOf = (name) => SHORT[kindOf(name)] || name;
 
 
 // branch: đối tác đặt hộ khách (ghi nợ hoặc tiền mặt, không dùng ví, không ghi sổ quán)
-export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, shop = {}, branch }) {
+export default function OrderTab({ menu, users, orders, onTrack, onOpenOrder, onPay, dive, shop = {}, branch }) {
   // quán bật Hết hàng hoặc đang ngoài giờ mở cửa: 3 món hiện Hết hàng, không mở được món
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
@@ -155,7 +155,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
   }
   if (page && page.edit) {
     const done = (u) => { setCustomer((c) => (c && c.phone === page.edit.phone ? (u ? { ...c, ...u } : null) : c)); setPage('pick'); };
-    return <EditCustomerForm kp="o" customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} />;
+    return <EditCustomerForm kp="o" customer={page.edit} onBack={() => setPage('pick')} onSaved={done} onDeleted={() => done(null)} canDelete={!branch} info={{ slug: branch ? branch.slug : undefined, wallet: !branch }} onOpenOrder={onOpenOrder} />;
   }
   if (page === 'pick') {
     return (
@@ -163,6 +163,7 @@ export default function OrderTab({ menu, users, orders, onTrack, onPay, dive, sh
         users={users} selected={customer} onBack={() => setPage('pay')}
         onPick={(u) => { setCustomer(u); setPage('pay'); }}
         onAdd={() => setPage('newCustomer')} onEdit={(u) => setPage({ edit: { phone: u.phone, ...users[u.phone] } })}
+        info={{ slug: branch ? branch.slug : undefined, wallet: !branch }}
       />
     );
   }

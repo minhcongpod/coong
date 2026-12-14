@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment, deleteField,
+  collection, doc, getDoc, getDocFromCache, getDocs, getCountFromServer, onSnapshot, query, where, orderBy, limit, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, increment, deleteField,
 } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -176,6 +176,11 @@ export const lastOrderBefore = async (since, slug) => {
   const snap = await getDocs(query(ref, where('createdAt', '<', since), orderBy('createdAt', 'desc'), limit(1)));
   return snap.empty ? null : snap.docs[0].data().createdAt || null;
 };
+
+// Đơn của một khách (đối tác: chỉ đơn có món của đối tác đó). Đếm phía server nên không phụ thuộc số đơn đã tải về app
+const customerOrdersRef = (phone, slug) => query(collection(db, 'orders'), where('customerPhone', '==', phone), ...(slug ? [where('branches', 'array-contains', slug)] : []));
+export const countCustomerOrders = async (phone, slug) => (await getCountFromServer(customerOrdersRef(phone, slug))).data().count;
+export const getCustomerOrders = async (phone, slug) => toList(await getDocs(customerOrdersRef(phone, slug))).sort(byNewest);
 
 export const watchTransactions = (cb, onError) =>
   onSnapshot(collection(db, 'transactions'), (snap) => cb(toList(snap).sort(byNewest)), onError);

@@ -551,7 +551,6 @@ button.a-card:active{transform:scale(.97)}
 .w-addpg .w-notecard .w-note{font-size:16px;line-height:19px;min-height:38px}
 .w-addpg .w-foot .a-btn{height:52px}
 .w-unpaid .a-ic svg{width:20px;height:20px}
-.s-chat{width:30px;height:30px;margin-right:8px}
 .s-chat img{display:block}
 .s-count{font-size:16px;font-weight:500;color:var(--mute);margin:0;padding:0 2px}
 .a-ibg.y{background:rgba(255,204,0,.16);color:var(--yellow)}
@@ -721,3 +720,15 @@ label.nd-group{position:relative}
 /* Xem thêm đơn cũ: chữ vàng, không nền */
 .a-older{display:block;margin:4px auto 0;padding:12px 20px;background:none;border:0;color:var(--yellow);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
 .a-older:disabled{opacity:.5}
+
+/* Card khách hàng: tên + biểu tượng Telegram cùng dòng, phụ đề SĐT • số đơn, Ví tiền (chỉ chủ quán) bên phải */
+.s-cust{padding:12px 24px}
+.s-nm{display:flex;align-items:center;gap:2px;min-width:0}
+.s-chat{width:20px;height:20px;margin:0}
+.s-wal{flex:none;font-size:14px;font-weight:500;color:var(--yellow);white-space:nowrap}
+.s-cust .s-chev{margin-left:-4px}
+.s-form .a-seg{margin-bottom:0}
+.s-walcard{flex:none;display:flex;align-items:center;gap:16px;padding:16px 24px;border-radius:32px;background:rgba(255,204,0,.1);color:var(--yellow);font-size:20px;line-height:normal}
+.s-walcard b{font-weight:700}
+.s-ord{cursor:pointer;flex:none;display:flex;flex-direction:column;gap:8px;padding:16px 24px}
+.s-ord .a-t{font-size:16px}
