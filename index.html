@@ -330,6 +330,10 @@ input{user-select:text;-webkit-user-select:text}
 .mrow small{font-size:12px;opacity:.55;font-weight:700;margin-right:4px}
 .mrow i{flex:none;width:22px;height:22px;border-radius:22px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3);transition:box-shadow .3s}
 .mrow.on{background:#fff;color:#000}
+.mrow .mtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mrow .mtx span{flex:none}
+.mrow .mtx small{display:none;margin:0;opacity:1;font-size:12px;font-weight:500;color:#8e8e93;white-space:nowrap}
+.mrow .mgo{flex:none;display:none;align-items:center;gap:4px;flex:none}.mrow .mgo svg{width:24px;height:24px}.mrow .mgo svg+svg{width:20px;height:20px}
+.mrow.locked{height:60px}.mrow.locked .mtx small,.mrow.locked .mgo{display:flex}.mrow.locked>i{display:none}
 .mrow.on i{box-shadow:inset 0 0 0 7px #000}
 .psheet{position:absolute;left:0;top:0;width:390px;height:100%;visibility:hidden;z-index:5}
 .psheet .sb{position:absolute;inset:0;background:rgba(0,0,0,.6)}
@@ -870,7 +874,7 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
         <button class="mrow" data-m="wallet" id="mWallet" data-s hidden><svg><use href="#i-wallet"/></svg><span>Ví tiền: 0</span><i></i></button>
         <button class="mrow" data-m="bank" data-s><svg><use href="#i-qr"/></svg><span>Chuyển khoản</span><i></i></button>
         <button class="mrow" data-m="cash" data-s><svg><use href="#i-cash"/></svg><span>Tiền mặt</span><i></i></button>
-        <button class="mrow" data-m="debt" data-s><svg><use href="#i-debt"/></svg><span>Ghi nợ nhé!</span><i></i></button>
+        <button class="mrow" data-m="debt" id="mDebt" data-s><svg><use href="#i-debt"/></svg><span class="mtx"><span>Ghi nợ nhé!</span><small>Cần bật nhắc nợ qua Telegram</small></span><span class="mgo" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="14" fill="#2AABEE"/><path d="M6.4 13.7l12.9-5c.6-.2 1.1.1.9 1l-2.2 10.3c-.2.7-.6.9-1.2.6l-3.3-2.4-1.6 1.5c-.2.2-.3.3-.7.3l.2-3.4 6.2-5.6c.3-.2-.1-.4-.4-.2l-7.7 4.8-3.3-1c-.7-.2-.7-.7.2-1z" fill="#fff"/></svg><svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5L13 10l-5.500 5.500"/></svg></span><i></i></button>
       </div>
       <textarea class="pnote" id="pNote" rows="1" maxlength="300" placeholder="Ghi chú (Nơi giao hàng, thời gian,...)" data-s></textarea>
     </div>
@@ -2438,10 +2442,23 @@ $('#bell').addEventListener('click', () => {
 /* ---------- payment ---------- */
 const payEl = $('#pay'), pSheet = $('#pSheet');
 let payM = 'bank';
+/* thẻ Ghi nợ khoá khi khách chưa bật Telegram (quán chưa cài bot thì không ai bật được → không khoá) */
+const debtLocked = () => !!session && (!tgSt.loaded || (tgSt.on === true && tgSt.linked !== true));
+function applyDebtLock(){
+  const row = $('#mDebt'); if (!row) return;
+  const lk = debtLocked(); row.classList.toggle('locked', lk);
+  row.setAttribute('aria-disabled', lk ? 'true' : 'false');
+  if (lk && payM === 'debt') {
+    /* đang chọn Ghi nợ mà khách tắt Telegram → bỏ chọn, quay về lựa chọn mặc định */
+    setPay(typeof walletBal !== 'undefined' && walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : 'bank');
+  }
+}
 function setPay(m){
   payM = m; $$('.mrow', payEl).forEach(r => r.classList.toggle('on', r.dataset.m === m));
 }
 $$('.mrow', payEl).forEach(r => r.addEventListener('click', () => {
+  /* Ghi nợ chỉ chọn được khi khách đã bật Telegram; chưa bật thì bấm cả thẻ để sang Telegram kích hoạt */
+  if (r.dataset.m === 'debt' && debtLocked()) return tgConnectFlow();
   r.animate([{transform:'scale(.95)'},{transform:'scale(1)'}], {duration:T(380), easing:'cubic-bezier(.34,1.56,.64,1)'});
   setPay(r.dataset.m);
 }));
@@ -2453,7 +2470,8 @@ function openPay(){
   const bankRow = $('.mrow[data-m=bank]', payEl); bankRow.hidden = false;
   /* món của đối tác không ghi nợ được */
   const noDebt = cartHasBranch(); $('.mrow[data-m=debt]', payEl).hidden = noDebt;
-  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' || (noDebt && payM === 'debt') ? 'bank' : payM); $('.pscroll', payEl).scrollTop = 0;
+  renderWallet(); setPay(walletBal > 0 && cartTotal() <= walletBal && !cartHasBranch() ? 'wallet' : payM === 'wallet' || ((noDebt || debtLocked()) && payM === 'debt') ? 'bank' : payM); applyDebtLock(); $('.pscroll', payEl).scrollTop = 0;
+  tgRefresh(); /* lấy lại trạng thái Telegram từ backend mỗi lần vào trang thanh toán */
   showPage(payEl);
   /* nạp sẵn thông tin chuyển khoản của đối tác; đối tác chưa cài thì thẻ QR của phần đó dùng tài khoản của quán */
   const slugs = [...new Set(cartItems.map(ownerOf).filter(Boolean))];
@@ -2479,7 +2497,7 @@ function slider(el, onDone){
 /* "Đặt hàng": bank transfer opens the QR sheet first, cash and tab place the order straight away */
 const pGo = $('#pGo');
 const pSlide = {reset: () => { pGo.disabled = false; }};
-pGo.addEventListener('click', () => { if (pGo.disabled || !cartItems.length) return; if (payM === 'wallet' && cartTotal() > (walletBal || 0)) return toast('Không đủ tiền trong ví');
+pGo.addEventListener('click', () => { if (pGo.disabled || !cartItems.length) return; if (payM === 'debt' && debtLocked()) { applyDebtLock(); return toast('Bật nhắc nợ qua Telegram để ghi nợ nhé'); } if (payM === 'wallet' && cartTotal() > (walletBal || 0)) return toast('Không đủ tiền trong ví');
   pGo.disabled = true; payM === 'bank' ? openSheet() : placeOrder(payM === 'wallet', payM === 'cash'); });
 /* a stand-in QR: finder squares plus a pattern seeded from the order code */
 /* the shop's real VietQR, with the amount and the order code filled in; finder squares drawn rounded to match the card */
@@ -2898,15 +2916,24 @@ const pendingReset = () => { try { return localStorage.getItem(RESET_KEY) || '';
 const setPendingReset = v => { try { v ? localStorage.setItem(RESET_KEY, v) : localStorage.removeItem(RESET_KEY); } catch (e) {} };
 /* Telegram: quán cài bot thì khách bật để nhận tin đơn cần thanh toán, đang chế, hoàn thành */
 var tgBtn = $('#tgBtn'), tgCard = $('#tgCard');
-var tgSt = { on: false, linked: false };
+var tgSt = { on: false, linked: false, loaded: false };
 async function tgRefresh(){
-  tgBtn.hidden = true; if (!session) { tgSt = { on: false, linked: false }; return renderLast(); }
+  tgBtn.hidden = true; if (!session) { tgSt = { on: false, linked: false, loaded: false }; applyDebtLock(); return renderLast(); }
   try {
-    tgSt = await (await api()).tgState(session.phone);
+    tgSt = { ...(await (await api()).tgState(session.phone)), loaded: true };
     tgBtn.hidden = !tgSt.on; tgBtn.setAttribute('aria-checked', tgSt.linked ? 'true' : 'false'); tgBtn.querySelector('.tgl').classList.toggle('on', !!tgSt.linked);
   } catch (e) {}
-  renderLast();
+  applyDebtLock(); renderLast();
 }
+async function tgConnectFlow(){
+  if (!session || tgConnecting) return; tgConnecting = true;
+  toast('Mở Telegram và bấm Start nhé');
+  let ok = false; try { ok = await (await api()).tgConnect(session.phone); } catch (e) {}
+  tgConnecting = false;
+  if (ok) toast('Telegram đã bật'); else toast('Chưa kết nối được Telegram, thử lại nhé');
+  tgRefresh();
+}
+var tgConnecting = false;
 async function tgToggle(from){
   if (!session || busy) return;
   if (tgSt.linked) {
@@ -2921,7 +2948,11 @@ async function tgToggle(from){
 }
 tgBtn.addEventListener('click', () => tgToggle(tgBtn));
 /* quay lại app từ Telegram: kiểm tra lại, nếu khách đã bấm Start thì gắn luôn */
-document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !busy && !tgSt.linked) tgRefresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !busy) tgRefresh(); });
+window.addEventListener('focus', () => { if (session && !busy) tgRefresh(); });
+window.addEventListener('pageshow', e => { if (e.persisted && session) tgRefresh(); });
+/* đang ở trang thanh toán mà chưa bật: kiểm tra nhẹ mỗi 4 giây (chỉ khi tab đang hiện) để mở khoá ngay khi khách bấm Start */
+setInterval(() => { if (!document.hidden && session && !busy && payEl.classList.contains('open') && debtLocked()) tgRefresh(); }, 4000);
 tgCard.addEventListener('click', () => { if (!session) return; tgCard.style.display = 'none'; $('#home').classList.add('noorder'); tgToggle(tgCard); });
 $('#resetPw').addEventListener('click', async () => {
   if (!session) return;
