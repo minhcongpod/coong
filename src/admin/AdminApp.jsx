@@ -442,7 +442,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
   // tên khách luôn theo hồ sơ hiện tại, không theo tên lúc đặt đơn
   // tên khách lấy theo tài khoản hiện tại; khách đã bị xoá thì hiện số điện thoại đặt hàng
   // Tách đơn theo chủ: đối tác chỉ giữ phần món của mình; admin chỉ giữ phần món của quán
-  // (đơn có món đối tác mang trường branches; đơn cũ không có trường này là của quán, giữ nguyên).
+  // (đối tác: lọc theo món của mình; chủ quán: bỏ mọi món đối tác dù đơn có ghi trường branches hay chưa).
   // Số tiền của đơn cũng chỉ tính phần đó, nên Ví tiền / khoản thu của mỗi bên tách riêng.
   const mineIds = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.id)), [menu, branch]);
   const mineNames = useMemo(() => new Set(menu.filter((m) => (branch ? m.branch === branch.slug : !!m.branch)).map((m) => m.name)), [menu, branch]);
@@ -450,7 +450,7 @@ export function Shell({ adminPhone, onLogout, branch: branch0 }) {
     if (orders === null) return orders;
     const inSet = (x) => (x.menuId ? mineIds.has(x.menuId) : mineNames.has(x.name));
     return orders.map((o) => {
-      if (!branch && !(o.branches && o.branches.length)) return o;
+      // chủ quán: luôn tách theo món (không chỉ dựa vào o.branches) để đơn cũ / đơn ghi thiếu branches cũng không lọt món đối tác vào thu chi
       const amt = (xs) => xs.reduce((n, x) => n + (x.price || 0) * (x.quantity || 1), 0);
       const items = (o.items || []).filter((x) => (branch ? inSet(x) : !inSet(x)));
       // món của đối tác đã xoá (items[].branch) về quán: vẫn hiện đơn nhưng không ghi nhận doanh thu
