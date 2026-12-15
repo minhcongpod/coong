@@ -97,7 +97,7 @@ export default function NewDish({ dish, shop, onBack, branch }) {
   const saveGroup = () => {
     const items = gd.items.filter((x) => x.name.trim()).map((x) => ({ name: x.name.trim().slice(0, 20), price: Number(x.price) || 0 }));
     if (!gd.name.trim()) return toast('Nhập tên lựa chọn');
-    if (items.length < 2) return toast('Thêm ít nhất 2 lựa chọn');
+    if (items.length < 1) return toast('Thêm ít nhất 1 lựa chọn');
     const g = { name: gd.name.trim().slice(0, 20), items };
     setGroups((gs) => (gd.i >= 0 ? gs.map((x, n) => (n === gd.i ? g : x)) : [...gs, g])); setSheet(''); setGd(null);
   };
