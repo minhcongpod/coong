@@ -71,9 +71,12 @@ export default function NewDish({ dish, shop, onBack, branch }) {
   const { toast, confirm } = useUI();
   const edit = !!(dish && dish.id);
   // 5 món có sẵn (Đen, Nâu, Bạc, Cacao, Camcha) cũng sửa ở trang này: chưa đổi ảnh/nền thì giữ nguyên thiết kế gốc
-  const bkind = edit && !dish.look ? kindOfItem(dish) : '', built = !!(bkind && META[bkind]);
+  // Bạc luôn dùng nền + cốc gốc, khoá không cho đổi: kể cả khi doc menu lỡ lưu look (ảnh matcha) thì bỏ qua, lưu lại sẽ xoá look
+  const lockBac = edit && kindOfItem(dish) === 'bac' && (!dish.kind || dish.kind === 'bac') && !dish.branch;
+  const bkind = edit && (!dish.look || lockBac) ? kindOfItem(dish) : '', built = !!(bkind && META[bkind]);
   const F = built ? flagsOf(bkind) : null;
-  const L0 = (dish && dish.look) || {}, O = (dish && dish.opts) || (F ? { size: !!F.size, hot: !!F.hot, sweet: !!F.sweet, milk: !!F.milk } : { size: false, hot: false, sweet: false, milk: false });
+  const staleLook = lockBac && !!dish.look;
+  const L0 = (!staleLook && dish && dish.look) || {}, O = (!staleLook && dish && dish.opts) || (F ? { size: !!F.size, hot: !!F.hot, sweet: !!F.sweet, milk: !!F.milk } : { size: false, hot: false, sweet: false, milk: false });
   const [touched, setTouched] = useState(false); // đã đổi ảnh cốc hoặc nền
   const [bgSet, setBgSet] = useState(edit); // món mới: thẻ Ảnh món xám tới khi chọn nền
   const [name, setName] = useState(dish ? dish.name || '' : '');
