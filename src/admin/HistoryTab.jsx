@@ -116,7 +116,10 @@ export default function HistoryTab({ orders, users, loading, onGoOrder, track, u
     if (await confirm({ title: 'Huỷ đơn này?', ok: 'Huỷ đơn', danger: true })) run(o, { status: 'cancelled' });
   };
   // nút thanh toán ngay trên card: xác nhận hoặc hoàn tác, giống nút ở chi tiết đơn
-  const collectPay = (o) => payOf(o, branch).catch((e) => toast(errText(e)));
+  const collectPay = async (o) => {
+    if (!(await confirm({ title: 'Xác nhận đã nhận thanh toán?', msg: `Đơn ${orderCode(o)} · ${fmt(o.totalAmount)}đ`, ok: 'Xác nhận' }))) return;
+    payOf(o, branch).catch((e) => toast(errText(e)));
+  };
   const undoPaid = (o) => unpayOf(o, branch).then(() => toast('Đã bỏ xác nhận thanh toán', true)).catch((e) => toast(errText(e)));
 
   // nhấn giữ một đơn để xoá
