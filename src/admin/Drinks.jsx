@@ -406,6 +406,8 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const root = useRef(null), stage = useRef(null), spin = useRef(null), fxRef = useRef(null), qtyBox = useRef(null), priceRef = useRef(null), cartBtn = useRef(null);
   const [o, setO] = useState({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 });
   const [qty, setQty] = useState(1);
+  // tên lựa chọn khách vừa bấm, hiện giữa nút X và nút giỏ
+  const [sel, setSel] = useState('');
   const qtyN = useRef(1), busy = useRef(true), adding = useRef(false);
   const groups = groupsOf(m);
   const unit = (d.milk && o.milk && typeof m.oatPrice === 'number' ? m.oatPrice : m.price) + (o.upsize ? extra : 0) + gExtra(groups, o) + opExtra(m.optPrice, o);
@@ -548,7 +550,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   closeRef.current = close;
 
   // vuốt trái/phải: chỉ nền, tên món, option và ảnh món trượt sang món kế (0.8s); hai hàng nút đứng yên
-  const STATIC = '.back,.cartbtn,.pm,.qty,.dprice,.dacts,.bulge';
+  const STATIC = '.back,.cartbtn,.pm,.qty,.dprice,.dacts,.bulge,.dsel';
   const switchDrink = async (dir) => {
     const N = items.length; if (busy.current || adding.current || N < 2) return;
     busy.current = true;
@@ -559,7 +561,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
     const D = T(800), ease = EASE_MORPH;
     home.switchTo(from, to, dir, D, ease);
     skipBump.current = true;
-    flushSync(() => { setO({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 }); setQty(1); onIndex(to); });
+    flushSync(() => { setO({ upsize: 0, hot: 0, sweet: 0, cafe: 0, milk: 0 }); setSel(''); setQty(1); onIndex(to); });
     qtyN.current = 1; qtyBox.current.innerHTML = '<span>01</span>';
     const ghost2 = still();
     rootEl.parentNode.insertBefore(ghost, rootEl); rootEl.parentNode.insertBefore(ghost2, rootEl);
@@ -606,6 +608,8 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
   const pick = (key, v, e) => {
     e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' });
     setO((x) => ({ ...x, [key]: v }));
+    const t = e.currentTarget.textContent.trim();
+    setSel(key === 'upsize' ? (v ? 'XL' : 'L') : key === 'hot' ? (v ? 'Nóng' : 'Lạnh') : key === 'sweet' ? `Ngọt ${t}` : key === 'cafe' ? `Cafe ${t}` : t);
   };
   const chip = (key, v, label, content, val, solo) => <button key={v} className={`chip${solo || (o[key] || 0) === v ? ' on' : ''}${val ? ' val' : ''}`} aria-label={label} aria-pressed={solo || (o[key] || 0) === v} onClick={(e) => (solo ? null : pick(key, v, e))}>{content}</button>;
 
@@ -653,6 +657,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
         <div className="abs bulge r" data-a="r"><Sym id="i-bulge" size={84} /></div>
         <button className="abs circ back" data-k="back" data-a="pop" onClick={close} aria-label="Đóng"><Sym id="i-close" size={28} /></button>
         <button className="abs circ cartbtn" data-k="cart" data-a="pop" ref={cartBtn} onClick={onCart} aria-label="Giỏ hàng"><Sym id="i-bag" size={28} /><span className={`badge${count > 0 ? ' on' : ''}`}>{count}</span></button>
+        <div className="abs dsel" data-k="sel" aria-live="polite">{sel && <span key={sel}>{sel}</span>}</div>
         <h1 className="abs dtitle" data-k="title" data-a="left">{m.name || d.name}</h1>
         <div className="abs opts" data-k="opts">
           {d.tag && <div className="opt" data-a="left" data-k="tag"><span>{d.tag}</span></div>}
@@ -662,7 +667,7 @@ export function DrinkDetail({ item, index, items, onIndex, home, count, onClose,
           {f.cafe && <div className="opt" data-a="left" data-k="cafe"><label>Cafe</label><div>{chip('cafe', 0, 'Cafe 100%', '100')}{chip('cafe', 50, 'Cafe 50%', '50', true)}</div></div>}
           {(f.custom || f.ov ? f.sweet : (f.sweet || k === 'den')) && <div className="opt" data-a="left" data-k="sweet"><label>Ngọt</label><div>{k === 'den' && !f.ov ? chip('sweet', 1, 'Ngọt 0%', '0', true, true) : <>{chip('sweet', 0, 'Ngọt 100%', '100')}{chip('sweet', 50, 'Ngọt 50%', '50', true)}{(k === 'bac' || f.custom || f.ov) && chip('sweet', 1, 'Ngọt 0%', '0', true)}</>}</div></div>}
           {groups.map((g, gi) => (
-            <div className="opt" data-a="left" data-g={gi} key={'g' + gi}><label>{g.name}</label><div>{g.items.map((it, j) => { const on = ((o.g || [])[gi] || 0) === j; return <button key={j} className={`chip wide${on ? ' on' : ''}${j ? ' val' : ''}`} aria-pressed={on} aria-label={`${g.name} ${it.name}`} onClick={(e) => { e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' }); setO((x) => { const a = (x.g || []).slice(); a[gi] = j; return { ...x, g: a }; }); }}>{it.name}</button>; })}</div></div>
+            <div className="opt" data-a="left" data-g={gi} key={'g' + gi}><label>{g.name}</label><div>{g.items.map((it, j) => { const on = ((o.g || [])[gi] || 0) === j; return <button key={j} className={`chip wide${on ? ' on' : ''}${j ? ' val' : ''}`} aria-pressed={on} aria-label={`${g.name} ${it.name}`} onClick={(e) => { e.currentTarget.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1)' }], { duration: T(380), easing: 'cubic-bezier(.34,1.56,.64,1)' }); setO((x) => { const a = (x.g || []).slice(); a[gi] = j; return { ...x, g: a }; }); setSel(it.name); }}>{it.name}</button>; })}</div></div>
           ))}
         </div>
         <div className="abs spin" ref={spin} role="img" aria-label={d.name} style={{ transform: o.upsize ? 'scale(1.12)' : 'scale(1)', transformOrigin: '50% 100%', transition: 'transform .6s cubic-bezier(.34,1.8,.5,1)', backgroundImage: item.known ? `url(${d.detailImg ? pub(`${d.detailImg}.webp`) : imgOf(item)})` : 'none', height: d.spinH || 310, width: (d.spinH || 310) * d.aspect, left: (d.spinX ?? 261) - ((d.spinH || 310) * d.aspect) / 2 }} />
