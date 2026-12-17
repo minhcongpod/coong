@@ -549,9 +549,13 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
 .nav button{flex:1;display:flex;align-items:center;justify-content:center;opacity:.2;color:#fff}
 .nav button.on{opacity:1}
 .nav svg{width:32px;height:32px}
-.nav button.promo{opacity:1;flex:0 0 72px}
+.nav button.promo{opacity:1;flex:0 0 65px}
 .nav button.promo[hidden]{display:none}
-.nav .promo img{width:72px;height:32px;object-fit:contain;display:block}
+/* DEMO (xem thử): số cốc + nợ cạnh icon Tài khoản, theo Figma 64:338. Chỉ là chữ cố định để xem bố cục, chưa nối dữ liệu */
+.nav .acc{gap:9px}
+.nav .acc .demo{display:flex;flex-direction:column;align-items:flex-start;font-size:12px;line-height:15px;font-weight:600;white-space:nowrap;text-align:left}
+.nav .acc .demo b{font-size:16px;line-height:23px;font-weight:700}
+.nav .promo img{width:65px;height:32px;object-fit:contain;display:block}
 
 /* ---------- Detail ---------- */
 #detail{visibility:hidden;background:linear-gradient(180deg,var(--bg1),var(--bg2))}
@@ -765,7 +769,7 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
     <nav class="abs nav">
       <button class="on" aria-label="Đồ uống"><svg><use href="#i-cup"/></svg></button>
       <button aria-label="Đơn hàng"><svg><use href="#i-list"/></svg></button>
-      <button aria-label="Tài khoản"><svg><use href="#i-user"/></svg></button>
+      <button class="acc" aria-label="Tài khoản"><svg><use href="#i-user"/></svg><span class="demo">2 cốc<b>60K</b></span></button>
       <button class="promo" id="navPromo" aria-label="Khuyến mãi" hidden><svg><use href="#i-promo"/></svg></button>
     </nav>
   </div>
