@@ -579,6 +579,10 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
 .back svg{width:28px;height:28px}
 #detail .cartbtn{top:24px;background:var(--btn);color:var(--fg)}
 #detail[data-id=nau] .back,#detail[data-id=nau] .cartbtn,#detail[data-id=bac] .back,#detail[data-id=bac] .cartbtn{top:24px}
+.dsel{left:84px;top:24px;width:222px;height:52px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:4px;pointer-events:none;z-index:2}
+.dsel span{display:block;box-sizing:border-box;padding:0 16px;height:40px;line-height:40px;border-radius:32px;background:rgba(0,0,0,.6);color:#fff;font-size:16px;font-weight:700;white-space:nowrap;animation:dselin .35s var(--ease-out) both}
+@keyframes dselin{from{opacity:0;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){.dsel span{animation:none}}
 .dtitle{left:27px;top:94px;font-size:44px;line-height:46px;font-weight:700;color:var(--title);margin:0}
 .opts{left:27px;top:159px;display:flex;flex-direction:column}
 /* nhiều lựa chọn: cụm lựa chọn cuộn được, dừng trước nút −/+ và phần lượn quanh; mờ dần ở mép dưới khi còn nội dung */
@@ -774,6 +778,7 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
     <div class="abs bulge r" data-a="r"><svg><use href="#i-bulge"/></svg></div>
     <button class="abs circ back" id="back" aria-label="Đóng" data-a="pop"><svg><use href="#i-close"/></svg></button>
     <button class="abs circ cartbtn" id="dCart" aria-label="Giỏ hàng" data-a="pop"><svg><use href="#i-bag"/></svg><span class="badge"></span></button>
+    <div class="abs dsel" id="dSel" aria-live="polite"></div>
     <h1 class="abs dtitle" id="dTitle" data-a="left">Đen</h1>
     <div class="abs opts" id="opts">
       <div class="opt" data-a="left" data-k="upsize"><div><button class="chip on" data-v="0" aria-label="Size L"><svg><use href="#i-sizeL"/></svg></button><button class="chip val" data-v="1" aria-label="Size XL"><svg><use href="#i-sizeXL"/></svg></button></div></div>
@@ -1408,8 +1413,19 @@ function setTheme(id, save = true){
 
 /* nền Cacao trôi chậm: mỗi lần mở / đổi món cho chạy lại từ vị trí gốc, khớp với tấm nền lúc thu phóng */
 function restartBgFx(){ const el = $('#detail .bgphoto'); if (!el) return; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+/* tên lựa chọn khách vừa bấm hiện ở giữa nút X và nút giỏ (chỉ sau khi khách bấm chọn) */
+function syncSel(c){
+  const box = $('#dSel'); if (!box) return;
+  box.innerHTML = '';
+  if (!c) return;
+  const g = c.closest('.opt'), k = g && g.dataset.k, lb = g && g.querySelector('label'), t = c.textContent.trim();
+  const txt = k === 'upsize' ? (c.dataset.v === '1' ? 'XL' : 'L') : k === 'hot' ? (c.dataset.v === '1' ? 'Nóng' : 'Lạnh')
+    : !t ? (c.getAttribute('aria-label') || '') : (k === 'sweet' || k === 'cafe') && lb ? `${lb.textContent} ${t}` : t;
+  if (!txt) return;
+  const sp = document.createElement('span'); sp.textContent = txt; box.appendChild(sp);
+}
 function fillDetail(i){
-  cur = i; const d = DRINKS[i];
+  cur = i; syncSel(); const d = DRINKS[i];
   detail.dataset.id = d.id;
   Object.keys(TONE.light.det).concat('--dbg').forEach(k => detail.style.removeProperty(k));
   if (d.custom) { detail.dataset.custom = ''; Object.entries(TONE[d.tone].det).forEach(([k, v]) => detail.style.setProperty(k, v)); detail.style.setProperty('--dbg', d.bg); } else delete detail.dataset.custom;
@@ -1439,7 +1455,7 @@ $('#opts').addEventListener('click', e => {
   const c = e.target.closest('.opt[data-g] .chip'); if (!c) return; const g = c.closest('.opt'), gi = +g.dataset.g;
   c.animate([{transform:'scale(.8)'},{transform:'scale(1)'}], {duration:T(380), easing:'cubic-bezier(.34,1.56,.64,1)'});
   $$('.chip', g).forEach(x => x.classList.toggle('on', x === c));
-  opts.g = (opts.g || []).slice(); opts.g[gi] = +c.dataset.j; updatePrice();
+  opts.g = (opts.g || []).slice(); opts.g[gi] = +c.dataset.j; updatePrice(); syncSel(c);
 });
 /* options */
 $$('.opt[data-k]').forEach(g => {
@@ -1452,7 +1468,7 @@ $$('.opt[data-k]').forEach(g => {
     $$('.chip', g).forEach(x => x.classList.toggle('on', x === c));
     opts[k] = +c.dataset.v;
     if (k === 'upsize') { spin.style.transformOrigin = '50% 100%'; spin.style.transition = 'transform .6s cubic-bezier(.34,1.8,.5,1)'; spin.style.transform = opts.upsize ? 'scale(1.12)' : 'scale(1)'; }
-    updatePrice();
+    updatePrice(); syncSel(c);
   });
 });
 
