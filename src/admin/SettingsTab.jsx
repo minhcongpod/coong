@@ -230,16 +230,18 @@ function TimeRow({ label, value, onChange }) {
 
 // Giờ mở cửa và ngày mở cửa (Figma 91-6550): ngoài giờ hoặc ngày nghỉ thì khách không đặt được
 // branch: giờ của đối tác (branches/{slug}), chỉ áp cho món của đối tác trong app khách
-// Ảnh khuyến mãi: hiện ngang 80px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 240 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
+// Ảnh khuyến mãi: hiện ngang 60px, cao 32px trên app khách. Cắt giữa ảnh theo tỉ lệ đó, thu còn 180 × 96 px (nét trên màn 3x), WebP chất lượng 85%.
 // Lưu thẳng trong meta/shop.promo.img (thường chỉ vài chục KB, giới hạn tài liệu 1MB).
+// SVG cũng được chọn: ảnh nạp qua <img> (không chạy script) rồi vẽ lại lên canvas, nên kết quả luôn là ảnh WebP/PNG thường, không còn mã SVG nào được lưu.
 const shrinkPromo = (file) => new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
-    const r = 80 / 32, sw = Math.min(img.width, img.height * r), sh = sw / r;
-    const W = Math.round(Math.min(240, sw)), H = Math.round(W / r);
+    const iw = img.naturalWidth || 180, ih = img.naturalHeight || 96; // SVG không khai báo kích thước thì lấy khung 180 × 96
+    const r = 60 / 32, sw = Math.min(iw, ih * r), sh = sw / r;
+    const W = Math.round(Math.min(180, sw)), H = Math.round(W / r);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+    g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H);
     URL.revokeObjectURL(img.src);
     let url = c.toDataURL('image/webp', 0.85);
     if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/png');
@@ -278,9 +280,9 @@ function PromoPage({ shop, onBack }) {
             {img ? <img src={img} alt="Ảnh khuyến mãi" style={{ objectFit: 'contain', background: 'none' }} /> : <Sym id="i-s-plus" size={32} />}
           </button>
           <div className="b-qrt"><b>Ảnh khuyến mãi</b>
-            <small className="b-hint">JPG, PNG • 80×32px</small>
+            <small className="b-hint">JPG, PNG, SVG • 60×32px</small>
             {img && <button type="button" className="b-del" onClick={() => setImg('')}>Bỏ ảnh</button>}</div>
-          <input ref={file} type="file" accept="image/jpeg,image/png" hidden onChange={pick} />
+          <input ref={file} type="file" accept="image/jpeg,image/png,image/svg+xml,.svg" hidden onChange={pick} />
         </div>
         <hr />
         <label className="b-line"><span>Link</span>
