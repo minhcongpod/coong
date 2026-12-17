@@ -555,8 +555,8 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
 .nav button.nacc.on>svg{opacity:1}
 .nav .nbal{display:flex;flex-direction:column;gap:1px;align-items:flex-start;justify-content:center;font-weight:700;line-height:normal;text-align:left}
 .nav .nbal[hidden]{display:none}
-.nav .nbal small{font-size:12px;color:#fff}
-.nav .nbal b{font-size:18px;color:var(--yellow);font-weight:700;position:relative;top:2px}
+.nav .nbal small{font-size:12px;color:#fff;position:relative;top:1px}
+.nav .nbal b{font-size:18px;color:var(--yellow);font-weight:700;position:relative;top:1px}
 .nav button.promo[hidden]{display:none}
 .nav .promo img{width:60px;height:32px;object-fit:contain;display:block}
 
@@ -2293,7 +2293,7 @@ function renderAccount(){
   /* cạnh icon tài khoản: số CỐC (không phải số đơn) và tiền đang nợ, viết gọn 1.000 → 1K */
   const owed = due.concat(wait), cups = owed.reduce((n, o) => n + o.items.reduce((m, x) => m + x.qty, 0), 0), owe = sumOf(owed);
   $('#navBal').hidden = !owed.length;
-  $('#navCups').textContent = `Nợ ${cups} cốc`; $('#navDue').textContent = shortMoney(owe);
+  $('#navCups').textContent = `Nợ ${String(cups).padStart(2, '0')}`; $('#navDue').textContent = shortMoney(owe);
   $('.nav .nacc').setAttribute('aria-label', owed.length ? `Tài khoản, nợ ${cups} cốc, ${fmt(owe)}` : 'Tài khoản');
   if (isOpen(duesEl)) renderDues();
 }
