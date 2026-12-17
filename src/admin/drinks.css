@@ -60,6 +60,10 @@
 .dr-detail[data-id=nau]{--bg1:#fed3a1;--bg2:#ffc077;--fg:#000;--title:#663d00;--btn:rgba(255,255,255,.3);--chip:rgba(255,255,255,.3);--chipT:#000;--xOn:#000;--valOn:#000;--bulge:rgba(255,255,255,.3);--round:rgba(0,0,0,.1);--price:#fff;--priceT:#000;--lblc:rgba(0,0,0,.8);--pm:#000}
 .dr-detail[data-id=bac]{--bg1:#edecea;--bg2:#d6d3c9;--fg:#000;--title:#000;--btn:rgba(255,255,255,.3);--chip:rgba(255,255,255,.3);--chipT:#000;--xOn:#000;--valOn:#000;--bulge:rgba(255,255,255,.3);--round:rgba(0,0,0,.1);--price:#fff;--priceT:#000;--lblc:rgba(0,0,0,.8);--pm:#000}
 .dr-detail .dr-stage{color:var(--fg)}
+.dr .dsel{left:84px;top:24px;width:222px;height:52px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+.dr .dsel span{display:block;box-sizing:border-box;padding:0 16px;height:40px;line-height:40px;border-radius:32px;background:rgba(0,0,0,.6);color:#fff;font-size:16px;font-weight:700;white-space:nowrap;animation:dselin .35s var(--ease-out) both}
+@keyframes dselin{from{opacity:0;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){.dr .dsel span{animation:none}}
 .dr .back{left:24px;top:24px;width:52px;height:52px;background:var(--btn);color:var(--fg)}
 .dr .back svg{width:28px;height:28px}
 .dr-detail .cartbtn{top:24px;background:var(--btn);color:var(--fg)}
