@@ -437,9 +437,12 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch, kp = '
   const [skip, setSkip] = useDraft(kp, 'tx-skip', edit ? !!edit.excludeRevenue : false); // không tính vào doanh thu
   const [busy, setBusy] = useState(false);
   const day0 = ymd(edit && edit.createdAt ? new Date(edit.createdAt) : new Date());
-  const [day, setDay] = useDraft(kp, 'tx-day', day0); // ngày của khoản thu/chi
+  const [day, setDay] = useDraft(kp + (edit ? edit.id : ''), 'tx-day', day0); // ngày của khoản thu/chi
   const [cust, setCust] = useDraft(kp, 'tx-cust', edit && edit.walletPhone ? edit.walletPhone : ''); // khách được nạp ví (không bắt buộc)
   const [picking, setPicking] = useState(false);
+  const dayRef = useRef(null);
+  // iOS/Safari không luôn mở lịch khi chạm vào ô ngày trong suốt: mở bằng tay qua showPicker
+  const openDay = () => { const el = dayRef.current; if (el && el.showPicker) { try { el.showPicker(); } catch (e) {} } };
   const custName = cust ? ((users && users[cust] && users[cust].name) || (edit && edit.walletName) || cust) : '';
   const wallet = !!cust; // có chọn khách: tiền vào ví khách, không tính doanh thu
 
@@ -518,7 +521,7 @@ export function AddTx({ users, onBack, initial = 'expense', edit, branch, kp = '
         <span className="grow o-clabel">Ngày</span>
         <b className="a-t">{dmy(day)}</b>
         <span className="m"><Icon n="right" size={24} /></span>
-        <input type="date" className="w-dateinp" aria-label="Ngày" value={day} max="2100-12-31" onChange={(e) => e.target.value && setDay(e.target.value)} />
+        <input ref={dayRef} type="date" className="w-dateinp" aria-label="Ngày" value={day} max="2100-12-31" onClick={openDay} onChange={(e) => e.target.value && setDay(e.target.value)} />
       </label>
       {(type === 'income' || cat === 'Khác' || wallet || branch) && (
         <label className="a-card w-notecard">
