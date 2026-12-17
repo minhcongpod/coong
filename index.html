@@ -2293,7 +2293,7 @@ function renderAccount(){
   /* cạnh icon tài khoản: số CỐC (không phải số đơn) và tiền đang nợ, viết gọn 1.000 → 1K */
   const owed = due.concat(wait), cups = owed.reduce((n, o) => n + o.items.reduce((m, x) => m + x.qty, 0), 0), owe = sumOf(owed);
   $('#navBal').hidden = !owed.length;
-  $('#navCups').textContent = `${cups} cốc`; $('#navDue').textContent = shortMoney(owe);
+  $('#navCups').textContent = `Nợ ${cups} cốc`; $('#navDue').textContent = shortMoney(owe);
   $('.nav .nacc').setAttribute('aria-label', owed.length ? `Tài khoản, nợ ${cups} cốc, ${fmt(owe)}` : 'Tài khoản');
   if (isOpen(duesEl)) renderDues();
 }
