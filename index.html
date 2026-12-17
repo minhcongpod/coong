@@ -550,6 +550,13 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
 .nav button.on{opacity:1}
 .nav svg{width:32px;height:32px}
 .nav button.promo{opacity:1}
+.nav button.acc{opacity:1;gap:10px;flex:1 1 auto;white-space:nowrap}
+.nav button.acc>svg{opacity:.2;transition:opacity .2s}
+.nav button.acc.on>svg{opacity:1}
+.nav .nbal{display:flex;flex-direction:column;gap:1px;align-items:flex-start;justify-content:center;font-weight:700;line-height:normal;text-align:left}
+.nav .nbal[hidden]{display:none}
+.nav .nbal small{font-size:12px;color:#fff}
+.nav .nbal b{font-size:18px;color:var(--yellow);font-weight:700}
 .nav button.promo[hidden]{display:none}
 .nav .promo img{width:80px;height:32px;object-fit:contain;display:block}
 
@@ -765,7 +772,7 @@ html:not([data-theme=xmas]):not([data-theme=tet]) #detail .bgphoto{animation:non
     <nav class="abs nav">
       <button class="on" aria-label="Đồ uống"><svg><use href="#i-cup"/></svg></button>
       <button aria-label="Đơn hàng"><svg><use href="#i-list"/></svg></button>
-      <button aria-label="Tài khoản"><svg><use href="#i-user"/></svg></button>
+      <button class="acc" aria-label="Tài khoản"><svg><use href="#i-user"/></svg><span class="nbal" id="navBal" hidden><small id="navCups"></small><b id="navDue"></b></span></button>
       <button class="promo" id="navPromo" aria-label="Khuyến mãi" hidden><svg><use href="#i-promo"/></svg></button>
     </nav>
   </div>
@@ -1075,6 +1082,8 @@ function syncBuy(){ const b = $('#buy'); if (b && typeof cur === 'number' && DRI
 const GLOW = {den:'rgba(255,255,255,.5)', nau:'rgba(255,255,255,.5)', bac:'rgba(255,255,255,.5)', cacao:'rgba(255,255,255,.5)', camcha:'rgba(255,255,255,0)'};
 const glowOf = d => d && d.custom ? 'rgba(255,255,255,0)' : (GLOW[d && d.id] || 'rgba(255,255,255,.5)');   /* món tự thêm: không phát sáng, cả lúc bay vào/ra chi tiết */
 const fmt = n => n.toLocaleString('vi-VN').replace(/,/g,'.');
+/* tiền viết gọn: 1.000 → 1K, 1.500 → 1,5K, 1.000.000 → 1M */
+const shortMoney = n => { const t = (v, u) => `${String(Math.round(v * 10) / 10).replace('.', ',')}${u}`; return n >= 1e6 ? t(n / 1e6, 'M') : n >= 1e3 ? t(n / 1e3, 'K') : String(n); };
 const pad = n => String(n).padStart(2,'0');
 let Z = 10;   /* stacking order for screens opened on top of each other */
 
@@ -2281,6 +2290,11 @@ function renderAccount(){
   $('#aDue').textContent = fmt(sumOf(due) + sumOf(wait));
   $('#aDueN').textContent = `Chưa thanh toán: ${due.length}・Chờ xác nhận: ${wait.length}`;
   $('#aDebt').classList.toggle('clear', !due.length && !wait.length);
+  /* cạnh icon tài khoản: số CỐC (không phải số đơn) và tiền đang nợ, viết gọn 1.000 → 1K */
+  const owed = due.concat(wait), cups = owed.reduce((n, o) => n + o.items.reduce((m, x) => m + x.qty, 0), 0), owe = sumOf(owed);
+  $('#navBal').hidden = !owed.length;
+  $('#navCups').textContent = `${cups} cốc`; $('#navDue').textContent = shortMoney(owe);
+  $('.nav .acc').setAttribute('aria-label', owed.length ? `Tài khoản, nợ ${cups} cốc, ${fmt(owe)}` : 'Tài khoản');
   if (isOpen(duesEl)) renderDues();
 }
 $$('#aSeg button').forEach((b, k) => b.addEventListener('click', () => {
